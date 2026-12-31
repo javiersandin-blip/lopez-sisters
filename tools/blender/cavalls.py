@@ -162,6 +162,25 @@ def quadra():
     return m
 
 
+def salt():
+    """Jump of the contest: two posts with flowers and striped poles."""
+    m = M()
+    R, Y, G = H('#F0484E', .45), H('#FFC933', .45), H('#4FAE55', .8)
+    for s in (1, -1):
+        m.box((s * 1.62, 0, .52), (.16, .34, 1.04), WHITE, .04)
+        m.ell((s * 1.62, 0, 1.10), .11, Y, 14, 10)
+        m.box((s * 1.62, -.24, .13), (.46, .26, .24), H('#C2703D', .7), .05)
+        for k, c in enumerate(('#FF7FB2', '#FFD83D', '#FFFFFF')):
+            x = s * 1.62 + (k - 1) * .14
+            m.ell((x, -.24, .28), (.09, .09, .07), G, 9, 6)
+            m.ell((x, -.27, .36), .052, H(c, .6), 9, 7)
+    for z, c in ((.80, R), (.52, H('#3FA7E8', .45)), (.24, R)):
+        for k in range(8):
+            x0 = -1.56 + k * .39
+            m.cap((x0, 0, z), (x0 + .39, 0, z), .055, .055, c if k % 2 == 0 else WHITE, 12)
+    return m
+
+
 def build():
     out = {}
     for n, d in (('cavall', CAVALL), ('poni', PONI)):
@@ -171,4 +190,7 @@ def build():
     m = quadra()
     ao(m, .5, .6, 24, ground=-.001)
     out['quadra'] = (m, None, 40)
+    m = salt()
+    ao(m, .5, .5, 20, ground=-.001)
+    out['salt'] = (m, None, 40)
     return out

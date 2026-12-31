@@ -1194,7 +1194,7 @@ if not ONLY or 'mascotes' in ONLY:
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
-       'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'globus': .3}
+       'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'salt': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'globus': .3}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):
