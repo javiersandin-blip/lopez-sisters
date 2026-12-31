@@ -26,7 +26,7 @@ La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
 Hi ha 38 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
 
-A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
+De tant en tant vénen de visita els papis o els tiets, amb una abraçada i un joc. A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
 
 Cada circuit fa més de 300 metres, amb trams amples, rampes, obstacles que es mouen i, als núvols, un pont que passa per sobre de la mateixa pista. Abans de sortir es tria el circuit, la prova (cursa, copa de tres circuits o contrarellotge contra el propi fantasma), els rivals, les voltes i el kart.
 

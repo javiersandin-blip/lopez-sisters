@@ -378,3 +378,6 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
   .podi img { width: 34px; height: 34px; }
   .podi .n { font-size: 20px; }
 }
+
+.flaix { position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: flaix .7s ease-out forwards; }
+@keyframes flaix { from { opacity: .75; } to { opacity: 0; } }

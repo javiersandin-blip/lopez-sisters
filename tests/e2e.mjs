@@ -25,7 +25,7 @@ await p.evaluate(async () => {
   const g = joc;
   const DT = 1 / 60;
   const draw = g.renderer.render;
-  const bot = { target: null, act: false, power: false, pilot: new Pilot(), push: null };
+  const bot = { target: null, act: false, power: false, pilot: new Pilot(), push: null, jump: false };
   g.control = () => {
     Object.assign(g.cmd, { mx: 0, mz: 0, jump: false, hold: false });
     if (bot.push) Object.assign(g.cmd, bot.push);
@@ -33,6 +33,7 @@ await p.evaluate(async () => {
       bot.pilot.drive(g.me, g.world, bot.target, DT, 0.2);
       Object.assign(g.cmd, bot.pilot.cmd);
     }
+    if (bot.jump) { bot.jump = false; g.cmd.jump = g.cmd.hold = true; }
     if (bot.act) { bot.act = false; if (g.act) g.act.run(); }
     if (bot.power) { bot.power = false; g.ability(); }
   };
@@ -354,7 +355,7 @@ if (runs('mon')) {
     robot.put({ x: 0, y: 4, z: 12 });
     robot.step(30);
     const abans = g.save.data.papis.pap;
-    g.papis.treu(false); g.seguent = 0; g.papis.wait = 0;
+    g.papis.treu(false); g.papis.torn = 0; g.papis.wait = 0; g.tiets.treu(false); g.tiets.wait = 999;
     const ve = robot.until(() => g.papis.estat === 'espera', 20);
     const boto = robot.until(() => g.act?.label === 'Abraça el papa', 5);
     robot.bot.act = true;
@@ -363,15 +364,38 @@ if (runs('mon')) {
     robot.step(4);
     const t = { x: 0, y: 4, z: 0 };
     robot.bot.target = t;
-    const fet = robot.until(() => { const q = g.papis.pap.body; t.x = q.x; t.y = q.y; t.z = q.z; return g.save.data.papis.pap > abans; }, 80);
+    const fet = robot.until(() => { const q = g.papis.ell.body; t.x = q.x; t.y = q.y; t.z = q.z; return g.save.data.papis.pap > abans; }, 80);
     robot.bot.target = null;
     const marxa = robot.until(() => !g.papis.aqui, 20);
     return (ve && boto && juga && fet && marxa) || { ve, boto, juga, fet, marxa, e: g.papis.estat };
   }));
+  check('tiets: visita amb salts i foto', await p.evaluate(() => {
+    const g = joc;
+    const d = g.save.data.papis;
+    g.papis.treu(false); g.papis.wait = 999;
+    const fes = (torn, qui) => {
+      robot.put({ x: 0, y: 4, z: 12 });
+      robot.step(30);
+      const abans = d[qui];
+      g.tiets.treu(false); g.tiets.torn = torn; g.tiets.wait = 0;
+      if (!robot.until(() => g.tiets.estat === 'espera', 20)) return 'no vénen';
+      if (!robot.until(() => g.act?.icon === 'cor', 5)) return 'cap abraçada';
+      robot.bot.act = true;
+      if (torn === 1) {
+        if (!robot.until(() => g.act?.label === 'Salta amb la tieta', 8)) return 'cap joc';
+        robot.bot.act = true;
+      }
+      const ok = robot.until(() => { if (g.tiets.estat === 'salta' && g.tiets.a.gest === 'festa' && g.me.body.grounded) robot.bot.jump = true; return d[qui] > abans; }, 60);
+      return ok && robot.until(() => !g.tiets.aqui, 20) ? true : `no acaba: ${g.tiets.estat} ${g.tiets.n}`;
+    };
+    const r = [fes(1, 'tia'), fes(2, 'tio')];
+    g.tiets.wait = 999;
+    return r.every((q) => q === true) || r;
+  }));
   check('cavall i poni: munta, no entra a casa ni a l’aigua', await p.evaluate(() => {
     const g = joc;
     const r = {};
-    g.papis.wait = 999;
+    g.papis.wait = g.tiets.wait = 999;
     const q = g.layout.quadres[1];
     robot.put({ x: q.x, y: q.y, z: q.z + 8 });
     robot.step(10);

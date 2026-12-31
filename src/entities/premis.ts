@@ -21,6 +21,7 @@ export const INSIGNIES: Insignia[] = [
   { id: 'copa', nom: 'Campiona', com: 'Guanya una copa de karts', color: '#e0a100', ok: (d) => d.copes > 0 },
   { id: 'peluts', nom: 'Amiga peluda', com: 'Troba un tresor amb el gatet i un amb el gosset', color: '#e9a95a', ok: (d) => d.mascotes.gatet > 0 && d.mascotes.gosset > 0 },
   { id: 'familia', nom: 'En família', com: 'Juga amb el papa i amb la mama', color: '#ff8f6b', ok: (d) => d.papis.pap > 0 && d.papis.mam > 0 },
+  { id: 'tiets', nom: 'Amb els tiets', com: 'Juga amb el tiet i amb la tieta', color: '#c9573a', ok: (d) => d.papis.tio > 0 && d.papis.tia > 0 },
   { id: 'genet', nom: 'Bona genet', com: 'Acaba el concurs de salts', color: '#a8683a', ok: (d) => !!d.stars.salts },
   { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
 ];

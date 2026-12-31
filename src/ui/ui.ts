@@ -359,6 +359,14 @@ export class UI {
     this.center.className = `centre on ${cls}`;
     this.centerT = window.setTimeout(() => this.center.classList.remove('on'), ms);
   }
+  /** The flash of a camera: soft, once, and not at all for whoever asked for less motion. */
+  flaix() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const e = document.createElement('div');
+    e.className = 'flaix';
+    e.onanimationend = () => e.remove();
+    document.body.append(e);
+  }
   count(t: string) {
     this.show(`<b class="num">${t}</b>`, 'compte', 800);
   }
@@ -487,9 +495,9 @@ export class UI {
          const ok = this.save.data.friends.includes(f.id);
          return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[f.id] ?? ''}" alt=""><figcaption>${ok ? f.nom : 'Per trobar'}</figcaption></figure>`;
        }).join('')}</div></section>
-       <section><h3>Visites <small>jocs i tresors</small></h3><div class="amics">${([['pap', 'El papa'], ['mam', 'La mama'], ['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
+       <section><h3>Visites <small>jocs i tresors</small></h3><div class="amics">${([['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta'], ['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
          const d = this.save.data;
-         const n = k === 'pap' || k === 'mam' ? d.papis[k] : d.mascotes[k];
+         const n = k === 'gatet' || k === 'gosset' ? d.mascotes[k] : d.papis[k];
          return `<figure class="${n ? 'ok' : ''}"><img src="${this.pics[k] ?? this.pics[`${k}_cap`] ?? ''}" alt=""><figcaption>${n ? `${nom} · ${n}` : 'Vindrà de visita'}</figcaption></figure>`;
        }).join('')}</div></section>
        <section><h3>Insígnies <small>${this.save.data.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {

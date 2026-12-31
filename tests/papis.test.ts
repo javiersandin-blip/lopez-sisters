@@ -25,7 +25,7 @@ function visita(w: PhysicsWorld, at: { x: number; y: number; z: number }, qui: V
   m.place(at.x, w.support(at.x, at.z, at.y + 1).y, at.z);
   const fets: FetPapis[] = [];
   p.onFet = (f) => fets.push(f);
-  p.qui = qui;
+  p.torn = ['ell', 'ella', 'tots'].indexOf(qui);
   p.wait = 0;
   let mou = false;
   const run = (sec: number, permis: 'si' | 'no' | 'pausa' = 'si') => {
@@ -47,7 +47,7 @@ function visita(w: PhysicsWorld, at: { x: number; y: number; z: number }, qui: V
 
 test('papis: visita sencera a cada zona, amb abraçada, joc, premi i comiat', () => {
   const { w, L } = mon();
-  for (const stop of L.stops) for (const qui of ['pap', 'mam', 'tots'] as const) for (const sis of ['mar', 'mir'] as const) {
+  for (const stop of L.stops) for (const qui of ['ell', 'ella', 'tots'] as const) for (const sis of ['mar', 'mir'] as const) {
     const v = visita(w, { x: stop.out.x, y: stop.y, z: stop.out.z }, qui, { sis, ferma: true });
     for (let i = 0; i < 130 && (!i || v.p.aqui); i++) v.run(1);
     const n = (f: FetPapis) => v.fets.filter((q) => q === f).length;
@@ -55,22 +55,70 @@ test('papis: visita sencera a cada zona, amb abraçada, joc, premi i comiat', ()
     assert.equal(n('abraca'), 1, que);
     assert.equal(n('premi'), 1, que);
     assert.equal(n('adeu'), 1, que);
-    if (qui === 'pap') assert.equal(n('pillat'), 2, que);
-    if (qui === 'mam') assert.ok(n('tocada') === 1 && n('vista') === 0, que);
+    if (qui === 'ell') assert.equal(n('pillat'), 2, que);
+    if (qui === 'ella') assert.ok(n('tocada') === 1 && n('vista') === 0, que);
     assert.ok(!v.p.aqui && v.p.wait > 0, que);
+  }
+});
+
+/** Same visits for the uncle and the aunt. She runs away from him in circles, and jumps when told. */
+function ambTiets(at: { x: number; y: number; z: number }, qui: Visita, sis: 'mar' | 'mir', o: { quieta?: boolean; llars?: ConstructorParameters<typeof Papis>[0] } = {}) {
+  const { w } = MON;
+  const p = new Papis(o.llars ?? [], 'tiets');
+  const m = new Mover(sis);
+  m.place(at.x, w.support(at.x, at.z, at.y + 1).y, at.z);
+  const fets: FetPapis[] = [];
+  let ara = false;
+  p.onFet = (f) => { fets.push(f); ara = f === 'ara'; };
+  p.torn = ['ell', 'ella', 'tots'].indexOf(qui);
+  p.wait = o.llars ? 99 : 0;
+  for (let i = 0; i < 120 * 60 && (i < 120 || p.aqui); i++) {
+    const a = p.a.body;
+    const run = p.estat === 'empaita' && !o.quieta;
+    const s = Math.atan2(m.body.x - a.x, m.body.z - a.z) + 0.8;
+    m.update(w, { mx: run ? Math.sin(s) : 0, mz: run ? Math.cos(s) : 0, jump: ara && !o.quieta, hold: false }, DT);
+    ara = false;
+    p.update(DT, w, m.body, m.yaw, 'si', m.t.speed);
+    const can = p.pot(m.body);
+    if (can === 'abraca') p.abraca();
+    else if (can === 'juga') p.juga(w, m.body, m.yaw);
+    if (o.llars && fets.includes('premi')) break;
+  }
+  return { p, fets, n: (f: FetPapis) => fets.filter((q) => q === f).length };
+}
+const MON = mon();
+test('tiets: visita sencera a cada zona, amb el seu joc', () => {
+  for (const stop of MON.L.stops) for (const qui of ['ell', 'ella', 'tots'] as const) for (const sis of ['mar', 'mir'] as const) {
+    const v = ambTiets({ x: stop.out.x, y: stop.y, z: stop.out.z }, qui, sis);
+    const que = `${stop.id} ${qui} ${sis}: ${v.fets.join(' ')}`;
+    assert.ok(v.n('abraca') === 1 && v.n('premi') === 1 && v.n('adeu') === 1 && !v.p.aqui, que);
+    if (qui === 'ella') assert.equal(v.n('salt'), 5, que);
+    if (qui === 'ell') assert.ok(v.n('cansat') === 1 && v.n('pessigolles') < 7, que);
+  }
+});
+test('tiets: quieta també acaba bé, i esperen a la platja i a la neu', () => {
+  assert.ok(ambTiets({ x: 0, y: 4, z: 11 }, 'ell', 'mar', { quieta: true }).fets.includes('premi'));
+  assert.ok(ambTiets({ x: 0, y: 4, z: 11 }, 'ella', 'mar', { quieta: true }).fets.includes('adeu'));
+  const { w, L } = MON;
+  assert.equal(L.tiets.length, 2);
+  for (const [i, q] of L.tiets.entries()) {
+    const v = ambTiets({ x: q.x + Math.sin(q.yaw) * 1.7, y: q.y, z: q.z + Math.cos(q.yaw) * 1.7 }, 'ell', 'mir', { llars: L.tiets });
+    assert.equal(v.fets[0], 'casa', `lloc ${i}`);
+    assert.ok(v.fets.includes('premi'), `lloc ${i}: ${v.fets.join(' ')}`);
+    for (const p of [v.p.ell, v.p.ella]) assert.ok(Math.abs(p.body.y - q.y) < 0.5 && !p.body.swimming && !w.blocked(p.body.x, p.body.y + 0.8, p.body.z, 0.15), `lloc ${i} ${p.qui} ${p.body.y}`);
   }
 });
 
 test('papis: moure’s quan la mama mira no fa perdre', () => {
   const { w } = mon();
-  const v = visita(w, { x: 0, y: 4, z: 11 }, 'mam');
+  const v = visita(w, { x: 0, y: 4, z: 11 }, 'ella');
   v.run(60);
   assert.ok(v.fets.includes('premi'), v.fets.join(' '));
 });
 
 test('papis: ningú els fa cas i marxen; amb una cursa desapareixen', () => {
   const { w } = mon();
-  const v = visita(w, { x: 0, y: 4, z: 11 }, 'pap');
+  const v = visita(w, { x: 0, y: 4, z: 11 }, 'ell');
   v.p.pot = () => null;
   v.run(60);
   assert.ok(v.fets.includes('adeu') && !v.fets.includes('abraca'), v.fets.join(' '));
@@ -86,11 +134,11 @@ test('papis: són a casa, drets i a terra, i donen berenar', () => {
   assert.equal(L.papis.length, 3);
   for (const [i, q] of L.papis.entries()) {
     const at = { x: q.x + Math.sin(q.yaw) * 1.7, y: q.y, z: q.z + Math.cos(q.yaw) * 1.7 };
-    const v = visita(w, at, 'pap', { llars: L.papis });
+    const v = visita(w, at, 'ell', { llars: L.papis });
     v.p.wait = 99;
     v.run(0.5);
     assert.equal(v.fets[0], 'casa', `llar ${i}`);
-    for (const p of [v.p.pap, v.p.mam]) assert.ok(Math.abs(p.body.y - q.y) < 0.4 && !w.blocked(p.body.x, p.body.y + 0.8, p.body.z, 0.15), `llar ${i} ${p.qui}: ${p.body.x.toFixed(1)},${p.body.y.toFixed(1)},${p.body.z.toFixed(1)}`);
+    for (const p of [v.p.ell, v.p.ella]) assert.ok(Math.abs(p.body.y - q.y) < 0.4 && !w.blocked(p.body.x, p.body.y + 0.8, p.body.z, 0.15), `llar ${i} ${p.qui}: ${p.body.x.toFixed(1)},${p.body.y.toFixed(1)},${p.body.z.toFixed(1)}`);
     v.run(12);
     assert.ok(v.fets.includes('premi'), `llar ${i}: ${v.fets.join(' ')}`);
     assert.ok(v.p.aqui, 'they stay at home');

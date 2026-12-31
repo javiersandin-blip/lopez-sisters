@@ -20,7 +20,7 @@ export type Outfit = 'a' | 'e' | 'm';
 export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny' | 'abraca' | 'compta' | 'mira' | 'riu';
 /** What the picture needs to know: a Mover, or one of the parents. */
 export interface Cos { readonly body: Body; readonly yaw: number; readonly speed: number; readonly t: { readonly speed: number }; readonly floating: boolean; readonly pounding: number; readonly hook: unknown; readonly jumps: number }
-export type Persona = Sis | 'pap' | 'mam';
+export type Persona = Sis | 'pap' | 'mam' | 'tio' | 'tia';
 
 export class SisterView {
   readonly root = new THREE.Group();
@@ -36,7 +36,7 @@ export class SisterView {
   private readonly hatPos = new THREE.Vector3();
   private readonly outfits = {} as Record<Outfit, THREE.BufferGeometry>;
   private readonly simple = {} as Record<Outfit, THREE.BufferGeometry>;
-  private worn: Outfit = 'a';
+  worn: Outfit = 'a';
   private readonly pose: Pose;
   /** pose wanted in this frame, reused */
   private readonly next: Pose;
@@ -89,7 +89,7 @@ export class SisterView {
 
   constructor(assets: Assets, sis: Persona, mat: THREE.Material) {
     this.sis = sis;
-    this.gran = sis === 'pap' || sis === 'mam';
+    this.gran = sis !== 'mar' && sis !== 'mir';
     const src = assets.people.getObjectByName(sis)!;
     this.body = src.clone(true);
     this.root.add(this.body);

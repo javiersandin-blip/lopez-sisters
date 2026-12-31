@@ -28,7 +28,8 @@ import { Mascota, RONDES, type Fet, type Permis } from './mascotes.ts';
 import { MascotaView } from './mascotaview.ts';
 import { Cavalls } from './cavalls.ts';
 import { CavallView } from './cavallview.ts';
-import { Papis, TOCS, type FetPapis, type Papi } from './papis.ts';
+import { Papis, type FetPapis, type Papi, type Qui } from './papis.ts';
+import { abraca, frase, JOC, premi } from './visites.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
@@ -39,6 +40,8 @@ import { SisterView, type Outfit } from './sister.ts';
 interface Pet { id: string; nom: string; o: THREE.Group; x: number; y: number; z: number; yaw: number; saved: boolean; t: number; home: Point; bub: THREE.Mesh }
 interface Flight { m: Mover; v: SisterView; from: THREE.Vector3; to: Point; t: number; len: number; then: (() => void) | null }
 
+const QUI: readonly Qui[] = ['pap', 'mam', 'tio', 'tia'];
+const present = (v: Papis) => v.aqui;
 const running = (c: Challenge) => c.running;
 const FULL = new THREE.Color('#ffffff');
 const EMPTY = new THREE.Color('#8d8a94');
@@ -92,8 +95,11 @@ export class Game {
   private readonly mascotaView: MascotaView;
   private readonly mascotaBlob: THREE.Mesh;
   readonly papis: Papis;
-  private readonly papiViews: Record<'pap' | 'mam', SisterView>;
-  private readonly papiBlobs: Record<'pap' | 'mam', THREE.Mesh>;
+  readonly tiets: Papis;
+  /** the two couples that visit: one at a time */
+  private readonly visites: readonly Papis[];
+  private readonly papiViews: Record<Qui, SisterView>;
+  private readonly papiBlobs: Record<Qui, THREE.Mesh>;
   readonly cavalls: Cavalls;
   private readonly cavallViews: Record<Sis, CavallView>;
   /** a hug with Papa or Mama */
@@ -221,12 +227,15 @@ export class Game {
     this.mascotaBlob.visible = false;
     this.mascota.onFet = (f, x, y, z) => this.onMascota(f, x, y, z);
     this.papis = new Papis(this.layout.papis);
-    this.papis.onFet = (f, p) => this.onPapis(f, p);
-    this.papiViews = { pap: new SisterView(this.assets, 'pap', this.view.toySkin), mam: new SisterView(this.assets, 'mam', this.view.toySkin) };
-    this.papiBlobs = { pap: this.fx.blob(), mam: this.fx.blob() };
+    this.tiets = new Papis(this.layout.tiets, 'tiets');
+    this.visites = [this.papis, this.tiets];
+    for (const v of this.visites) v.onFet = (f, p) => this.onVisita(v, f, p);
+    const gran = (q: Qui) => new SisterView(this.assets, q, this.view.toySkin);
+    this.papiViews = { pap: gran('pap'), mam: gran('mam'), tio: gran('tio'), tia: gran('tia') };
+    this.papiBlobs = { pap: this.fx.blob(), mam: this.fx.blob(), tio: this.fx.blob(), tia: this.fx.blob() };
     this.cavalls = new Cavalls(this.layout.quadres);
     this.cavallViews = { mar: new CavallView(this.view, 'mar'), mir: new CavallView(this.view, 'mir') };
-    for (const s of ['pap', 'mam'] as const) {
+    for (const s of QUI) {
       this.papiViews[s].root.visible = this.papiBlobs[s].visible = false;
       this.scene.add(this.papiViews[s].root);
     }
@@ -264,7 +273,7 @@ export class Game {
     this.active = this.save.data.sis;
     this.soap.amount = this.save.data.regals.includes('bombolles') ? 28 : 12;
     this.quality.saving = this.save.data.set.estalvi;
-    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...this.papiViews.pap.geometries, ...this.papiViews.mam.geometries], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
+    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...QUI.flatMap((q) => this.papiViews[q].geometries)], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
     const s = this.layout.spawn;
     this.me.place(s.x + 0.6, s.y, s.z, 0);
     this.pal.place(s.x - 0.6, s.y, s.z, 0);
@@ -334,16 +343,17 @@ export class Game {
       shot(v.root, `${k}Cos`, full, 0.32, 0.1, 0.98);
       parent?.add(v.root);
     }
-    for (const k of ['pap', 'mam'] as const) {
+    for (const p of this.visites) for (const q of [p.ell, p.ella]) {
+      const k = q.qui;
       const v = this.papiViews[k];
       const parent = v.root.parent;
       const seen = v.root.visible;
       v.root.visible = true;
-      v.update(this.papis[k], 0.001);
+      v.update(q, 0.001);
       v.root.position.set(0, 0, 0);
       v.root.rotation.y = 0;
       v.root.updateMatrixWorld(true);
-      const y = k === 'pap' ? 1.44 : 1.35;
+      const y = { pap: 1.44, mam: 1.35, tio: 1.45, tia: 1.34 }[k];
       shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, 1.02);
       v.root.visible = seen;
       parent?.add(v.root);
@@ -659,7 +669,7 @@ export class Game {
     this.cam.snap(s.out.x, y, s.out.z, yaw);
     this.soap.clear();
     this.mascota.treu(false);
-    this.papis.treu(false);
+    for (const v of this.visites) v.treu(false);
   }
 
   refreshHud() {
@@ -1128,7 +1138,8 @@ export class Game {
         this.act = { ...this.act, run: () => { this.baixa(); run(); } };
       }
       this.updateMascota(dt, t);
-      this.updatePapis(dt);
+      this.hug = false;
+      for (const v of this.visites) this.updateVisita(v, dt);
       this.updateExtras(dt, t);
       this.updatePets(dt, t);
       const tip = this.tips[0];
@@ -1628,7 +1639,7 @@ export class Game {
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook ? 'pausa' : 'si';
     if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
-    else if (this.papis.aqui && !p.aqui) permis = 'pausa';
+    else if (this.visites.some(present) && !p.aqui) permis = 'pausa';
     if (!p.aqui && p.wait < dt * 2) {
       // the one that has come less; each visit the other one
       const d = this.save.data.mascotes;
@@ -1739,19 +1750,16 @@ export class Game {
       case 'puf': this.fx.burst(x, y + 0.3, z, { n: 12, color: '#ffffff', size: 0.3, speed: 1.2, up: 1, life: 0.5, gravity: 0, alpha: 0.7 }); break;
     }
   }
-  // ------------------------------------------------------------------ Papa and Mama
-  private seguent = Math.floor(Math.random() * 3);
-  private updatePapis(dt: number) {
-    const p = this.papis;
+  // ------------------------------------------------------------------ the family comes to visit
+  private updateVisita(p: Papis, dt: number) {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook || this.pushing ? 'pausa' : 'si';
     if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
-    else if (this.mascota.aqui && !p.aqui) permis = 'pausa';
-    if (!p.aqui) p.qui = (['pap', 'mam', 'tots'] as const)[this.seguent]!;
+    else if (!p.aqui && (this.mascota.aqui || this.visites.some(present))) permis = 'pausa';
     p.update(dt, this.world, b, m.yaw, permis, m.t.speed * m.boost);
-    this.hug = p.estat === 'abraca';
-    if (this.hug) {
+    if (p.estat === 'abraca') {
+      this.hug = true;
       const near = [p.a, p.b].reduce((q, r) => (r && q && hyp(r.body.x - b.x, r.body.z - b.z) < hyp(q.body.x - b.x, q.body.z - b.z) ? r : q))!;
       m.yaw = Math.atan2(near.body.x - b.x, near.body.z - b.z);
       const o = this.pal;
@@ -1759,68 +1767,60 @@ export class Game {
       o.yaw = Math.atan2(far.body.x - o.body.x, far.body.z - o.body.z);
       if (Math.random() < dt * 12) this.fx.burst(near.body.x, b.y + 1.3, near.body.z, { n: 1, color: ['#ff6fa8', '#ff9ac4', '#f0484e'], kind: 3, size: 0.3, speed: 0.6, up: 1.6, life: 1.2, gravity: -0.4, spread: 0.4 });
     }
-    for (const s of ['pap', 'mam'] as const) {
-      const q = p[s];
-      const v = this.papiViews[s];
-      const bl = this.papiBlobs[s];
-      v.root.visible = bl.visible = p.aqui && (q === p.a || q === p.b);
-      if (!v.root.visible) continue;
-      v.mood = q.gest;
-      const o: Outfit = this.zone === 'pirineu' || this.zone === 'andorra' ? 'm' : 'e';
-      if (this.papiRoba !== o) {
-        this.papiRoba = o;
-        this.papiViews.pap.dress(o);
-        this.papiViews.mam.dress(o);
-      }
-      v.update(q, dt);
-      const g = this.world.support(q.body.x, q.body.z, q.body.y + 0.3, 0.1);
-      bl.position.set(q.body.x, g.y + 0.025, q.body.z);
-      bl.scale.setScalar(0.42);
-      (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = q.body.y - g.y < 0.12 ? 0.24 : 0.4;
-    }
+    this.vesteix(p, p.ell, dt);
+    this.vesteix(p, p.ella, dt);
     if (this.act || permis !== 'si') return;
     const can = p.pot(b);
-    if (can === 'abraca') this.act = { label: p.qui === 'pap' ? 'Abraça el papa' : p.qui === 'mam' ? 'Abraça la mama' : 'Abraça els papis', icon: 'cor', run: this.papiHug };
-    else if (can === 'juga') this.act = { label: p.qui === 'pap' ? 'Atrapa el papa' : 'Pica paret amb la mama', icon: 'joc', run: this.papiPlay };
+    if (can === 'abraca') this.act = { label: abraca(p), icon: 'cor', run: () => p.abraca() };
+    else if (can === 'juga') this.act = { label: JOC[p.familia][p.qui === 'ella' ? 'ella' : 'ell'], icon: 'joc', run: () => p.juga(this.world, this.me.body, this.me.yaw) };
   }
-  private papiRoba: Outfit | '' = '';
-  private readonly papiHug = () => this.papis.abraca();
-  private readonly papiPlay = () => this.papis.juga(this.world, this.me.body, this.me.yaw);
-  private onPapis(f: FetPapis, w: Papi) {
-    const p = this.papis;
+  /** The picture of one of them: clothes, gesture and shadow. */
+  private vesteix(p: Papis, q: Papi, dt: number) {
+    const v = this.papiViews[q.qui];
+    const bl = this.papiBlobs[q.qui];
+    v.root.visible = bl.visible = p.aqui && (q === p.a || q === p.b);
+    if (!v.root.visible) return;
+    v.mood = q.gest;
+    const o: Outfit = this.zone === 'pirineu' || this.zone === 'andorra' ? 'm' : 'e';
+    if (v.worn !== o) v.dress(o);
+    v.update(q, dt);
+    const g = this.world.support(q.body.x, q.body.z, q.body.y + 0.3, 0.1);
+    bl.position.set(q.body.x, g.y + 0.025, q.body.z);
+    bl.scale.setScalar(0.42);
+    (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = q.body.y - g.y < 0.12 ? 0.24 : 0.4;
+  }
+  private onVisita(p: Papis, f: FetPapis, w: Papi) {
     const { x, y, z } = w.body;
     const pan = this.side(x, z);
-    const dad = p.qui === 'pap';
-    const who = dad ? 'el papa' : p.qui === 'mam' ? 'la mama' : 'els papis';
+    const veu = p.qui === 'ella' ? 1 : 0;
     const d = this.save.data;
     const conf = (n: number) => this.fx.burst(x, y + 1.7, z, { n, color: ['#ffd83d', '#ff7fb2', '#3fa7e8', '#52c46a'], kind: 2, size: 0.16, speed: 3, up: 5, life: 1.5, gravity: 6 });
+    const diu = frase(p, f);
+    if (diu) this.say(diu[0], diu[1]);
     switch (f) {
       case 'arriba':
-        this.seguent = (this.seguent + 1) % 3;
-        this.audio.play('amic', 0, pan);
-        this.say(p.qui === 'tots' ? 'Mireu, venen els papis!' : `Mireu, ve ${who}!`, 3000);
-        break;
-      case 'casa':
-        this.audio.play('amic', 0, pan);
-        this.say('Els papis són a casa. Vés a dir-los hola!', 3200);
-        break;
-      case 'crida':
-        this.audio.play('riu', dad ? 0 : 1, pan, 0.8);
-        break;
+      case 'casa': this.audio.play('amic', 0, pan); break;
+      case 'crida': this.audio.play('riu', veu, pan, 0.8); break;
       case 'abraca': this.audio.play('abraca'); break;
-      case 'amic':
-        this.audio.play('be');
-        this.say(dad ? 'A que no m’atrapes?' : 'Juguem a un, dos, tres, pica paret?', 3200);
-        break;
-      case 'comença':
-        this.audio.play(dad ? 'riu' : 'click', 0, pan);
-        this.say(dad ? 'Toca el papa tres vegades!' : 'Camina quan compta i queda’t quieta quan mira', 3600);
-        break;
+      case 'amic': this.audio.play('be'); break;
+      case 'comença': this.audio.play(veu ? 'click' : 'riu', 0, pan); break;
       case 'pillat':
         this.audio.play('riu', 0, pan);
         this.audio.play('nota', p.n);
         conf(12);
-        this.say(p.n === TOCS - 1 ? 'L’has atrapat! Només en falta una' : 'L’has atrapat! Una altra vegada', 1700);
+        break;
+      case 'pessigolles':
+        this.audio.play('riu', 0, pan);
+        this.audio.play('riu', 1, pan, 0.8);
+        this.fx.burst(this.me.body.x, y + 1.1, this.me.body.z, { n: 8, color: ['#ff6fa8', '#ffd83d'], kind: 3, size: 0.26, speed: 1.2, up: 2, life: 0.9, gravity: 0 });
+        break;
+      case 'ara':
+        this.audio.play('compte', 1);
+        this.ui.count('Ara!');
+        break;
+      case 'salt':
+        this.audio.play('nota', p.n - 1);
+        conf(10);
         break;
       case 'un':
       case 'dos':
@@ -1834,35 +1834,29 @@ export class Game {
         this.audio.play('compte', 1);
         this.ui.count('Quieta!');
         break;
-      case 'vista':
-        this.audio.play('riu', 1, pan);
-        this.say('T’he vist! No passa res, continua', 1500);
-        break;
+      case 'vista': this.audio.play('riu', 1, pan); break;
       case 'tocada':
         this.audio.play('be');
         conf(16);
         break;
       case 'berenar':
         this.audio.play('regal', 0, pan);
-        this.say('Els papis porten berenar!', 2400);
-        this.fx.burst(x, y + 1.1, z, { n: 14, color: ['#e8a03c', '#f0484e', '#8a5a3c'], size: 0.2, speed: 1.6, up: 3, life: 0.9, gravity: 7 });
+        if (p.familia === 'papis') this.fx.burst(x, y + 1.1, z, { n: 14, color: ['#e8a03c', '#f0484e', '#8a5a3c'], size: 0.2, speed: 1.6, up: 3, life: 0.9, gravity: 7 });
         break;
       case 'premi': {
-        const n = dad ? 12 : p.qui === 'mam' ? (p.n ? 8 : 15) : 10;
-        if (p.qui !== 'mam') d.papis.pap++;
-        if (p.qui !== 'pap') d.papis.mam++;
+        if (p.a) d.papis[p.a.qui]++;
+        if (p.b) d.papis[p.b.qui]++;
         conf(30);
-        this.tip(n, x, y + 1, z);
-        if (p.qui === 'tots') this.superT = 12;
-        this.say(dad ? `Has atrapat el papa! ${n} llumetes` : p.qui === 'mam' ? (p.n ? `Has arribat a la mama! ${n} llumetes` : `Has arribat sense que et veiés! ${n} llumetes`) : `Quin berenar més bo! ${n} llumetes i a córrer`, 3600);
+        this.tip(premi(p), x, y + 1, z);
+        if (p.qui === 'tots') {
+          this.superT = 12;
+          if (p.familia === 'tiets') this.ui.flaix();
+        }
         this.save.write();
         this.check();
         break;
       }
-      case 'adeu':
-        this.audio.play('riu', dad ? 0 : 1, pan, 0.7);
-        this.say(p.qui === 'tots' ? 'Fins després, papis!' : dad ? 'Fins després, papa!' : 'Fins després, mama!');
-        break;
+      case 'adeu': this.audio.play('riu', veu, pan, 0.7); break;
       case 'puf': this.fx.burst(x, y + 0.8, z, { n: 18, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 }); break;
     }
   }

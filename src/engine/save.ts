@@ -21,15 +21,15 @@ export interface SaveData {
   pops: number;
   /** treasures found with the kitten and with the puppy */
   mascotes: { gatet: number; gosset: number };
-  /** games finished with Papa and with Mama */
-  papis: { pap: number; mam: number };
+  /** games finished with Papa, Mama, the uncle and the aunt */
+  papis: { pap: number; mam: number; tio: number; tia: number };
   lloc: string;
   set: Settings;
 }
 const KEY = 'lopez-sisters';
 const fresh = (): SaveData => ({
   v: 1, stars: {}, friends: [], coins: 0, best: {}, fantasmes: {}, copes: 0,
-  cursa: { mar: { mode: 'cursa', nivell: 0, voltes: 2, model: 'estel' }, mir: { mode: 'cursa', nivell: 1, voltes: 3, model: 'estel' } }, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 0, mam: 0 }, lloc: 'placa',
+  cursa: { mar: { mode: 'cursa', nivell: 0, voltes: 2, model: 'estel' }, mir: { mode: 'cursa', nivell: 1, voltes: 3, model: 'estel' } }, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 0, mam: 0, tio: 0, tia: 0 }, lloc: 'placa',
   set: { volum: 0.8, musica: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
 });
 
@@ -41,7 +41,7 @@ export class Save {
       if (raw) {
         const d = JSON.parse(raw) as Partial<SaveData>;
         const f = fresh();
-        if (d.v === 1) this.data = { ...f, ...d, set: { ...f.set, ...d.set } };
+        if (d.v === 1) this.data = { ...f, ...d, set: { ...f.set, ...d.set }, papis: { ...f.papis, ...d.papis }, mascotes: { ...f.mascotes, ...d.mascotes } };
       }
     } catch {
       /* private mode or damaged data: start again */

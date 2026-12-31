@@ -69,6 +69,7 @@ export interface Layout {
   clar: { x: number; z: number; r?: number }[];
   /** places where the parents like to be found */
   papis: (Point & { yaw: number; dins: boolean })[];
+  tiets: (Point & { yaw: number; dins: boolean })[];
   /** rails where the horse and the pony wait */
   quadres: (Point & { yaw: number })[];
   /** chairlift: from the village to the top */
@@ -86,7 +87,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -336,6 +337,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     });
     L.clar.push({ x: vx, z: vz + 5, r: 13 });
     L.papis.push({ x: -20, y: H(-20, 38), z: 38, yaw: 0.3, dins: false });
+    L.tiets.push({ x: 10, y: H(10, 50), z: 50, yaw: 2.9, dins: false });
   }
 
   // =============================================================== L'AMETLLA
@@ -683,6 +685,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     van('andorra', 'Andorra', 80, -46.6, Math.PI / 2, 12, 'andorra');
     L.stops.at(-1)!.mira = { x: 92, z: -62 };
     prop('refugi', 98.5, -46, -Math.PI / 2 - 0.35, 1, 12);
+    L.tiets.push({ x: 93.6, y: 12, z: -50.4, yaw: -1.2, dins: false });
     wall(98.5, -46, 11, 16.4, 2.7, 2.2, { yaw: -Math.PI / 2 - 0.35 });
     // the chairlift and its pylons
     const a = P(87.5, 12, -45.6);

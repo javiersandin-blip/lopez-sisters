@@ -1,24 +1,33 @@
 /**
- * Papa and Mama drop by from time to time, alone or together. Rules and movement only, without a scene, so that they can be tested.
+ * The family drops by from time to time: Papa and Mama, uncle and aunt, alone or together.
+ * Rules and movement only, without a scene, so that they can be tested. What they say is in visites.ts.
  *
  * On the way: they come waving, a hug, and a game. Papa: "you can't catch me", three touches. Mama: "red light, green light".
  * Both together: a snack that gives strength. At home (Llivia, l'Ametlla) they wait for the girls with a hug.
+ * Uncle: "now I catch you", run until he is tired. Aunt: "jump when I say so", five times. Both together: a photo.
  */
 import { hyp } from '../engine/math.ts';
 import type { Body, PhysicsWorld } from '../engine/physics.ts';
 import type { Permis } from './mascotes.ts';
 import { cami, Caminant, FAN, pla, turn } from './caminant.ts';
 
-export type Qui = 'pap' | 'mam';
-export type Visita = Qui | 'tots';
+export type Qui = 'pap' | 'mam' | 'tio' | 'tia';
+export type Familia = 'papis' | 'tiets';
+export type Visita = 'ell' | 'ella' | 'tots';
+const VISITES: readonly Visita[] = ['ell', 'ella', 'tots'];
 export type Gest = 'normal' | 'saluda' | 'abraca' | 'compta' | 'mira' | 'riu' | 'festa';
-type Estat = 'fora' | 'arriba' | 'espera' | 'abraca' | 'segueix' | 'atrapa' | 'paret' | 'berenar' | 'final' | 'casa' | 'adeu';
-export type FetPapis = 'arriba' | 'casa' | 'crida' | 'abraca' | 'amic' | 'comença' | 'pillat' | 'un' | 'dos' | 'tres' | 'mira' | 'vista' | 'tocada' | 'berenar' | 'premi' | 'adeu' | 'puf';
+type Estat = 'fora' | 'arriba' | 'espera' | 'abraca' | 'segueix' | 'atrapa' | 'paret' | 'empaita' | 'salta' | 'berenar' | 'final' | 'casa' | 'adeu';
+export type FetPapis = 'arriba' | 'casa' | 'crida' | 'abraca' | 'amic' | 'comença' | 'pillat' | 'un' | 'dos' | 'tres' | 'mira' | 'vista' | 'tocada' | 'pessigolles' | 'cansat' | 'ara' | 'salt' | 'berenar' | 'premi' | 'adeu' | 'puf';
 export interface Llar { x: number; y: number; z: number; yaw: number; dins: boolean }
 
 /** seconds between visits */
 const espera = () => 150 + Math.random() * 90;
 export const TOCS = 3;
+export const SALTS = 5;
+/** seconds that the uncle runs before he is tired */
+const CANSAT = 22;
+/** and he also stops after this many tickles */
+const COPS = 5;
 
 export class Papi extends Caminant {
   readonly qui: Qui;
@@ -36,9 +45,12 @@ export class Papi extends Caminant {
 }
 
 export class Papis {
-  readonly pap = new Papi('pap');
-  readonly mam = new Papi('mam');
-  qui: Visita = 'pap';
+  readonly familia: Familia;
+  readonly ell: Papi;
+  readonly ella: Papi;
+  qui: Visita = 'ell';
+  /** who comes next */
+  torn = Math.floor(Math.random() * 3);
   estat: Estat = 'fora';
   t = 0;
   wait = 100;
@@ -58,16 +70,21 @@ export class Papis {
   private readonly spot = { x: 0, z: 0 };
   onFet: ((f: FetPapis, p: Papi) => void) | null = null;
 
-  constructor(llars: readonly Llar[] = []) {
+  constructor(llars: readonly Llar[] = [], familia: Familia = 'papis') {
     this.llars = llars;
+    this.familia = familia;
+    this.ell = new Papi(familia === 'papis' ? 'pap' : 'tio');
+    this.ella = new Papi(familia === 'papis' ? 'mam' : 'tia');
+    // the two couples do not come one after the other
+    if (familia === 'tiets') this.wait = 40;
   }
   get aqui() { return this.estat !== 'fora'; }
   /** the one who leads, and the other one when they come together */
-  get a() { return this.qui === 'mam' ? this.mam : this.pap; }
-  get b() { return this.qui === 'tots' ? this.mam : null; }
+  get a() { return this.qui === 'ella' ? this.ella : this.ell; }
+  get b() { return this.qui === 'tots' ? this.ella : null; }
   /** Mama is looking: nobody moves */
   get mirant() { return this.estat === 'paret' && this.pas === 2; }
-  get jugant() { return this.estat === 'atrapa' || this.estat === 'paret'; }
+  get jugant() { return this.estat === 'atrapa' || this.estat === 'paret' || this.estat === 'empaita' || this.estat === 'salta'; }
   private set(e: Estat) {
     this.estat = e;
     this.t = this.beat = 0;
@@ -106,7 +123,10 @@ export class Papis {
     this.n = 0;
     this.pas = 0;
     this.far = 0;
-    if (this.qui === 'pap') {
+    if (this.familia === 'tiets') {
+      this.pausa = this.qui === 'ell' ? 2.2 : 1.8;
+      this.set(this.qui === 'ell' ? 'empaita' : 'salta');
+    } else if (this.qui === 'ell') {
       this.pausa = 0.6;
       this.pensa = 0;
       this.set('atrapa');
@@ -137,6 +157,7 @@ export class Papis {
     if (permis === 'no') return this.treu();
     if (this.estat === 'fora') {
       if (permis !== 'si') return;
+      this.qui = VISITES[this.torn]!;
       this.wait -= dt;
       if (!me.grounded || me.swimming) return;
       const i = this.llars.findIndex((q, k) => !this.vistes.has(k) && Math.abs(me.y - q.y) < 3 && hyp(me.x - q.x, me.z - q.z) < (q.dins ? 7.5 : 13));
@@ -151,7 +172,7 @@ export class Papis {
       for (const p of [a, b]) if (p) { p.stop(dt); p.fall(w, dt); }
       return;
     }
-    if (this.estat !== 'atrapa') a.fast = 6.4;
+    if (this.estat !== 'atrapa' && this.estat !== 'empaita') a.fast = 6.4;
     this.still = hyp(me.vx, me.vz) < 0.5 && me.grounded ? this.still + dt : 0;
     const d = this.lluny(a, me);
     let along = true;
@@ -188,6 +209,15 @@ export class Papis {
           else p.stop(dt);
           p.face(me.x, me.z, dt);
         }
+        if (b) {
+          // side by side, not one inside the other
+          const gap = this.lluny(b, a.body);
+          if (gap < 0.85) {
+            const k = ((0.85 - gap) * Math.min(1, dt * 8)) / Math.max(gap, 0.05);
+            b.body.x += (b.body.x - a.body.x || 0.05) * k;
+            b.body.z += (b.body.z - a.body.z) * k;
+          }
+        }
         along = false;
         if (this.t > 2.6) {
           const casa = this.llar >= 0;
@@ -218,6 +248,12 @@ export class Papis {
         break;
       case 'paret':
         this.paret(dt, w, me, d);
+        break;
+      case 'empaita':
+        this.empaita(dt, w, me, d, pressa);
+        break;
+      case 'salta':
+        this.salta(dt, w, me, d);
         break;
       case 'berenar':
         along = false;
@@ -310,6 +346,70 @@ export class Papis {
     }
   }
 
+  /** Uncle runs after her, a little slower than she can run. If he gets her: tickles, and off she goes again. */
+  private empaita(dt: number, w: PhysicsWorld, me: Body, d: number, pressa: number) {
+    const a = this.a;
+    if (this.pausa > 0) {
+      this.pausa -= dt;
+      this.t -= dt;
+      a.gest = 'riu';
+      a.stop(dt);
+      a.face(me.x, me.z, dt);
+      return;
+    }
+    a.gest = 'normal';
+    if (this.t > CANSAT || (this.n >= COPS && this.t > 0)) {
+      this.fet('cansat');
+      this.set('final');
+      this.fet('premi');
+      return;
+    }
+    if (d < 1 && Math.abs(me.y - a.body.y) < 1.1) {
+      this.n++;
+      this.pausa = 2.4;
+      this.fet('pessigolles');
+      return;
+    }
+    a.fast = (d > 7 ? 0.95 : 0.74) * pressa;
+    a.go(w, me.x, me.z, dt, 0.3);
+  }
+
+  /** Jump when the aunt says so. There is no way to lose: a missed one comes again. */
+  private salta(dt: number, w: PhysicsWorld, me: Body, d: number) {
+    const a = this.a;
+    this.beat += dt;
+    if (d > 3.4) a.go(w, me.x, me.z, dt, 2);
+    else {
+      a.stop(dt);
+      a.face(me.x, me.z, dt);
+    }
+    if (this.pas === 0) {
+      a.gest = this.n && this.beat < 0.7 ? 'festa' : 'normal';
+      if (this.beat > this.pausa) {
+        this.pas = 1;
+        this.beat = 0;
+        this.fet('ara');
+      }
+      return;
+    }
+    a.gest = 'festa';
+    const salta = !me.grounded && me.vy > 1.5;
+    if (salta || this.beat > 2) {
+      this.pas = 0;
+      this.beat = 0;
+      this.pausa = 1.1 + Math.random() * 1.1;
+      if (salta) {
+        this.n++;
+        this.fet('salt');
+        if (this.n >= SALTS) {
+          this.set('final');
+          this.fet('premi');
+        }
+      }
+    }
+    if (this.t > 70) this.marxa(w, me);
+  }
+
   /** One, two, three, the wall! Move while she counts, still while she looks. */
   private paret(dt: number, w: PhysicsWorld, me: Body, d: number) {
     const a = this.a;
@@ -385,7 +485,7 @@ export class Papis {
   private comença() {
     this.n = this.far = this.still = 0;
     this.vist = this.abans = false;
-    this.pap.fast = this.mam.fast = 5.2;
+    this.ell.fast = this.ella.fast = 5.2;
   }
   private arriba(w: PhysicsWorld, me: Body) {
     this.wait = 0.5;
@@ -395,6 +495,7 @@ export class Papis {
     this.llar = -1;
     this.a.place(w, me.x + Math.sin(a) * l, me.y + 3, me.z + Math.cos(a) * l, a + Math.PI);
     this.b?.place(w, this.a.body.x, this.a.body.y + 0.6, this.a.body.z, a + Math.PI);
+    this.torn = (VISITES.indexOf(this.qui) + 1) % 3;
     this.set('arriba');
     this.fet('arriba');
   }
@@ -404,8 +505,8 @@ export class Papis {
     this.comença();
     this.llar = i;
     this.qui = 'tots';
-    this.pap.place(w, q.x, q.y + 0.6, q.z, q.yaw);
-    this.mam.place(w, q.x + Math.cos(q.yaw) * 1.05, q.y + 0.6, q.z - Math.sin(q.yaw) * 1.05, q.yaw);
+    this.ell.place(w, q.x, q.y + 0.6, q.z, q.yaw);
+    this.ella.place(w, q.x + Math.cos(q.yaw) * 1.05, q.y + 0.6, q.z - Math.sin(q.yaw) * 1.05, q.yaw);
     this.set('casa');
     this.t = 4;
     this.fet('casa');
@@ -413,9 +514,16 @@ export class Papis {
   /** Left behind by a jump or a trip through the air: they appear beside her, or go home. */
   private junts(w: PhysicsWorld, me: Body, dt: number, d: number) {
     if (this.estat === 'adeu' || this.estat === 'casa' || this.estat === 'final' || this.estat === 'fora') return;
-    const lim = this.jugant ? 24 : 13;
-    this.far = d > lim || (!this.jugant && Math.abs(me.y - this.a.body.y) > 2.4) || this.a.body.swimming ? this.far + dt : 0;
+    const lim = this.estat === 'empaita' ? 16 : this.jugant ? 24 : 13;
+    this.far = d > lim || ((!this.jugant || this.estat === 'empaita') && Math.abs(me.y - this.a.body.y) > 2.4) || this.a.body.swimming ? this.far + dt : 0;
     if (this.far < 2) return;
+    if (this.estat === 'empaita') {
+      // up a roof or into the water: she got away
+      this.fet('cansat');
+      this.set('final');
+      this.fet('premi');
+      return;
+    }
     if (this.jugant || !me.grounded || me.swimming) {
       if (this.far > 6 || this.jugant) this.treu();
       return;
