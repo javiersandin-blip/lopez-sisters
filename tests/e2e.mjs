@@ -337,7 +337,7 @@ await p.evaluate(async () => {
 
 let bad = 0;
 const check = (n, r) => { const ok = r === true; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `: ${JSON.stringify(r)}`}`); };
-const ids = await p.evaluate(() => joc.challenges.filter((c) => c.g.kind !== 'quiz' && c.g.kind !== 'arc').map((c) => c.g.id));
+const ids = await p.evaluate(() => joc.challenges.filter((c) => c.g.kind !== 'quiz' && c.g.kind !== 'arc' && c.g.kind !== 'taula').map((c) => c.g.id));
 // '2/3' plays the second third of the stars, so that three windows can share the work
 const pick = process.argv[4];
 const [turn, of] = /^\d+\/\d+$/.test(pick ?? '') ? pick.split('/').map(Number) : [0, 0];
@@ -347,7 +347,7 @@ if (runs('retos')) for (const l of await p.evaluate(() => robot.bot.kart ?? []))
 // quizzes: real clicks on the real interface
 await p.evaluate(() => { robot.fast(false); joc.renderer.setAnimationLoop(() => joc.frame(1 / 60)); });
 for (const id of ['quizPlatja', 'quizPirineu', 'quizIlles']) {
-  if (!runs('preguntes')) continue;
+  if (!runs('preguntes') || pick) continue;
   const mar = id !== 'quizPirineu';
   await p.evaluate(([i, mar]) => {
     robot.settle();
@@ -365,9 +365,80 @@ for (const id of ['quizPlatja', 'quizPirineu', 'quizIlles']) {
   check(id, await p.evaluate((i) => !!joc.save.data.stars[i], id));
   await p.waitForTimeout(100);
 }
+// table games, with real clicks and once with each sister
+if (runs('preguntes')) for (const [id, sis] of [['memory', 'mar'], ['memory', 'mir'], ['acudits', 'mar'], ['busca', 'mir'], ['busca', 'mar'], ['fitxes', 'mar'], ['fitxes', 'mir']]) {
+  if (pick && pick !== id) continue;
+  await p.evaluate(([i, sis]) => {
+    robot.settle();
+    if (joc.active !== sis) joc.swap(true);
+    delete joc.save.data.stars[i];
+    const c = joc.challenges.find((q) => q.g.id === i);
+    robot.put(c.g.at);
+    robot.bot.act = true;
+  }, [id, sis]);
+  await p.waitForSelector('.taula .full');
+  const click = (s) => p.click(s, { timeout: 4000 });
+  if (id === 'memory') {
+    await click('[data-n]:last-child');
+    const l = await p.$$eval('.cm img', (l) => l.map((q) => q.src));
+    await p.waitForFunction(() => !document.querySelector('.cm.girada'), null, { timeout: 9000 });
+    for (const [i, s] of l.entries()) {
+      const j = l.indexOf(s, i + 1);
+      if (j < 0) continue;
+      await click(`[data-i="${i}"]`);
+      await click(`[data-i="${j}"]`);
+    }
+  } else if (id === 'acudits') {
+    for (let k = 0; k < 6; k++) await click('#resp');
+    await click('[data-back]');
+  } else if (id === 'busca') {
+    await click(sis === 'mar' ? '[data-t="platja"]' : '[data-t="neu"]');
+    await p.waitForSelector('.dibuix');
+    // the hint shows where each one is
+    for (let k = 0; k < 12 && (await p.$('.llista li:not(.fet)')); k++) {
+      await click('#pis');
+      const q = await p.$eval('.dibuix .pista:last-of-type', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      await p.mouse.click(...q);
+      await p.waitForTimeout(60);
+    }
+  } else {
+    for (let k = 0; k < 400 && !(await p.$('#ja')); k++) {
+      if (await p.$('#aj:not([disabled])')) {
+        await click('#aj');
+        const on = await p.$('.aqui[data-p], .joc:has(.pista) [data-p]');
+        if (on) await on.click();
+        else if (await p.$('#fet')) await click('#fet');
+        else await click('#ag');
+      } else await p.waitForTimeout(150);
+    }
+  }
+  if (id !== 'acudits') { await p.waitForSelector('#ja', { timeout: 9000 }).catch(() => {}); await click('#ja').catch(() => {}); }
+  check(`${id} ${sis}`, await p.evaluate((i) => (!!joc.save.data.stars[i] && !joc.paused && !joc.ui.menuOpen) || [joc.save.data.stars[i], joc.ui.panel.className, document.querySelectorAll('.llista .fet').length, joc.ui.panel.innerText.slice(0, 300)], id));
+  await p.waitForTimeout(100);
+}
 await p.evaluate(() => { robot.fast(true); robot.settle(); });
 
 if (runs('mon')) {
+  check('secrets', await p.evaluate(async () => {
+    const { SECRETS } = await import('/src/entities/secretsdades.ts');
+    const g = joc;
+    const at = (id, d) => { const q = SECRETS.find((s) => s.id === id); robot.put({ x: q.x, y: q.y, z: q.z + d }); robot.step(20); };
+    at('tio', 2);
+    for (let i = 0; i < 3; i++) { if (!g.act?.label) return 'tió sense botó'; g.act.run(); robot.step(20); }
+    at('ampolla', 1.4); g.act.run(); document.querySelector('[data-back]').click(); robot.step(5);
+    at('ieti', 3); g.act.run(); robot.step(20);
+    at('bolets', 0.5); robot.step(30);
+    at('unicorn', 2);
+    const normal = g.cavallViews[g.active];
+    if (g.act?.label !== 'Puja a l’unicorn') return g.act?.label ?? 'unicorn sense botó';
+    g.act.run(); robot.step(60);
+    if (!g.cavalls.muntat || g.cavallViews[g.active] === normal) return 'no hi ha pujat';
+    g.baixa(true); robot.put({ x: 0, y: 4, z: 8 }); robot.step(60);
+    if (g.secrets.sobre || g.cavallViews[g.active] !== normal) return 'l’unicorn no torna';
+    const a = g.layout.amarres.find((q) => q.que === 'barca');
+    for (const id of ['balena', 'aneguet']) { robot.put(a.at); robot.step(20); g.act.run(); robot.step(5); const q = SECRETS.find((s) => s.id === id); g.mar.nau.posa(q.x * 0.8, q.z - 8, 0); robot.step(300); g.mar.baixa?.(); robot.settle(); robot.step(30); }
+    return g.save.data.secrets.length === SECRETS.length || g.save.data.secrets;
+  }));
   if (part) await p.evaluate(() => { for (const c of joc.challenges) if (c.g.kind !== 'arc') { joc.save.data.stars[c.g.id] = 'si'; c.markDone(); } });
   check('arc', await p.evaluate(() => robot.play('arc')));
   check('amics', await p.evaluate(() => { const l = robot.friends(); return l.length ? l : true; }));

@@ -9,6 +9,7 @@ import type { Goal, Parada } from '../worlds/layout.ts';
 import { GRUPS, type Grup } from '../worlds/arribada.ts';
 import type { Zone } from '../worlds/terrain.ts';
 import { ICONES, type Icona } from './icones.ts';
+import { SECRETS } from '../entities/secretsdades.ts';
 import type { Opcio, Pregunta } from './preguntes.ts';
 
 type Sis = 'mar' | 'mir';
@@ -511,6 +512,10 @@ export class UI {
          const d = this.save.data;
          const n = k === 'gatet' || k === 'gosset' ? d.mascotes[k] : d.papis[k];
          return `<figure class="${n ? 'ok' : ''}"><img src="${this.pics[k] ?? this.pics[`${k}_cap`] ?? ''}" alt=""><figcaption>${n ? `${nom} · ${n}` : 'Vindrà de visita'}</figcaption></figure>`;
+       }).join('')}</div></section>
+       <section><h3>Secrets <small>${this.save.data.secrets.length} de ${SECRETS.length}: explora per trobar-los</small></h3><div class="amics">${SECRETS.map((q) => {
+         const ok = this.save.data.secrets.includes(q.id);
+         return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[q.pic] ?? ''}" alt=""><figcaption>${ok ? q.nom : 'Què deu ser?'}</figcaption></figure>`;
        }).join('')}</div></section>
        <section><h3>Insígnies <small>${this.save.data.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {
          const ok = this.save.data.insignies.includes(b.id);

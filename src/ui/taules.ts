@@ -10,7 +10,7 @@ export type Medalla = 'or' | 'plata' | 'bronze' | 'si';
 /** done(null): she left before the end */
 export interface TaulaCfg { sis: Sis; done: (m: Medalla | null) => void }
 /** A plate to look at: the picture, and where each thing to find can be seen (0..1). */
-export interface Lamina { img: string; ratio: number; coses: { nom: string; pic: string; x: number; y: number; w: number; h: number }[] }
+export interface Lamina { img: string; ratio: number; /** how much can be seen of the most hidden one, 0..1 */ vist: number; coses: { nom: string; pic: string; x: number; y: number; w: number; h: number }[] }
 export interface Tema { id: string; nom: string; pic: string }
 
 const ic = (n: Icona) => `<i class="ic">${ICONES[n]}</i>`;

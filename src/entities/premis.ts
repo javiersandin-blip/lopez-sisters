@@ -1,5 +1,6 @@
 /** Badges and the presents of the cabin. Data and rules only, so that they can be tested. */
 import type { SaveData } from '../engine/save.ts';
+import { SECRETS } from './secretsdades.ts';
 import type { Goal } from '../worlds/layout.ts';
 
 export interface Insignia { id: string; nom: string; com: string; color: string; ok: (d: SaveData, g: readonly Goal[]) => boolean }
@@ -24,6 +25,10 @@ export const INSIGNIES: Insignia[] = [
   { id: 'tiets', nom: 'Amb els tiets', com: 'Juga amb el tiet i amb la tieta', color: '#c9573a', ok: (d) => d.papis.tio > 0 && d.papis.tia > 0 },
   { id: 'genet', nom: 'Bona genet', com: 'Acaba el concurs de salts', color: '#a8683a', ok: (d) => !!d.stars.salts },
   { id: 'marinera', nom: 'Marinera', com: 'Tots els jocs al mar de Calonge', color: '#2bb3c9', ok: (d) => ['aneguets', 'rem', 'dofins'].every((k) => !!d.stars[k]) },
+  { id: 'golf', nom: 'Bon cop', com: 'Acaba el minigolf del mar', color: '#52c46a', ok: (d) => !!d.stars.minigolf },
+  { id: 'taula', nom: 'Reina dels jocs', com: 'Fitxes, memory, acudits i llibre de buscar', color: '#ff7a4a', ok: (d) => ['fitxes', 'memory', 'acudits', 'busca'].every((k) => !!d.stars[k]) },
+  { id: 'curiosa', nom: 'Curiosa', com: 'Descobreix tres secrets', color: '#b06be0', ok: (d) => d.secrets.length >= 3 },
+  { id: 'exploradora', nom: 'Gran exploradora', com: 'Descobreix tots els secrets', color: '#ff4fa0', ok: (d) => d.secrets.length >= SECRETS.length },
   { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
 ];
 

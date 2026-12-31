@@ -33,6 +33,8 @@ import { abraca, frase, JOC, premi } from './visites.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { AlMar, CastellSorra, Mar } from './mar.ts';
+import { Secrets } from './secrets.ts';
+import { SECRETS, type SecretId } from './secretsdades.ts';
 import { Minigolf } from './minigolf.ts';
 import { Taula, TAULA } from './taules.ts';
 import { dibuixa, LAMINES } from './lamina.ts';
@@ -114,7 +116,7 @@ export class Game {
   readonly papiViews: Record<Qui, SisterView>;
   private readonly papiBlobs: Record<Qui, THREE.Mesh>;
   readonly cavalls: Cavalls;
-  private readonly cavallViews: Record<Sis, CavallView>;
+  readonly cavallViews: Record<Sis, CavallView>;
   /** a hug with Papa or Mama */
   private hug = false;
   /** bytes of geometry on the GPU */
@@ -253,6 +255,7 @@ export class Game {
       this.scene.add(this.papiViews[s].root);
     }
     for (const s of ['mar', 'mir'] as const) this.scene.add(this.cavallViews[s].root);
+    this.secrets = new Secrets(this);
     this.soap.onPop = (x, y, z, r) => this.popped(x, y, z, r);
     this.scene.add(this.soap.mesh);
     // arrows on the ground, along the way to the star
@@ -376,7 +379,7 @@ export class Game {
     }
     for (const n of names) {
       const g = this.view.mesh(n);
-      shot(g, n, new THREE.Box3().setFromObject(g), n === 'cabana' ? 0.5 : 0.45, 0.22, 0.92);
+      shot(g, n === 'tio' ? 'cagatio' : n, new THREE.Box3().setFromObject(g), n === 'cabana' ? 0.5 : 0.45, 0.22, 0.92);
     }
     r.shadowMap.enabled = sh;
     this.quality.apply();
@@ -540,6 +543,23 @@ export class Game {
     });
   }
 
+  readonly secrets: Secrets;
+  /** A hidden surprise found for the first time. */
+  secret(id: SecretId) {
+    const l = this.save.data.secrets;
+    if (l.includes(id)) return;
+    l.push(id);
+    this.save.write();
+    this.audio.play('estrella');
+    this.ui.big('Secret descobert!', `${SECRETS.find((q) => q.id === id)!.nom} · ${l.length} de ${SECRETS.length}`);
+    this.check();
+  }
+  /** Sparks as a present. */
+  regala(n: number) {
+    this.save.data.coins += n;
+    this.save.write();
+    this.refreshHud();
+  }
   private taules: Taules | null = null;
   jugaTaula(c: Taula) {
     const t = (this.taules ??= new Taules(this.ui));
@@ -1194,6 +1214,7 @@ export class Game {
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
       if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const q of this.gifts) if (hyp(q.r.x - b.x, q.r.z - b.z) < 2.1 && Math.abs(q.y - b.y) < 2) this.act = this.offer(q);
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.secrets.action();
       if (this.act && this.cavalls.muntat && !this.act.munta) {
         const { run } = this.act;
         this.act = { ...this.act, run: () => { this.baixa(); run(); } };
@@ -1218,6 +1239,7 @@ export class Game {
     }
     this.karts.present(dt, t);
     for (const q of this.modes) q.present(dt, t);
+    this.secrets.update(dt, t);
     this.updateBlocs(dt, t);
     this.cool -= dt;
 
@@ -1981,7 +2003,7 @@ export class Game {
         if (this.race) this.race.abort();
         this.baixa(true);
         this.say(b.swimming || this.pal.body.swimming ? 'A l’aigua no hi van! T’esperen a la quadra' : 'El cavall i el poni t’esperen fora', 2600);
-      } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
+      } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: this.secrets.sobre?.s === this.active ? 'Baixa de l’unicorn' : this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
       return;
     }
     if (this.act || this.cine || this.race || this.ocupada || !b.grounded || b.swimming || this.flying(this.me)) return;

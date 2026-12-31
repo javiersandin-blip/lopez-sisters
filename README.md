@@ -24,7 +24,9 @@ La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 42 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 47 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+
+Al final del moll de Calonge hi ha un minigolf de cinc forats. A la casa de Llívia, un racó de jocs: les fitxes de colors, el memory, el llibre d’acudits i el llibre de buscar, amb làmines diferents cada vegada. Tots tenen un nivell per a cada germana. I hi ha set secrets que el mapa no diu: l’àlbum només n’ensenya la silueta.
 
 De tant en tant vénen de visita els papis o els tiets, amb una abraçada i un joc. A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
 

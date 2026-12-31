@@ -5,7 +5,7 @@ import type { WorldView } from '../worlds/build.ts';
 import type { Cavall } from './cavalls.ts';
 import type { Sis } from './control.ts';
 
-const MIDES = { mir: { n: 'cavall', h: 0.8, l: 0.52, r: 0.245, g: 0.135, pas: 2.5 }, mar: { n: 'poni', h: 0.46, l: 0.37, r: 0.215, g: 0.12, pas: 1.75 } } as const;
+const MIDES = { mir: { n: 'cavall', h: 0.8, l: 0.52, r: 0.245, g: 0.135, pas: 2.5 }, uni: { n: 'uni', h: 0.62, l: 0.43, r: 0.225, g: 0.125, pas: 2.1 }, mar: { n: 'poni', h: 0.46, l: 0.37, r: 0.215, g: 0.12, pas: 1.75 } } as const;
 
 export class CavallView {
   readonly root = new THREE.Group();
@@ -22,7 +22,7 @@ export class CavallView {
   private menja = 0;
   private readonly p0: number;
 
-  constructor(view: WorldView, sis: Sis) {
+  constructor(view: WorldView, sis: Sis | 'uni') {
     const m = MIDES[sis];
     this.pas = m.pas;
     this.p0 = sis === 'mar' ? 2 : 0;

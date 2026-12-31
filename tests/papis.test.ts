@@ -176,7 +176,7 @@ test('cavalls: esperen a la quadra, es munten, es baixen i tornen', () => {
 });
 
 test('insígnies: en família i bona genet', () => {
-  const d = { stars: { salts: 'si' }, friends: [], insignies: [], pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 1, mam: 0 } } as unknown as SaveData;
+  const d = { stars: { salts: 'si' }, friends: [], insignies: [], secrets: [], pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 1, mam: 0 } } as unknown as SaveData;
   const g: never[] = [];
   assert.ok(noves(d, g).some((b) => b.id === 'genet'));
   assert.ok(!d.insignies.includes('familia'));

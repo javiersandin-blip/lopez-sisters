@@ -17,6 +17,8 @@ export interface SaveData {
   /** badges won, presents opened, trail in use, soap bubbles popped and last place visited */
   insignies: string[];
   regals: string[];
+  /** hidden surprises found */
+  secrets: string[];
   rastre: string;
   pops: number;
   /** treasures found with the kitten and with the puppy */
@@ -29,7 +31,7 @@ export interface SaveData {
 const KEY = 'lopez-sisters';
 const fresh = (): SaveData => ({
   v: 1, stars: {}, friends: [], coins: 0, best: {}, fantasmes: {}, copes: 0,
-  cursa: { mar: { mode: 'cursa', nivell: 0, voltes: 2, model: 'estel' }, mir: { mode: 'cursa', nivell: 1, voltes: 3, model: 'estel' } }, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 0, mam: 0, tio: 0, tia: 0 }, lloc: 'placa',
+  cursa: { mar: { mode: 'cursa', nivell: 0, voltes: 2, model: 'estel' }, mir: { mode: 'cursa', nivell: 1, voltes: 3, model: 'estel' } }, sis: 'mar', seen: [], insignies: [], regals: [], secrets: [], rastre: '', pops: 0, mascotes: { gatet: 0, gosset: 0 }, papis: { pap: 0, mam: 0, tio: 0, tia: 0 }, lloc: 'placa',
   set: { volum: 0.8, musica: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
 });
 

@@ -12,6 +12,7 @@ import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import type { Regata } from '../entities/aigua.ts';
 import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
+import { SECRETS } from '../entities/secretsdades.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
@@ -431,6 +432,11 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     L.papis.push({ x: -58.6, y: y + 0.16, z: 12.6, yaw: 0, dins: false });
   }
 
+  // hidden surprises: room around them, and the big ones cannot be walked through
+  for (const s of SECRETS) {
+    L.clar.push({ x: s.x, z: s.z, r: s.id === 'unicorn' ? 6 : s.id === 'bolets' ? 4 : 2.6 });
+    if (s.id === 'tio' || s.id === 'ieti') post(s.x, s.z, s.y, s.y + (s.id === 'tio' ? 0.9 : 2.4), s.id === 'tio' ? 0.6 : 0.65);
+  }
   // =============================================================== PIRINEU
   line(-1, -16, -20, -40, 8);
   const cx = -36;
