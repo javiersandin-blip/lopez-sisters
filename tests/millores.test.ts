@@ -95,7 +95,10 @@ for (const g of L.goals)
     const way = nav.way(from, g.at);
     assert.ok(way.length > 2 || Math.hypot(g.at.x - from.x, g.at.z - from.z) < 20, 'only a straight line');
     let big = 0;
-    for (let i = 1; i < way.length; i++) big = Math.max(big, Math.hypot(way[i]!.x - way[i - 1]!.x, way[i]!.z - way[i - 1]!.z));
+    const { a, b } = L.telecadira;
+    // the chairlift is the only long leg
+    const up = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - a.x, p.z - a.z) < 4 && Math.hypot(q.x - b.x, q.z - b.z) < 4;
+    for (let i = 1; i < way.length; i++) if (!up(way[i - 1]!, way[i]!)) big = Math.max(big, Math.hypot(way[i]!.x - way[i - 1]!.x, way[i]!.z - way[i - 1]!.z));
     assert.ok(big < 26, `a leg of ${big.toFixed(0)} m`);
     if (g.zone === 'illes') assert.ok(way.some((p) => p.x > 30 && p.x < 56 && Math.abs(p.z) < 2), 'goes over the bridge');
   });

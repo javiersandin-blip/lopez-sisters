@@ -21,6 +21,7 @@ await p.waitForTimeout(300);
 await p.evaluate(async () => {
   const { Pilot } = await import('/src/entities/pilot.ts');
   const { follow } = await import('/src/entities/kart.ts');
+  const { guia } = await import('/src/entities/esqui.ts');
   const g = joc;
   const DT = 1 / 60;
   const draw = g.renderer.render;
@@ -60,6 +61,61 @@ await p.evaluate(async () => {
       put(q);
       go(c.g.at, 6, 0.3);
       return until(() => has(c.g.id), 3);
+    },
+    baixada(c) {
+      // up with the chairlift, as anybody would
+      const { a } = g.layout.telecadira;
+      put({ x: a.x, y: a.y, z: a.z - 2.6 });
+      if (g.act?.icon !== 'telecadira') return `no ofereix el telecadira: ${g.act?.label}`;
+      g.act.run();
+      if (!until(() => !g.ocupada, 20) || g.me.body.y < 40) return 'el telecadira no arriba a dalt';
+      put(c.g.at);
+      if (!['esqui', 'trineu'].includes(g.act?.icon)) return `no ofereix la baixada: ${g.act?.label}`;
+      g.act.run();
+      const ok = until(() => { if (!c.sim) return true; Object.assign(g.neu.cmd, guia(c.sim)); return false; }, 60);
+      if (!ok) return 'no arriba a baix';
+      if (g.ocupada || g.race || g.views.mar.esqui || g.neu.trineu.visible) return 'no deixa els esquís';
+      settle();
+      step(12);
+      return (has(c.g.id) && g.me.body.grounded && g.me.body.y < 14) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    ninot(c) {
+      begin(c);
+      if (!c.running) return 'no comença';
+      const ok = until(() => {
+        const n = c.sim;
+        if (n.fet) return true;
+        const a = g.time * 0.5;
+        const to = n.gran ? n.at : { x: n.at.x + Math.sin(a) * 3, z: n.at.z + Math.cos(a) * 3 };
+        const [dx, dz] = [to.x - n.x, to.z - n.z];
+        const l = Math.hypot(dx, dz) || 1;
+        const q = { x: n.x - (dx / l) * (n.r + 0.2), z: n.z - (dz / l) * (n.r + 0.2) };
+        const b = g.me.body;
+        const d = Math.hypot(q.x - b.x, q.z - b.z);
+        bot.push = { mx: d < 0.05 ? 0 : ((q.x - b.x) / d) * Math.min(0.55, d * 2), mz: d < 0.05 ? 0 : ((q.z - b.z) / d) * Math.min(0.55, d * 2) };
+        return false;
+      }, 150);
+      bot.push = null;
+      settle();
+      return ok ? has(c.g.id) && c.cara.visible : `bola ${c.sim.i}, mida ${c.sim.r.toFixed(2)}`;
+    },
+    boles(c) {
+      begin(c);
+      if (!c.running) return 'no comença';
+      const ok = until(() => {
+        if (!c.sim) return true;
+        const i = c.sim.dianes.findIndex((d) => d.up > 0.3 && d.k > 0.4 && d.hit <= 0);
+        if (i >= 0) {
+          const d = c.sim.dianes[i];
+          const e = Math.atan2(d.x - g.me.body.x, d.z - g.me.body.z) - c.yaw;
+          const f = Math.atan2(Math.sin(e), Math.cos(e));
+          g.neu.cmd.steer = Math.max(-1, Math.min(1, -f * 6));
+          if (Math.abs(f) < 0.12) c.tira();
+        }
+        return false;
+      }, 80);
+      settle();
+      return ok ? has(c.g.id) && !g.ocupada : 'no acaba';
     },
     kart(c) {
       if (g.karts.driving) return 'encara condueix';
