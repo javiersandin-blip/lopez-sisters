@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { damp } from '../engine/math.ts';
 import { merge, plain, type Assets } from '../engine/assets.ts';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import type { Mover, Sis } from './control.ts';
+import type { Body } from '../engine/physics.ts';
+import type { Sis } from './control.ts';
 
 type J = 'hips' | 'torso' | 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'legL' | 'legR' | 'shinL' | 'shinR';
 const JOINTS: J[] = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'];
@@ -16,13 +17,17 @@ const set = (v: [number, number, number], x: number, y: number, z: number) => {
 };
 /** a = adventure (concept art), e = summer, m = mountain */
 export type Outfit = 'a' | 'e' | 'm';
-export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny';
+export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny' | 'abraca' | 'compta' | 'mira' | 'riu';
+/** What the picture needs to know: a Mover, or one of the parents. */
+export interface Cos { readonly body: Body; readonly yaw: number; readonly speed: number; readonly t: { readonly speed: number }; readonly floating: boolean; readonly pounding: number; readonly hook: unknown; readonly jumps: number }
+export type Persona = Sis | 'pap' | 'mam';
 
 export class SisterView {
   readonly root = new THREE.Group();
   /** squash and stretch */
   private readonly body: THREE.Object3D;
-  readonly sis: Sis;
+  readonly sis: Persona;
+  private readonly gran: boolean;
   private readonly n = {} as Record<J, THREE.Object3D>;
   private readonly rest = new Map<THREE.Object3D, THREE.Vector3>();
   private readonly eyes: THREE.Object3D[] = [];
@@ -51,11 +56,11 @@ export class SisterView {
   /** in a kart: steering -1..1, and arms up */
   steer = 0;
   cheer = false;
-  private seat: { y: number; z: number } | null = null;
+  private seat: { y: number; z: number; genet: boolean } | null = null;
   /** Rides on something: she becomes part of it until stand(). */
-  sit(on: THREE.Object3D, y: number, z: number) {
+  sit(on: THREE.Object3D, y: number, z: number, genet = false) {
     on.add(this.root);
-    this.seat = { y: y - this.rest.get(this.n.hips)!.y, z };
+    this.seat = { y: y - this.rest.get(this.n.hips)!.y, z, genet };
     this.root.visible = true;
     // the kart always covers part of her: no silhouette
     this.shade.visible = false;
@@ -68,8 +73,9 @@ export class SisterView {
     this.cheer = false;
   }
 
-  constructor(assets: Assets, sis: Sis, mat: THREE.Material) {
+  constructor(assets: Assets, sis: Persona, mat: THREE.Material) {
     this.sis = sis;
+    this.gran = sis === 'pap' || sis === 'mam';
     const src = assets.people.getObjectByName(sis)!;
     this.body = src.clone(true);
     this.root.add(this.body);
@@ -81,11 +87,13 @@ export class SisterView {
     if (this.hat) this.hatPos.copy(this.hat.position);
 
     for (const j of JOINTS) this.rest.set(this.n[j], this.n[j].position.clone());
-    for (const s of sis === 'mar' ? ['tailL', 'tailR', 'melena'] : ['hairB', 'cua']) this.soft.push({ o: get(s), side: s === 'tailL' ? 1 : s === 'tailR' ? -1 : 0, x: 0, z: 0, vx: 0, vz: 0 });
+    for (const s of sis === 'mar' ? ['tailL', 'tailR', 'melena'] : sis === 'mir' ? ['hairB', 'cua'] : sis === 'mam' ? ['melena'] : []) this.soft.push({ o: get(s), side: s === 'tailL' ? 1 : s === 'tailR' ? -1 : 0, x: 0, z: 0, vx: 0, vz: 0 });
     this.pose = pose();
     this.next = pose();
     this.skin(mat);
     this.dress('a');
+    this.bubble = null;
+    if (this.gran) return;
 
     const g = new THREE.SphereGeometry(sis === 'mar' ? 0.86 : 1.02, 32, 20);
     this.bubble = new THREE.Mesh(
@@ -159,7 +167,8 @@ export class SisterView {
     const all = merge(parts.map((p) => p.g));
     const idx = all.getIndex()!.array;
     const at = all.getAttribute('position').array as Float32Array;
-    for (const k of ['a', 'e', 'm'] as const) {
+    // the parents have two sets of clothes, not three
+    for (const k of this.gran ? (['e', 'm'] as const) : (['a', 'e', 'm'] as const)) {
       const list: number[] = [];
       let from = 0;
       for (const p of parts) {
@@ -183,6 +192,10 @@ export class SisterView {
       s.setIndex(index);
       s.setDrawRange(full, low.length);
       this.simple[k] = s;
+    }
+    if (this.gran) {
+      this.outfits.a = this.outfits.e;
+      this.simple.a = this.simple.e;
     }
     const skeleton = new THREE.Skeleton(bones as THREE.Bone[]);
     this.mesh = new THREE.SkinnedMesh(this.outfits.a, mat);
@@ -246,7 +259,7 @@ export class SisterView {
     this.squashV += 5;
   }
 
-  update(m: Mover, dt: number) {
+  update(m: Cos, dt: number) {
     const b = m.body;
     const mar = this.sis === 'mar';
     this.t += dt;
@@ -261,7 +274,7 @@ export class SisterView {
     }
 
     const sp = Math.min(1, m.speed / m.t.speed);
-    const stride = mar ? 1.5 : 2.05;
+    const stride = mar ? 1.5 : this.gran ? 2.5 : 2.05;
     this.phase += (m.speed * dt * Math.PI * 2) / stride;
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);
@@ -269,13 +282,18 @@ export class SisterView {
     for (const j of JOINTS) set(p[j], 0, 0, 0);
     let lift = 0;
     let rate = 16;
-    const gliding = m.floating && !mar;
+    const gliding = m.floating && this.sis === 'mir';
 
     if (this.seat) {
       const w = -this.steer;
       set(p.legL, -1.42, 0, 0.13);
       set(p.legR, -1.42, 0, -0.13);
       p.shinL[0] = p.shinR[0] = 0.55;
+      if (this.seat.genet) {
+        set(p.legL, -0.72, 0, 0.5);
+        set(p.legR, -0.72, 0, -0.5);
+        p.shinL[0] = p.shinR[0] = 0.95;
+      }
       set(p.torso, -0.04, 0, w * 0.16);
       set(p.head, 0.02, w * 0.35, w * 0.08);
       if (this.cheer || this.mood === 'festa') {
@@ -356,6 +374,55 @@ export class SisterView {
         p.head[0] = 0.12;
       }
       rate = 13;
+    } else if (this.mood === 'abraca') {
+      const w = Math.sin(t * 3.4) * 0.05;
+      if (this.gran) {
+        // down on their knees, at the height of a small one
+        p.torso[0] = 0.42;
+        p.head[0] = 0.1;
+        set(p.legL, -1.25, 0, 0.12);
+        set(p.legR, -0.55, 0, -0.1);
+        p.shinL[0] = 1.5;
+        p.shinR[0] = 1.55;
+        lift = -0.27;
+        set(p.armL, -1.55, 0, -0.32 + w);
+        set(p.armR, -1.4, 0, 0.32 - w);
+        p.foreL[0] = p.foreR[0] = -0.35;
+      } else {
+        p.torso[0] = 0.12;
+        p.head[0] = -0.2;
+        set(p.armL, -2.0, 0, -0.18 + w);
+        set(p.armR, -2.0, 0, 0.18 - w);
+        p.foreL[0] = p.foreR[0] = -0.3;
+      }
+      p.torso[2] = w;
+      rate = 9;
+    } else if (this.mood === 'compta') {
+      // both hands on the eyes
+      p.head[0] = 0.22;
+      set(p.armL, -1.75, 0, -0.28);
+      set(p.armR, -1.75, 0, 0.28);
+      p.foreL[0] = p.foreR[0] = -1.25;
+      p.torso[2] = Math.sin(t * 4) * 0.04;
+      rate = 12;
+    } else if (this.mood === 'mira') {
+      set(p.armL, -0.1, 0, 0.75);
+      set(p.armR, -0.1, 0, -0.75);
+      p.foreL[0] = p.foreR[0] = -1.4;
+      p.torso[0] = 0.18;
+      p.head[1] = Math.sin(t * 3.2) * 0.45;
+      p.legL[2] = 0.1;
+      p.legR[2] = -0.1;
+      rate = 20;
+    } else if (this.mood === 'riu') {
+      const q = Math.sin(t * 13);
+      set(p.armL, -0.55, 0, 0.12);
+      set(p.armR, -0.55, 0, -0.12);
+      p.foreL[0] = p.foreR[0] = -1.5;
+      p.torso[0] = -0.08 + q * 0.03;
+      p.head[0] = -0.2 + q * 0.04;
+      lift = q * 0.006;
+      rate = 14;
     } else if (this.mood === 'festa') {
       const q = t * 7;
       const h = Math.abs(Math.sin(q));
@@ -455,7 +522,8 @@ export class SisterView {
       this.hat.scale.setScalar(this.worn === 'a' ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
     }
-    const bub = this.bubble!;
+    const bub = this.bubble;
+    if (bub) {
     const on = this.carried || (mar && m.floating);
     this.bubbleK += ((on ? 1 : 0) - this.bubbleK) * damp(on ? 14 : 20, dt);
     bub.visible = this.bubbleK > 0.03;
@@ -465,10 +533,11 @@ export class SisterView {
       u.uT!.value = t;
       bub.scale.setScalar(0.7 + 0.3 * this.bubbleK);
     }
+    }
 
     this.blink -= dt;
     if (this.blink < 0) this.blink = 1.8 + Math.random() * 3.4;
-    const shut = this.blink < 0.13 ? 0.1 : this.mood === 'festa' && Math.sin(t * 3) > 0.4 ? 0.3 : 1;
+    const shut = this.blink < 0.13 ? 0.1 : this.mood === 'abraca' || this.mood === 'compta' ? 0.12 : this.mood === 'riu' ? 0.3 : this.mood === 'festa' && Math.sin(t * 3) > 0.4 ? 0.3 : 1;
     for (const e of this.eyes) e.scale.y += (shut - e.scale.y) * damp(40, dt);
   }
 }

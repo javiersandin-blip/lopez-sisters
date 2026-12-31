@@ -5,7 +5,10 @@
  * A visit: it comes running, waits to be stroked, plays three times (ball or bubbles), digs up a treasure, leaves.
  */
 import { damp, hyp } from '../engine/math.ts';
-import { makeBody, type Body, type PhysicsWorld } from '../engine/physics.ts';
+import type { Body, PhysicsWorld } from '../engine/physics.ts';
+import { cami, Caminant, FAN, pla } from './caminant.ts';
+
+export { pla };
 
 export type Peluda = 'gatet' | 'gosset';
 /** The puppy that comes can be one breed or the other. */
@@ -20,35 +23,14 @@ export interface Sabo {
 /** si: free to come and play. pausa: a scene is on, it waits. no: races and puzzles, it goes home. */
 export type Permis = 'si' | 'pausa' | 'no';
 
-const G = 24;
-const FAST = 7.6;
 export const RONDES = 3;
 /** seconds between visits */
 const PRIMERA = 35;
 const espera = () => 70 + Math.random() * 60;
-const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const FAN = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 2.7, -2.7];
-
-/** Metres of easy ground from a point in one direction: no water, holes, steps or walls. */
-export function pla(w: PhysicsWorld, x: number, y: number, z: number, a: number, max: number): number {
-  const sx = Math.sin(a);
-  const sz = Math.cos(a);
-  let h = y;
-  for (let d = 0.5; d <= max; d += 0.5) {
-    const s = w.support(x + sx * d, z + sz * d, h + 0.8, 0.1);
-    if (s.water || Math.abs(s.y - h) > 0.36 || (s.solid && (s.solid.dynamic || s.solid.bounce > 0))) return d - 0.5;
-    h = s.y;
-    if (w.blocked(x + sx * d, h + 0.5, z + sz * d, 0.22)) return d - 0.5;
-  }
-  return max;
-}
-
-export class Mascota {
+export class Mascota extends Caminant {
   qui: Peluda = 'gosset';
   model: Model = 'gosset';
   estat: Estat = 'fora';
-  readonly body: Body = makeBody(0.18, 0.5);
-  yaw = 0;
   /** seconds in this state */
   t = 0;
   /** seconds until the next visit */
@@ -67,7 +49,12 @@ export class Mascota {
 
   get aqui() { return this.estat !== 'fora'; }
   get seu() { return (this.estat === 'espera' || this.estat === 'segueix' || this.estat === 'caricia') && this.idle > 0.5 && this.body.grounded; }
-  get speed() { return hyp(this.body.vx, this.body.vz); }
+  constructor() {
+    super(0.18, 0.5, 7.6);
+  }
+  protected override onJump() {
+    this.fet('salta');
+  }
 
   private set(e: Estat) {
     this.estat = e;
@@ -297,16 +284,7 @@ export class Mascota {
   /** Comes along the longest clear way to the player, from any side; on a small island it is a short one. */
   private arriba(w: PhysicsWorld, me: Body) {
     this.wait = 0.4;
-    const from = Math.random() * 6.283;
-    let best = 0;
-    let a = 0;
-    for (let i = 0; i < 16 && best < 8; i++) {
-      const l = pla(w, me.x, me.y, me.z, from + i * 0.3927, 8);
-      if (l > best) {
-        best = l;
-        a = from + i * 0.3927;
-      }
-    }
+    const { a, l: best } = cami(w, me.x, me.y, me.z, 8);
     if (best < 4) return;
     this.amic = false;
     this.rondes = 0;
@@ -314,15 +292,6 @@ export class Mascota {
     this.place(w, me.x + Math.sin(a) * best, me.y + 3, me.z + Math.cos(a) * best, a + Math.PI);
     this.set('arriba');
     this.fet('arriba');
-  }
-  private place(w: PhysicsWorld, x: number, y: number, z: number, yaw: number) {
-    const b = this.body;
-    b.x = x;
-    b.z = z;
-    b.y = w.support(x, z, y).y;
-    b.vx = b.vy = b.vz = 0;
-    b.grounded = true;
-    this.yaw = yaw;
   }
   /** Left behind by a jump, a lift or a trip through the air: it appears beside her. */
   private together(w: PhysicsWorld, me: Body, dt: number) {
@@ -344,50 +313,6 @@ export class Mascota {
     if (this.stuck > 15) this.treu();
   }
 
-  private face(x: number, z: number, dt: number) {
-    this.yaw += turn(this.yaw, Math.atan2(x - this.body.x, z - this.body.z)) * damp(9, dt);
-  }
-  private stop(dt: number) {
-    const k = 1 - damp(14, dt);
-    this.body.vx *= k;
-    this.body.vz *= k;
-  }
-  private jump(h: number) {
-    this.body.vy = Math.sqrt(2 * G * h);
-    this.body.grounded = false;
-    this.fet('salta');
-  }
-  /** Runs towards a point. Returns the distance. */
-  private go(w: PhysicsWorld, x: number, z: number, dt: number, stop: number): number {
-    const b = this.body;
-    const dx = x - b.x;
-    const dz = z - b.z;
-    const d = hyp(dx, dz);
-    if (d < stop) {
-      this.stop(dt);
-      return d;
-    }
-    const nx = dx / d;
-    const nz = dz / d;
-    const v = Math.min(FAST, 1.2 + d * 2.6);
-    // it never runs off a cliff
-    const s = b.grounded && w.support(b.x + nx * 0.5, b.z + nz * 0.5, b.y + 0.5, 0.05);
-    if (s && (s.y < b.y - 1.3 || s.water)) {
-      this.stop(dt);
-      return d;
-    }
-    const k = damp(b.grounded ? 12 : 5, dt);
-    b.vx += (nx * v - b.vx) * k;
-    b.vz += (nz * v - b.vz) * k;
-    this.face(x, z, dt);
-    if (b.grounded && b.touching && b.touchNx * nx + b.touchNz * nz < -0.35) this.jump(0.9);
-    return d;
-  }
-  private fall(w: PhysicsWorld, dt: number) {
-    const b = this.body;
-    if (!b.grounded) b.vy = Math.max(-20, b.vy - G * dt);
-    w.step(b, dt);
-  }
   private roll(w: PhysicsWorld, dt: number) {
     const o = this.ball;
     if (o.held) return;

@@ -43,7 +43,9 @@ export type MoveEvent = 'cop' | 'gira' | 'picat' | 'ledge' | 'jump' | 'double' |
 export class Mover {
   readonly body: Body;
   readonly sis: Sis;
-  readonly t: Tuning;
+  t: Tuning;
+  /** on a horse: no bubble, no hat, no diving */
+  munta = false;
   yaw = 0;
   floating = false;
   floatLeft = 0;
@@ -66,7 +68,7 @@ export class Mover {
   /** metres of floor below, enough to dive */
   high(w: PhysicsWorld) {
     const b = this.body;
-    return !b.grounded && !this.hook && !this.pounding && b.y - w.support(b.x, b.z, b.y).y > 0.7;
+    return !this.munta && !b.grounded && !this.hook && !this.pounding && b.y - w.support(b.x, b.z, b.y).y > 0.7;
   }
   /** 0..2: longer float, later jumps and a push over the edges. See ajuda.ts. */
   help = 0;
@@ -81,6 +83,17 @@ export class Mover {
     this.body = makeBody(0.3, this.t.height);
   }
 
+  /** Gets on (numbers of the animal) or off (null). */
+  ride(t: Tuning | null) {
+    this.munta = !!t;
+    this.t = t ?? TUNING[this.sis];
+    this.body.h = this.t.height;
+    this.body.r = t ? 0.4 : 0.3;
+    this.floating = false;
+    this.pounding = 0;
+    this.hook = null;
+    this.boost = 1;
+  }
   place(x: number, y: number, z: number, yaw = this.yaw) {
     const b = this.body;
     b.x = x;
@@ -248,7 +261,7 @@ export class Mover {
     this.speed = hyp(b.vx, b.vz);
     if (b.grounded && this.speed > 0.8) {
       this.stepD += this.speed * dt;
-      if (this.stepD > (this.sis === 'mar' ? 0.75 : 1.0)) {
+      if (this.stepD > (this.munta ? 1.15 : this.sis === 'mar' ? 0.75 : 1.0)) {
         this.stepD = 0;
         this.onEvent?.('step', 1, b.ground);
       }
