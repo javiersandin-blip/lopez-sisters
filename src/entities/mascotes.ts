@@ -294,20 +294,26 @@ export class Mascota {
     this.set('adeu');
     this.fet('adeu');
   }
-  /** Looks for a clear way to the player, a few directions each time. */
+  /** Comes along the longest clear way to the player, from any side; on a small island it is a short one. */
   private arriba(w: PhysicsWorld, me: Body) {
     this.wait = 0.4;
-    for (let i = 0; i < 4; i++) {
-      const a = Math.random() * 6.283;
-      if (pla(w, me.x, me.y, me.z, a, 8) < 8) continue;
-      this.amic = false;
-      this.rondes = 0;
-      this.still = this.lost = this.idle = this.stuck = 0;
-      this.place(w, me.x + Math.sin(a) * 8, me.y + 3, me.z + Math.cos(a) * 8, a + Math.PI);
-      this.set('arriba');
-      this.fet('arriba');
-      return;
+    const from = Math.random() * 6.283;
+    let best = 0;
+    let a = 0;
+    for (let i = 0; i < 16 && best < 8; i++) {
+      const l = pla(w, me.x, me.y, me.z, from + i * 0.3927, 8);
+      if (l > best) {
+        best = l;
+        a = from + i * 0.3927;
+      }
     }
+    if (best < 4) return;
+    this.amic = false;
+    this.rondes = 0;
+    this.still = this.lost = this.idle = this.stuck = 0;
+    this.place(w, me.x + Math.sin(a) * best, me.y + 3, me.z + Math.cos(a) * best, a + Math.PI);
+    this.set('arriba');
+    this.fet('arriba');
   }
   private place(w: PhysicsWorld, x: number, y: number, z: number, yaw: number) {
     const b = this.body;
