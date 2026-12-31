@@ -5,6 +5,7 @@ import type { Save, Settings } from '../engine/save.ts';
 import type { Audio } from '../audio/audio.ts';
 import { INSIGNIES, REGALS } from '../entities/premis.ts';
 import type { Goal, Parada } from '../worlds/layout.ts';
+import { GRUPS, type Grup } from '../worlds/arribada.ts';
 import type { Zone } from '../worlds/terrain.ts';
 import { ICONES, type Icona } from './icones.ts';
 import type { Opcio, Pregunta } from './preguntes.ts';
@@ -25,7 +26,9 @@ export interface Hooks {
 }
 /** Place on the map, in per cent of the picture. */
 export interface Marca { id: string; nom: string; x: number; y: number; petit?: boolean }
-export interface Mapa { img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis }; estrelles: { x: number; y: number; feta: boolean }[] }
+/** One button of the list of games beside the map. */
+export interface Joc { id: string; nom: string; grup: Grup; icona: Icona; who: Goal['who']; feta: boolean }
+export interface Mapa { jocs: Joc[]; img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis }; estrelles: { x: number; y: number; feta: boolean }[] }
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
 const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
@@ -580,23 +583,31 @@ export class UI {
     this.hooks.map();
   }
   /** The whole world from above: a tap on a place and there we go. */
-  mon(m: Mapa, go: (id: string) => void) {
+  mon(m: Mapa, go: (id: string) => void, joc: (id: string) => void) {
     this.hooks.pause(true);
     const pos = (q: { x: number; y: number }) => `left:${q.x.toFixed(2)}%;top:${q.y.toFixed(2)}%`;
     this.open(
       'mon',
-      `<div class="full"><div class="mon-dibuix" style="--k:${m.ratio.toFixed(4)}"><img src="${m.img}" alt="">
+      `<div class="full" style="--k:${m.ratio.toFixed(4)}"><div class="mon-dibuix"><img src="${m.img}" alt="">
         ${m.estrelles.map((s) => `<i class="ic est ${s.feta ? 'feta' : ''}" style="${pos(s)}">${ICONES.estrella}</i>`).join('')}
         ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b></button>`).join('')}
         <span class="jo" style="${pos(m.jo)}"><img src="${this.pics[m.jo.sis] ?? ''}" alt="Ets aquí"></span></div>
         <aside><header><h2>On anem?</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
-        <p>Toca un lloc del mapa i hi anem de seguida.</p>
-        <p class="lleg"><i class="ic est feta">${ICONES.estrella}</i>Estrella aconseguida</p><p class="lleg"><i class="ic est">${ICONES.estrella}</i>Encara per trobar</p></aside></div>`,
+        <p>Toca un lloc del mapa o tria un joc.</p>
+        <div class="jocs">${(Object.keys(GRUPS) as Grup[]).map((k) => {
+          const l = m.jocs.filter((j) => j.grup === k);
+          return l.length ? `<h3>${GRUPS[k]}</h3>${l.map((j) => `<button data-j="${j.id}" style="--c:${COLOR[j.who]}"><span class="qui">${ic(j.icona)}</span><b>${j.nom}</b>${j.feta ? `<i class="ic est feta" role="img" aria-label="Aconseguida">${ICONES.estrella}</i>` : ''}</button>`).join('')}` : '';
+        }).join('')}</div>
+        <p class="lleg"><i style="--c:var(--mar)"></i>Martina<i style="--c:var(--mir)"></i>Mireia<i style="--c:var(--sol)"></i>Totes dues</p></aside></div>`,
       () => this.resume(),
     );
     this.on('[data-p]', (el) => {
       this.resume();
       go(el.dataset.p!);
+    });
+    this.on('[data-j]', (el) => {
+      this.resume();
+      joc(el.dataset.j!);
     });
   }
 

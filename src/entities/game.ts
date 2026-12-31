@@ -16,7 +16,8 @@ import { Terrain, zoneAt, type Zone } from '../worlds/terrain.ts';
 import { makeFalls, makeSea } from '../worlds/water.ts';
 import { WorldView } from '../worlds/build.ts';
 import { Nav } from '../worlds/nav.ts';
-import type { UI } from '../ui/ui.ts';
+import type { Joc, UI } from '../ui/ui.ts';
+import { alRepte, arribada, grup } from '../worlds/arribada.ts';
 import { aMapa, pinta } from '../ui/mapa.ts';
 import { MARTINA, MIREIA } from '../ui/preguntes.ts';
 import { makeChallenge, Cursa, Flors, Monedes, Rajoles, WHO_COLOR, type Action, type Challenge } from './challenges.ts';
@@ -543,9 +544,48 @@ export class Game {
         marques: spots.map((s) => ({ id: s.id, nom: s.nom, ...aMapa(s.x, s.z), petit: !this.layout.stops.some((q) => q.id === s.id) })),
         jo: { ...aMapa(b.x, b.z), sis: this.active },
         estrelles: this.layout.goals.map((g) => ({ ...aMapa(g.at.x, g.at.z), feta: !!this.save.data.stars[g.id] })),
+        jocs: this.jocs(),
       },
       (id) => this.travel(spots.find((s) => s.id === id)!),
+      (id) => this.juga(id),
     );
+  }
+  /** Everything there is to play, for the list beside the map. */
+  private jocs(): Joc[] {
+    const l: Joc[] = this.layout.goals.map((g) => ({
+      id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : 'tauler',
+    }));
+    l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
+    return l;
+  }
+  /** Straight to an activity: a race starts, for the rest they appear beside it with the arrows on. */
+  juga(id: string) {
+    const c = this.challenges.find((q) => q.g.id === id);
+    if (c instanceof Volta) {
+      this.race?.abort();
+      c.start();
+      return;
+    }
+    if (!c) {
+      const q = this.layout.quadres[0]!;
+      this.travel(arribada({ id, nom: '' }, q, q, this.world), () => this.munta());
+      return;
+    }
+    // the race from the top of the tower: first the tower has to be climbed
+    const g = id === 'vent' && !this.save.data.stars.torre ? this.challenges.find((q) => q.g.id === 'torre')!.g : c.g;
+    this.travel(alRepte(g, this.world), () => {
+      if (g.who !== 'tots' && this.active !== g.who) this.swap(true);
+      this.guide(g.id);
+      if (g.kind === 'cursa' && g.munta) {
+        // the horse and the pony come along
+        for (const k of ['mar', 'mir'] as const) {
+          const m = this.movers[k];
+          Object.assign(this.cavalls[k], { x: m.body.x, y: m.body.y, z: m.body.z, yaw: m.yaw, speed: 0 });
+        }
+        this.munta();
+      }
+    });
   }
   private mapImg: { img: string; ratio: number } | null = null;
   settleFlights() {
@@ -553,7 +593,7 @@ export class Game {
     this.crumbs = [];
   }
 
-  travel(s: Parada) {
+  travel(s: Parada, then?: () => void) {
     this.audio.play('motor');
     this.ui.fade(() => {
       this.karts.dismount();
@@ -563,6 +603,7 @@ export class Game {
       this.land(s);
       this.crumbs = [];
       this.zoneT = 9;
+      then?.();
     });
   }
   /** Both sisters beside the van of a place. */

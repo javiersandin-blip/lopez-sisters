@@ -348,6 +348,18 @@ if (runs('mon')) {
     marques.push(await p.evaluate((id) => { const s = [...joc.layout.stops, ...joc.challenges.filter((c) => c.spot).map((c) => c.spot)].find((q) => q.id === id); const b = joc.me.body; return [id, Math.hypot(b.x - s.out.x, b.z - s.out.z) < 3 && !joc.paused]; }, ids[k]));
   }
   check('mapa del mon', (marques.length === 8 && marques.every((q) => q[1])) || marques);
+  // the list of games: one button for everything there is to play
+  const jocs = [];
+  await p.click('#bMapa');
+  const llista = await p.$$eval('.jocs [data-j]', (l) => l.map((q) => q.dataset.j));
+  await p.click('.mon [data-back]');
+  for (const id of ['castell', 'salts', 'golfes', 'kartIlles']) {
+    await p.click('#bMapa');
+    await p.click(`[data-j="${id}"]`);
+    await p.waitForTimeout(900);
+    jocs.push(await p.evaluate((id) => { const g = joc; const q = g.layout.goals.find((x) => x.id === id); const b = g.me.body; const ok = id === 'kartIlles' ? !!g.race || !!document.querySelector('.cursa') : Math.hypot(b.x - q.at.x, b.z - q.at.z) < 14 && g.tracked === id && g.cavalls.muntat === (id === 'salts'); g.race?.abort(); g.baixa(true); return [id, ok]; }, id));
+  }
+  check('dreceres als jocs', (jocs.every((q) => q[1]) && await p.evaluate((l) => joc.layout.goals.every((g) => l.includes(g.id)), llista)) || jocs);
   await p.evaluate(() => robot.fast(true));
   check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === joc.layout.goals.length && d.friends.length === 9) || d; }));
 }
