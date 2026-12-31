@@ -71,6 +71,8 @@ export class SisterView {
   rem: { fase: number; costat: number } | null = null;
   /** Carrying something with both hands. */
   porta = false;
+  /** at the ball with the putter: how far the club is, back (-) or forward (+) */
+  golf: { k: number } | null = null;
   /** Throwing a snowball: from 1 to 0. */
   llanca = 0;
   /** What she holds: one copy in each hand. */
@@ -355,6 +357,22 @@ export class SisterView {
       const shin = mar ? 0.155 : 0.253;
       lift = thigh * (Math.cos(0.34) - 1) + shin * (Math.cos(0.28) - 1) + 0.01;
       rate = 14;
+    } else if (this.golf) {
+      const { k } = this.golf;
+      const h = mar ? 0.36 : 0.32;
+      p.legL[0] = p.legR[0] = -0.2;
+      p.shinL[0] = p.shinR[0] = 0.4;
+      p.legL[2] = 0.12;
+      p.legR[2] = -0.12;
+      set(p.torso, 0.34, k * 0.3, k * 0.1);
+      set(p.armL, -0.78, 0, -h + k * 0.5);
+      set(p.armR, -0.78, 0, h + k * 0.5);
+      p.foreL[0] = p.foreR[0] = -0.25;
+      set(p.head, 0.12, -k * 0.2, 0);
+      const thigh = mar ? 0.17 : 0.272;
+      const shin = mar ? 0.155 : 0.253;
+      lift = thigh * (Math.cos(0.2) - 1) + shin * (Math.cos(0.2) - 1) + 0.005;
+      rate = 16;
     } else if (this.esqui) {
       const e = this.esqui;
       const low = e.air ? 0.75 : 0.45 + 0.25 * Math.min(1, e.v / 12);

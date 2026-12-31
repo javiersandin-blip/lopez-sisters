@@ -8,7 +8,7 @@ import type { Point } from '../entities/pilot.ts';
 export const GRUPS = { motor: 'Karts i cavalls', curses: 'Curses', neu: 'A la neu', mar: 'A la platja i al mar', jocs: 'Jocs i enigmes', preguntes: 'Preguntes', aventures: 'Aventures' } as const;
 export type Grup = keyof typeof GRUPS;
 export const grup = (g: Goal): Grup =>
-  g.zone === 'andorra' ? 'neu' : g.kind === 'aigua' || g.kind === 'torres' ? 'mar' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
+  g.zone === 'andorra' ? 'neu' : g.kind === 'aigua' || g.kind === 'torres' || g.kind === 'golf' ? 'mar' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
 
 /** The place itself for games and races. Stars to be reached are not given away: those begin at the foot of the way. */
 const inici = (g: Goal): Point => (g.kind === 'punt' && g.route[0]) || g.at;

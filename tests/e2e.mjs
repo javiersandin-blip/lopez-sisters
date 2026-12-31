@@ -22,6 +22,7 @@ await p.evaluate(async () => {
   const { Pilot } = await import('/src/entities/pilot.ts');
   const { follow } = await import('/src/entities/kart.ts');
   const { guia } = await import('/src/entities/esqui.ts');
+  const { tret } = await import('/src/entities/golf.ts');
   const { rumb, ANELL } = await import('/src/entities/aigua.ts');
   const g = joc;
   const DT = 1 / 60;
@@ -91,6 +92,23 @@ await p.evaluate(async () => {
       settle();
       step(60);
       return (has(c.g.id) && near(c.g.at, 3) && g.me.body.grounded && g.outfit.mar === 'e') || `${has(c.g.id)} ${g.outfit.mar} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    golf(c) {
+      begin(c);
+      if (!c.running || !g.ocupada) return 'no comença';
+      for (let k = 0; k < 40 && c.sim; k++) {
+        if (!until(() => !c.sim || (c.sim.estat === 'quieta' && c.arribat()), 12)) return `no arriba a la bola del forat ${c.sim.i + 1}`;
+        if (!c.sim) break;
+        const q = tret(c.sim, 13, 8);
+        c.sim.aim = q.aim;
+        const n = c.sim.cops[c.sim.i];
+        c.pica(q.power);
+        if (!until(() => !c.sim || (c.sim.cops[c.sim.i] !== n && c.sim.estat !== 'roda' && c.swing < 0), 30)) return 'la bola no es para';
+      }
+      if (c.sim) return `encara hi és: forat ${c.sim.i + 1}`;
+      settle();
+      step(20);
+      return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && !g.views.mar.golf) || 'no torna al moll';
     },
     torres(c) {
       begin(c);

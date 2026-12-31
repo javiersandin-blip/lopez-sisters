@@ -60,6 +60,8 @@ test('empenyent cap a qualsevol lloc no surten mai de l’aigua ni queden encall
     n.posa(a.nau.x, a.nau.z, a.nau.yaw);
     let quieta = 0;
     let pitjor = 0;
+    let on = '';
+    let alliberada = 0;
     let far = 0;
     let dir = 0;
     for (let i = 0; i < 60 * 400; i++) {
@@ -68,12 +70,26 @@ test('empenyent cap a qualsevol lloc no surten mai de l’aigua ni queden encall
       if (r() < 0.004) n.salta();
       n.step(DT, Math.sin(dir), Math.cos(dir));
       quieta = n.v < 0.3 ? quieta + DT : 0;
-      pitjor = Math.max(pitjor, quieta);
+      if (quieta > pitjor) [pitjor, on] = [quieta, `${n.x.toFixed(0)},${n.z.toFixed(0)}`];
+      // stopped against something: some direction must set it free soon
+      if (quieta >= 1 && quieta < 1 + DT) {
+        let millor = 99;
+        for (let k = 0; k < 8; k++) {
+          const c = Object.assign(new Nau(que, aigua), n, { onEvent: () => {} });
+          let t = 0;
+          while (t < 6 && Math.hypot(c.x - n.x, c.z - n.z) < 1.5) {
+            c.step(DT, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4));
+            t += DT;
+          }
+          millor = Math.min(millor, t);
+        }
+        alliberada = Math.max(alliberada, millor);
+      }
       far = Math.max(far, Math.hypot(n.x, n.z - 60));
       assert.ok(navegable(aigua, que, n.x, n.z) && n.x >= MAR.x0 && n.x <= MAR.x1);
     }
-    console.log(`   ${que}: parada com a molt ${pitjor.toFixed(1)} s, lluny ${far.toFixed(0)} m`);
-    assert.ok(pitjor < 5.5);
+    console.log(`   ${que}: parada com a molt ${pitjor.toFixed(1)} s a ${on} (se’n surt en ${alliberada.toFixed(1)} s), lluny ${far.toFixed(0)} m`);
+    assert.ok(alliberada < 2.5, `costa ${alliberada.toFixed(1)} s de treure`);
   }
 });
 test('el castell: la Martina té més marge i esperar l’anell sempre dona una torre perfecta', () => {

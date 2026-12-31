@@ -11,6 +11,8 @@ export interface Mode {
   readonly dist: number;
   readonly segueix: number;
   readonly pressa: number;
+  /** what the camera looks at instead of her */
+  readonly mira?: { x: number; z: number };
   action(): Action | null;
   /** reads the controls; true while it is on */
   control(): boolean;

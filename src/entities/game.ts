@@ -33,6 +33,7 @@ import { abraca, frase, JOC, premi } from './visites.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { AlMar, CastellSorra, Mar } from './mar.ts';
+import { Minigolf } from './minigolf.ts';
 import type { Mode } from './modes.ts';
 import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
 import type { Opcions } from './kart.ts';
@@ -78,10 +79,10 @@ export class Game {
   time = 0;
   playing = false;
   paused = true;
-  race: Cursa | Volta | Davallada | Boles | AlMar | null = null;
+  race: Cursa | Volta | Davallada | Boles | AlMar | Minigolf | null = null;
   readonly neu: Neu;
   readonly mar: Mar;
-  private readonly modes: readonly Mode[];
+  private readonly modes: Mode[];
   /** the one that is moving them now */
   private get mode(): Mode | null {
     for (const m of this.modes) if (m.ocupada) return m;
@@ -277,7 +278,8 @@ export class Game {
     this.neu = new Neu(this);
     this.mar = new Mar(this);
     this.modes = [this.neu, this.mar];
-    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : makeChallenge(this, g)));
+    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : g.kind === 'golf' ? new Minigolf(this, g) : makeChallenge(this, g)));
+    this.modes.push(...this.challenges.filter((c) => c instanceof Minigolf));
     for (const c of this.challenges) if (this.save.data.stars[c.g.id]) c.markDone();
     this.nav = new Nav(this.layout, this.terrain, this.world);
     this.blocs = this.layout.blocs.map((q) => ({ s: q.solid, que: q.que, full: true, k: 0 }));
@@ -515,6 +517,10 @@ export class Game {
   }
   private look = 0;
   private focus = { x: 0, z: 0 };
+  /** Back to looking at her at once, after a cut. */
+  enfoca() {
+    this.focus.x = this.focus.z = 0;
+  }
 
   quiz(c: Challenge) {
     const z = c.g.zone as Exclude<Zone, 'placa' | 'andorra'>;
@@ -606,7 +612,7 @@ export class Game {
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
       id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
-      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : 'tauler',
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : 'tauler',
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
     l.push({ id: 'passeigTaula', nom: 'Passeig amb la taula de rem', grup: 'mar', who: 'tots', feta: false, icona: 'rem' });
@@ -1264,9 +1270,9 @@ export class Game {
         const casa = this.dins >= 0 ? this.layout.cases[this.dins]! : null;
         c.casa = casa ? { x: (casa.x0 + casa.x1) / 2, hw: (casa.x1 - casa.x0) / 2 } : null;
         const mix = puzzle ? (puzzle.showing || this.look > 0 ? 0.85 : 0.3) : 0;
-        const fk = damp(4, dt);
-        this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : 0) - this.focus.x) * fk;
-        this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : 0) - this.focus.z) * fk;
+        const fk = damp(ara?.mira ? 9 : 4, dt);
+        this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : ara?.mira ? ara.mira.x - b.x : 0) - this.focus.x) * fk;
+        this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : ara?.mira ? ara.mira.z - b.z : 0) - this.focus.z) * fk;
         c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;

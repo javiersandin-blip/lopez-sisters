@@ -286,8 +286,20 @@ export class UI {
     this.timerEl.children[0]!.textContent = temps(t);
     this.timerEl.children[1]!.textContent = `${i} de ${n} ${que}`;
   }
+  /** The same sign with words instead of a clock. */
+  retol(b: string, small: string) {
+    this.timer(0);
+    this.timerEl.children[0]!.textContent = b;
+    this.timerEl.children[1]!.textContent = small;
+  }
   /** Buttons change with the kart: drift instead of jump, get off instead of swapping. */
-  drive(k: '' | 'lliure' | 'cursa') {
+  drive(k: '' | 'lliure' | 'cursa' | 'golf') {
+    if (k === 'golf') {
+      document.body.dataset.kart = 'cursa';
+      this.jump.querySelector('span')!.innerHTML = ic('golf');
+      this.jump.setAttribute('aria-label', 'Mantén premut per donar força');
+      return;
+    }
     document.body.dataset.kart = k;
     this.jump.querySelector('span')!.innerHTML = ic(k ? 'derrapa' : 'salta');
     this.jump.setAttribute('aria-label', k ? 'Derrapa' : 'Salta');

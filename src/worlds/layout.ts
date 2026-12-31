@@ -11,6 +11,7 @@ import type { Estil } from '../entities/esqui.ts';
 import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import type { Regata } from '../entities/aigua.ts';
 import type { Amarra } from '../entities/mar.ts';
+import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
@@ -48,6 +49,8 @@ export type Goal = GoalBase &
     | { kind: 'aigua'; que: Regata; amarra: Amarra; punts: { x: number; z: number }[]; or: number; plata: number }
     /** a sand castle of n towers; aigua: where the bucket is filled */
     | { kind: 'torres'; n: number; aigua: Point }
+    /** minigolf: or and plata are strokes */
+    | { kind: 'golf'; forats: Forat[]; or: number; plata: number }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -302,6 +305,22 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   const fa = 1.75 + 7.75 * 1.02;
   farRoute.push(P(fx + Math.sin(fa) * 1.95, 16.28, fz + Math.cos(fa) * 1.95));
   L.goals.push({ id: 'far', kind: 'punt', nom: 'Dalt del far', zone: 'platja', who: 'mir', pista: 'Puja per la passarel·la del far', at: P(fx + Math.sin(fa + 0.9) * 1.95, 17.2, fz + Math.cos(fa + 0.9) * 1.95), route: farRoute });
+  // minigolf over the sea, joined to the end of the pier
+  box(6.1, 1.04, 95, 2.8, 11.4, 'fusta', { th: 0.35, yaw: 0.56 });
+  {
+    const { x, z, y, w: ww, d } = COBERTA;
+    box(x, y, z, ww, d, 'fusta', { th: 0.35 });
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]] as const) {
+      prop('pal', x + a * (ww / 2 - 0.4), z + b * (d / 2 - 0.4), 0, 1, y);
+      if (a && a + b > -2) prop('fanal', x + a * (ww / 2 - 0.7), z + b * (d / 2 - 0.7), a > 0 ? -1.57 : 1.57, 1, y);
+    }
+    prop('banc', 14, 119, Math.PI, 1, y);
+    prop('parasol', 20.4, 117.6, 0, 1, y);
+    const m = FORATS.find((f) => f.moli)!.moli!;
+    wall(m.x, m.z, y, y + 3.2, 1.1, 0.65);
+    for (const b of FORATS.flatMap((f) => f.bolets)) post(b.x, b.z, y, y + 0.5, 0.4);
+    L.goals.push({ id: 'minigolf', kind: 'golf', forats: FORATS, nom: 'El minigolf del mar', zone: 'platja', who: 'tots', pista: 'Al final del moll, cinc forats per jugar amb el pal i la bola', at: P(9.2, 1.05, 100.4), route: [P(0, 1.05, 56), P(0, 1.05, 78), P(3, 1.05, 89.8), P(9.2, 1.05, 100.4)], or: 11, plata: 16 });
+  }
   // beach decoration
   for (const [x, z, a, s] of [[-12, 40, 0, 1], [15, 53, 1, 0.95], [-42, 46, 2, 1.1], [38, 45, 3, 1], [44, 38, 1.4, 1.05], [-6, 33, 4, 0.9], [18, 34, 2, 1], [-50, 48, 5, 1]] as const) {
     prop('palmera', x, z, a, s);
