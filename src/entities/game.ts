@@ -321,9 +321,9 @@ export class Game {
       v.root.position.set(0, 0, 0);
       v.root.rotation.y = 0;
       v.root.updateMatrixWorld(true);
-      const y = k === 'mar' ? 0.83 : 1.09;
+      const y = k === 'mar' ? 0.84 : 1.175;
       shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, k === 'mar' ? 0.98 : 1.0);
-      const full = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.2), new THREE.Vector3(0.3, k === 'mar' ? 1.12 : 1.4, 0.2));
+      const full = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.2), new THREE.Vector3(0.3, k === 'mar' ? 1.12 : 1.47, 0.2));
       shot(v.root, `${k}Cos`, full, 0.32, 0.1, 0.98);
       parent?.add(v.root);
     }

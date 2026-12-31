@@ -114,7 +114,7 @@ export class SisterView {
         }`,
       }),
     );
-    this.bubble.position.y = sis === 'mar' ? 0.56 : 0.72;
+    this.bubble.position.y = sis === 'mar' ? 0.56 : 0.75;
     this.bubble.renderOrder = 6;
     this.bubble.visible = false;
     this.root.add(this.bubble);
@@ -274,7 +274,7 @@ export class SisterView {
     }
 
     const sp = Math.min(1, m.speed / m.t.speed);
-    const stride = mar ? 1.5 : this.gran ? 2.5 : 2.05;
+    const stride = mar ? 1.53 : this.gran ? 2.5 : 2.25;
     this.phase += (m.speed * dt * Math.PI * 2) / stride;
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);

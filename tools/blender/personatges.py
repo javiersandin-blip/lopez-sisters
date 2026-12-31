@@ -112,7 +112,7 @@ def face(sis, R, parent, brow, eye, tint=None):
     turn(to_object(m, f'{sis}_mouth__c', mn), n.to_track_quat('-Y', 'Z').to_matrix())
 
 
-def head_mesh(R):
+def head_mesh(R, galta=1):
     m = M()
 
     def col(v):
@@ -124,7 +124,7 @@ def head_mesh(R):
     m.ell((0, 0, 0), R, col, 60, 40, deform=head_shape(R))
     for s in (1, -1):
         p, n = on_face(R, s * 37, -19)
-        m.ell(p - n * .036, (.056, .040, .046), lambda q, p=p, n=n: col(q + p - n * .036), 24, 16)
+        m.ell(p - n * .036, (.056 * galta, .040 * galta, .046 * galta), lambda q, p=p, n=n: col(q + p - n * .036), 24, 16)
         m.ell((s * R[0] * .985, .012, -.012), (.022, .034, .042), SKIN, 20, 14, rot=(0, 0, s * .35))
     p, n = on_face(R, 0, -9)
     m.ell(p + Vector((0, .003, 0)), (.0185, .0185, .0160), SKIN2, 20, 14)
@@ -160,8 +160,8 @@ def hair_shell(R, line, c0, c1, groove_fn, thick=.028, back=.02, seg=84, rings=5
 
 
 D = {
-    'mar': dict(hip=.365, thigh=.165, shin=.150, torso=.265, headz=.225, R=(.212, .203, .215), sh=.122, up=.125, fo=.115, leg=.050, arm=.037, legx=.062, eye=(.0385, .0475), brow=.0095),
-    'mir': dict(hip=.530, thigh=.242, shin=.223, torso=.335, headz=.222, R=(.198, .190, .208), sh=.142, up=.170, fo=.158, leg=.052, arm=.037, legx=.066, eye=(.0350, .0430), brow=.0100),
+    'mar': dict(hip=.375, thigh=.170, shin=.155, torso=.268, headz=.222, R=(.203, .197, .212), sh=.108, up=.126, fo=.116, leg=.0425, arm=.0320, legx=.054, w=.102, dp=.076, galta=.80, eye=(.0385, .0475), brow=.0095),
+    'mir': dict(hip=.590, thigh=.272, shin=.253, torso=.362, headz=.222, R=(.198, .190, .208), sh=.142, up=.184, fo=.171, leg=.051, arm=.0365, legx=.066, w=.124, dp=.084, galta=1, eye=(.0350, .0430), brow=.0100),
 }
 
 
@@ -265,7 +265,7 @@ def martina_hair_a(R, head):
     shell = hair_shell(R, line, H0, H1, gr, thick=.026)
     lock = lambda q, u, w: mix(H0, H1, .30 + .4 * math.cos(w * TAU * 4) + .35 * u)
     for s in (1, -1):
-        shell.tube([(s * .100, -R[1] * .56, R[2] * .66), (s * .190, -R[1] * .55, R[2] * .14), (s * .206, -R[1] * .46, -.10), (s * .182, -R[1] * .55, -.200)], [.020, .034, .037, .009], lock, 14, 16, flat=.75, groove=4, depth=.12, twist=1.0 * s)
+        shell.tube([(s * .100, -R[1] * .56, R[2] * .66), (s * .182, -R[1] * .55, R[2] * .14), (s * .196, -R[1] * .46, -.10), (s * .173, -R[1] * .55, -.200)], [.020, .034, .037, .009], lock, 14, 16, flat=.75, groove=4, depth=.12, twist=1.0 * s)
     shell.tube([(-.045, -R[1] * .62, R[2] * .78), (.040, -R[1] * .90, R[2] * .64), (.130, -R[1] * .80, R[2] * .46)], [.018, .034, .010], lock, 12, 12, flat=.55, groove=3, depth=.10)
     extra = M()
     for s, z, c in ((1, .50, '#FF6FA8'), (1, .34, '#3CC7B0'), (-1, .46, '#8E6BE8')):
@@ -327,10 +327,10 @@ def torso_a(mar, d, w, dp, mt, sy):
         t.join(panel(w, sy, -46, 46, .188, .200, 1.03, 1.025, .013, DENIM2))
         t.join(panel(w, sy, -22, 22, .118, .162, 1.05, 1.04, .015, DENIM2, 8))
         t.ell((0, -dp * 1.04 - .016, .140), (.013, .005, .013), hexc('#FF7FB2', .5), 12, 8)
-        t.box((.078, -dp * .90, .026), (.036, .012, .034), hexc('#FF9A2E', .6), .005, rot=(0, .3, .72))
+        t.box((.66 * w, -dp * .90, .026), (.036, .012, .034), hexc('#FF9A2E', .6), .005, rot=(0, .3, .72))
         for s in (1, -1):
-            t.tube([(s * .056, -dp * 1.0, .188), (s * .054, -dp * .76, T - .030), (s * .058, -.01, T + .016), (s * .050, dp * .8, T - .04), (s * .030, dp * 1.05, .11)], [.0135, .0135], DENIM, 10, 18, flat=.45, up=(s, 0, 0))
-            t.ell((s * .057, -dp * 1.0 - .010, .186), (.0115, .006, .0115), GOLD, 12, 8)
+            t.tube([(s * .48 * w, -dp * 1.0, .188), (s * .46 * w, -dp * .76, T - .030), (s * .49 * w, -.01, T + .016), (s * .42 * w, dp * .8, T - .04), (s * .25 * w, dp * 1.05, .11)], [.0135, .0135], DENIM, 10, 18, flat=.45, up=(s, 0, 0))
+            t.ell((s * .48 * w, -dp * 1.0 - .010, .186), (.0115, .006, .0115), GOLD, 12, 8)
         return t
     t.join(M().lathe([(w * .84, -.02), (w * .90, .05), (w * .92, .16), (w * .90, T - .045), (w * .70, T - .016), (w * .48, T + .002), (.02, T + .006)], WHITE, seg=32), mt)
     # jacket: open at the front, so the profile is swept only around the back and the sides
@@ -366,7 +366,7 @@ def torso_a(mar, d, w, dp, mt, sy):
 
 def torso_mesh(mar, o, d):
     T = d['torso']
-    w, dp = (.118, .086) if mar else (.124, .084)
+    w, dp = d['w'], d['dp']
     sy = dp / w
     mt = Matrix.Diagonal((1, sy, 1, 1))
     t = M()
@@ -484,6 +484,8 @@ def backpack(mar, o, T, dp):
     f = 1.03 if o == 'e' else 1.24 if o == 'm' else 1.09 if mar else 1.36
     for s in (1, -1):
         bk.tube([(s * .072, by + .01, T * .86), (s * .074, 0, T + (.016 if o == 'e' else .010)), (s * .078, -dp * f * .86, T * .72), (s * .086, -dp * f * .70, T * .42), (s * .100, 0, T * .22), (s * .085, by, T * .20)], [.015, .016, .016, .013, .008, .008], p1, 10, 26, flat=.42, up=(s, 0, 0))
+    if mar:  # narrower back, narrower backpack
+        bk.v = [Vector((v.x * .88, v.y, v.z)) for v in bk.v]
     return fix(bk)
 
 
@@ -655,7 +657,7 @@ def build(sis):
     hips = empty(f'{sis}_hips', root, (0, 0, d['hip']))
     torso = empty(f'{sis}_torso', hips, (0, 0, .02))
     head = empty(f'{sis}_head', torso, (0, 0, T + d['headz'] - .02))
-    h = head_mesh(R)
+    h = head_mesh(R, d['galta'])
     shell = soft_hair((martina_hair if mar else mireia_hair)(R, head), R, 4300)
     ao(h, .12, .45, others=[shell])
     ao(shell, .10, .45, others=[h])
