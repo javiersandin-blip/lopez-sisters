@@ -8,7 +8,7 @@ import type { Goal } from '../worlds/layout.ts';
 import type { Point } from './pilot.ts';
 import type { Game } from './game.ts';
 
-export interface Action { label: string; icon: 'ma' | 'joc' | 'pregunta' | 'furgo' | 'arc' | 'refer' | 'regal' | 'kart' | 'cor' | 'pilota' | 'bombolla' | 'gelat' | 'baixa' | 'mapa'; run: () => void }
+export interface Action { label: string; icon: 'ma' | 'joc' | 'pregunta' | 'furgo' | 'arc' | 'refer' | 'regal' | 'kart' | 'cor' | 'pilota' | 'bombolla' | 'gelat' | 'baixa' | 'mapa' | 'cavall'; /** can be done on horseback */ munta?: boolean; run: () => void }
 export const WHO_COLOR = { mar: '#ff7fb2', mir: '#29a9e8', tots: '#ffc933' } as const;
 export const NOM = { mar: 'la Martina', mir: 'la Mireia' } as const;
 type Of<K extends Goal['kind']> = Extract<Goal, { kind: K }>;
@@ -140,15 +140,18 @@ class Cursa extends Challenge<Of<'cursa'>> {
   }
   override action(): Action | null {
     if (this.running || this.game.race || !this.near(this.g.at, 2.4)) return null;
+    const { cavalls } = this.game;
+    if (this.g.munta) return { label: cavalls.muntat ? 'Comença el concurs' : 'Munta i comença', icon: cavalls.muntat ? 'joc' : 'cavall', munta: true, run: () => this.start() };
     return { label: 'Comença la cursa', icon: 'joc', run: () => this.start() };
   }
   private start() {
     this.right();
     const g = this.g;
+    if (g.munta) this.game.munta();
     const m = this.game.me;
     m.place(g.at.x, g.at.y + 0.05, g.at.z, g.yaw);
     m.frozen = true;
-    const side = { x: g.at.x + Math.cos(g.yaw) * 1.3, z: g.at.z - Math.sin(g.yaw) * 1.3 };
+    const side = { x: g.at.x + Math.cos(g.yaw) * (g.munta ? -2.4 : 1.3), z: g.at.z - Math.sin(g.yaw) * (g.munta ? -2.4 : 1.3) };
     this.game.pal.place(side.x, this.game.world.support(side.x, side.z, g.at.y + 1).y, side.z, g.yaw);
     this.game.cam.snap(g.at.x, g.at.y, g.at.z, g.yaw + Math.PI);
     this.running = true;

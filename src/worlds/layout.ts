@@ -26,7 +26,8 @@ export type Goal = GoalBase &
   (
     | { kind: 'punt' }
     | { kind: 'monedes'; n: number }
-    | { kind: 'cursa'; yaw: number; rings: Point[]; or: number; plata: number }
+    /** munta: on horseback */
+    | { kind: 'cursa'; yaw: number; rings: Point[]; or: number; plata: number; munta?: boolean }
     | { kind: 'simon' | 'formes' | 'ordre' | 'llums'; tiles: Solid[]; r: number }
     | { kind: 'caixes'; crates: Solid[]; plates: Point[]; box: [number, number, number, number]; reset: Point }
     | { kind: 'flors'; flowers: Point[] }
@@ -60,6 +61,8 @@ export interface Layout {
   clar: { x: number; z: number; r: number }[];
   /** places where the parents like to be found */
   papis: (Point & { yaw: number; dins: boolean })[];
+  /** rails where the horse and the pony wait */
+  quadres: (Point & { yaw: number })[];
   hooks: Point[];
   bouncers: Solid[];
   /** surprise blocks: hit them from below or dive onto them */
@@ -73,7 +76,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], quadres: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -640,6 +643,29 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     }
   }
   for (const [x, z, yaw] of [[12.2, 9.2, -2.2], [-9, 38, 0.4], [-25.5, -40, 2.6]] as const) L.karts.push({ x, y: H(x, z), z, yaw });
+
+  // rails with hay for the horse and the pony, and the jumping contest beside the square
+  for (const [x, z, yaw] of [[-17, 23, Math.PI / 2], [-43, -50, 0], [-62.5, 21.5, 0], [-10, 33, 0]] as const) {
+    const y = H(x, z);
+    prop('quadra', x, z, yaw, 1, y);
+    wall(x, z, y - 0.3, y + 1, 1.95, 0.14, { yaw, thin: true });
+    L.quadres.push({ x, y, z, yaw });
+    L.clar.push({ x: x + Math.sin(yaw) * 1.5, z: z + Math.cos(yaw) * 1.5, r: 5 });
+  }
+  {
+    const salts = [[-5.5, 16.5], [5, 16.5], [5, 25.5], [-5.5, 25.5]] as const;
+    for (const [x, z] of salts) {
+      prop('salt', x, z, Math.PI / 2, 1, H(x, z) - 0.02);
+      wall(x, z, H(x, z) - 0.3, H(x, z) + 0.84, 1.62, 0.13, { yaw: Math.PI / 2, thin: true, tag: 'salt' });
+    }
+    const volta = [[-5.5, 16.5, 2.1], [5, 16.5, 2.1], [10.5, 21, 1.5], [5, 25.5, 2.1], [-5.5, 25.5, 2.1], [-11, 21.5, 1.5]] as const;
+    const g = (x: number, z: number) => P(x, H(x, z), z);
+    L.goals.push({
+      id: 'salts', kind: 'cursa', munta: true, nom: 'El concurs de salts', zone: 'placa', who: 'tots', pista: 'Munta el cavall o el poni i salta les quatre tanques',
+      at: g(-11, 16.5), yaw: Math.PI / 2, rings: volta.map(([x, z, up]) => P(x, H(x, z) + up, z)), or: 12, plata: 20,
+      route: [g(-11, 16.5), g(-2.5, 16.5), g(8, 17), g(10.5, 21), g(8, 25.2), g(2, 25.5), g(-8.4, 25.5), g(-11, 21.5)],
+    });
+  }
 
   scatter(L, terrain, w, prop, post);
   return L;

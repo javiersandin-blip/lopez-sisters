@@ -25,6 +25,9 @@ import { Ajuda } from './ajuda.ts';
 import { Bombolles } from './bombolles.ts';
 import { Mascota, RONDES, type Fet, type Permis } from './mascotes.ts';
 import { MascotaView } from './mascotaview.ts';
+import { Cavalls } from './cavalls.ts';
+import { CavallView } from './cavallview.ts';
+import { Papis, TOCS, type FetPapis, type Papi } from './papis.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { Pilot, type Point } from './pilot.ts';
@@ -80,6 +83,13 @@ export class Game {
   readonly mascota = new Mascota();
   private readonly mascotaView: MascotaView;
   private readonly mascotaBlob: THREE.Mesh;
+  readonly papis: Papis;
+  private readonly papiViews: Record<'pap' | 'mam', SisterView>;
+  private readonly papiBlobs: Record<'pap' | 'mam', THREE.Mesh>;
+  readonly cavalls: Cavalls;
+  private readonly cavallViews: Record<Sis, CavallView>;
+  /** a hug with Papa or Mama */
+  private hug = false;
   /** bytes of geometry on the GPU */
   readonly bytes: number;
   private way: Point[] = [];
@@ -202,6 +212,17 @@ export class Game {
     this.mascotaBlob = this.fx.blob();
     this.mascotaBlob.visible = false;
     this.mascota.onFet = (f, x, y, z) => this.onMascota(f, x, y, z);
+    this.papis = new Papis(this.layout.papis);
+    this.papis.onFet = (f, p) => this.onPapis(f, p);
+    this.papiViews = { pap: new SisterView(this.assets, 'pap', this.view.toySkin), mam: new SisterView(this.assets, 'mam', this.view.toySkin) };
+    this.papiBlobs = { pap: this.fx.blob(), mam: this.fx.blob() };
+    this.cavalls = new Cavalls(this.layout.quadres);
+    this.cavallViews = { mar: new CavallView(this.view, 'mar'), mir: new CavallView(this.view, 'mir') };
+    for (const s of ['pap', 'mam'] as const) {
+      this.papiViews[s].root.visible = this.papiBlobs[s].visible = false;
+      this.scene.add(this.papiViews[s].root);
+    }
+    for (const s of ['mar', 'mir'] as const) this.scene.add(this.cavallViews[s].root);
     this.soap.onPop = (x, y, z, r) => this.popped(x, y, z, r);
     this.scene.add(this.soap.mesh);
     // arrows on the ground, along the way to the star
@@ -234,7 +255,7 @@ export class Game {
     this.active = this.save.data.sis;
     this.soap.amount = this.save.data.regals.includes('bombolles') ? 28 : 12;
     this.quality.saving = this.save.data.set.estalvi;
-    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
+    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...this.papiViews.pap.geometries, ...this.papiViews.mam.geometries], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
     const s = this.layout.spawn;
     this.me.place(s.x + 0.6, s.y, s.z, 0);
     this.pal.place(s.x - 0.6, s.y, s.z, 0);
@@ -302,6 +323,20 @@ export class Game {
       shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, k === 'mar' ? 0.98 : 1.0);
       const full = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.2), new THREE.Vector3(0.3, k === 'mar' ? 1.12 : 1.4, 0.2));
       shot(v.root, `${k}Cos`, full, 0.32, 0.1, 0.98);
+      parent?.add(v.root);
+    }
+    for (const k of ['pap', 'mam'] as const) {
+      const v = this.papiViews[k];
+      const parent = v.root.parent;
+      const seen = v.root.visible;
+      v.root.visible = true;
+      v.update(this.papis[k], 0.001);
+      v.root.position.set(0, 0, 0);
+      v.root.rotation.y = 0;
+      v.root.updateMatrixWorld(true);
+      const y = k === 'pap' ? 1.44 : 1.35;
+      shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, 1.02);
+      v.root.visible = seen;
       parent?.add(v.root);
     }
     for (const n of names) {
@@ -468,6 +503,7 @@ export class Game {
 
   party(c: Challenge) {
     const first = !c.done;
+    this.baixa(true);
     this.partyT = 11;
     this.cine = 11;
     this.me.frozen = true;
@@ -521,6 +557,7 @@ export class Game {
     this.audio.play('motor');
     this.ui.fade(() => {
       this.karts.dismount();
+      this.baixa(true);
       this.finishFlights();
       this.race?.abort();
       this.land(s);
@@ -530,6 +567,7 @@ export class Game {
   }
   /** Both sisters beside the van of a place. */
   land(s: Parada) {
+    this.baixa(true);
     const y = this.world.support(s.out.x, s.out.z, s.y + 1).y;
     const mira = (s as Partial<Stop>).mira;
     const face = mira ? Math.atan2(mira.x - s.out.x, mira.z - s.out.z) : Math.atan2(s.out.x - s.x, s.out.z - s.z);
@@ -549,6 +587,7 @@ export class Game {
     this.cam.snap(s.out.x, y, s.out.z, yaw);
     this.soap.clear();
     this.mascota.treu(false);
+    this.papis.treu(false);
   }
 
   refreshHud() {
@@ -583,6 +622,7 @@ export class Game {
     } else if (e === 'jump') {
       v.stretch();
       if (sound) this.audio.play('salt', s === 'mir' ? 1 : 0);
+      if (sound && this.cavalls.muntat && Math.random() < 0.3) this.audio.play('renill', s === 'mar' ? 1 : 0, 0, 0.7);
       this.fx.burst(b.x, b.y + 0.05, b.z, { n: 5, color: dust, speed: 1.4, up: 0.8, size: 0.22, life: 0.4, flat: true });
     } else if (e === 'double') {
       v.stretch();
@@ -615,6 +655,11 @@ export class Game {
       }
       if (b.swimming) {
         this.fx.burst(b.x, 0.02, b.z, { n: 4, color: '#ffffff', speed: 0.8, up: 0.8, size: 0.24, life: 0.6 });
+        return;
+      }
+      if (this.cavalls.muntat) {
+        if (sound) this.audio.play('casc', s === 'mar' ? 0 : 1, 0, under === 'sorra' || under === 'neu' ? 0.5 : 1);
+        this.fx.burst(b.x, b.y + 0.05, b.z, { n: 3, color: dust, speed: 1, up: 0.9, size: 0.24, life: 0.5 });
         return;
       }
       if (sound) this.audio.play(under === 'fusta' ? 'pasFusta' : under === 'sorra' || under === 'neu' ? 'pasSorra' : 'pas');
@@ -756,12 +801,13 @@ export class Game {
       }
       if (a.swimming) this.crumbs = [];
       // jumping under the leader's platform is not being next to her
-      const close = d < 1.9 && dy < 1.2 && (b.grounded || b.swimming || !a.grounded || b.y > a.y - 0.1);
+      const room = this.cavalls.muntat ? 1.8 : 1;
+      const close = d < 1.9 * (room > 1 ? 1.5 : 1) && dy < 1.2 && (b.grounded || b.swimming || !a.grounded || b.y > a.y - 0.1);
       if (close) {
         this.crumbs = [];
         this.palStuck = 0;
         // never stand inside the other sister
-        if (d < 0.8) {
+        if (d < 0.8 * room) {
           const w = this.me.yaw;
           const x = d > 0.05 ? (b.x - a.x) / d : Math.cos(w);
           const z = d > 0.05 ? (b.z - a.z) / d : -Math.sin(w);
@@ -793,7 +839,12 @@ export class Game {
     if (this.palStuck > 3 && this.under() !== null && !this.me.hook) {
       this.palStuck = 0;
       this.crumbs = [];
-      this.fly(m, this.beside(), clamp(d / 16, 0.55, 1.5));
+      if (this.cavalls.muntat) {
+        // too big for a bubble
+        const q = this.beside();
+        for (const o of [b, q]) this.fx.burst(o.x, o.y + 0.8, o.z, { n: 16, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 });
+        m.place(q.x, q.y + 0.05, q.z, this.me.yaw);
+      } else this.fly(m, this.beside(), clamp(d / 16, 0.55, 1.5));
     }
     if (this.cine && !this.flying(m)) m.yaw += Math.atan2(Math.sin(this.me.yaw - m.yaw), Math.cos(this.me.yaw - m.yaw)) * damp(6, dt);
   }
@@ -811,7 +862,9 @@ export class Game {
     const b = this.me.body;
     const a = { x: b.x, y: this.under() ?? b.y, z: b.z };
     const y = this.me.yaw;
-    for (const [r, q] of [[1.2, 2.6], [1.2, -2.6], [1.0, Math.PI], [0.8, 1.57], [0.8, -1.57]] as const) {
+    const far = this.cavalls.muntat ? 1.9 : 1;
+    for (const [r0, q] of [[1.2, 2.6], [1.2, -2.6], [1.0, Math.PI], [0.8, 1.57], [0.8, -1.57]] as const) {
+      const r = r0 * far;
       const x = a.x + Math.sin(y + q) * r;
       const z = a.z + Math.cos(y + q) * r;
       const s = this.world.support(x, z, a.y + 0.6, 0.1);
@@ -831,7 +884,7 @@ export class Game {
 
   // ------------------------------------------------------------------ abilities
   private hookTarget(): number {
-    if (this.active !== 'mir') return -1;
+    if (this.active !== 'mir' || this.cavalls.muntat) return -1;
     const b = this.me.body;
     let best = -1;
     let bd = 14;
@@ -849,6 +902,12 @@ export class Game {
 
   private ability() {
     const b = this.me.body;
+    if (this.cavalls.muntat) {
+      if (this.cool > 0) return;
+      this.cool = 1.2;
+      this.audio.play('renill', this.active === 'mar' ? 1 : 0);
+      return;
+    }
     if (this.active === 'mar') {
       if (this.cool > 0) return;
       this.cool = 0.7;
@@ -990,7 +1049,12 @@ export class Game {
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
       if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded)
         for (const q of this.gifts) if (hyp(q.r.x - b.x, q.r.z - b.z) < 2.1 && Math.abs(q.y - b.y) < 2) this.act = this.offer(q);
+      if (this.act && this.cavalls.muntat && !this.act.munta) {
+        const { run } = this.act;
+        this.act = { ...this.act, run: () => { this.baixa(); run(); } };
+      }
       this.updateMascota(dt, t);
+      this.updatePapis(dt);
       this.updateExtras(dt, t);
       this.updatePets(dt, t);
       const tip = this.tips[0];
@@ -999,7 +1063,13 @@ export class Game {
         this.say(tip.text, 3800);
       }
       this.updateZone(dt);
+      this.updateCavalls();
     } else this.idleCoins(t);
+    this.cavalls.update(this.world, b, this.movers);
+    for (const s of ['mar', 'mir'] as const) {
+      const q = this.cavalls[s];
+      this.cavallViews[s].update(q, this.cavalls.muntat, hyp(q.x - b.x, q.z - b.z), dt, t);
+    }
     this.karts.present(dt, t);
     this.updateBlocs(dt, t);
     this.cool -= dt;
@@ -1011,7 +1081,10 @@ export class Game {
         m.frozen = false;
         this.views.mar.mood = this.views.mir.mood = 'normal';
       }
-    } else if (this.playing) this.views[this.active].mood = this.pushing ? 'empeny' : 'normal';
+    } else if (this.playing) {
+      this.views[this.active].mood = this.hug ? 'abraca' : this.pushing ? 'empeny' : 'normal';
+      this.views[this.pal.sis].mood = this.hug ? 'abraca' : 'normal';
+    }
     if (this.partyT > 0) this.fireworks(dt);
 
     for (const s of ['mar', 'mir'] as const) {
@@ -1025,7 +1098,7 @@ export class Game {
       const top = g.water ? 0.03 : g.y;
       bl.position.set(q.x, top + 0.025, q.z);
       const k = clamp(1 - h / 16);
-      bl.scale.setScalar(0.34 + 0.12 * (1 - k));
+      bl.scale.setScalar((0.34 + 0.12 * (1 - k)) * (this.cavalls.muntat ? 1.9 : 1));
       (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = h < 0.15 ? 0.22 : 0.5 * k;
     }
     const hk = m.hook;
@@ -1071,7 +1144,7 @@ export class Game {
         const fk = damp(4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.karts.driving ? 7 : this.race ? 7 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1130,8 +1203,9 @@ export class Game {
       return;
     }
     const flor = this.challenges.some((c) => c instanceof Flors && c.hint(b.x, b.z));
+    if (this.cavalls.muntat && !this.act) this.ui.action({ icon: 'cavall', label: '' });
     const air = !this.act && !b.grounded && this.hookTarget() < 0 && this.me.high(this.world);
-    this.ui.action(air ? { icon: 'picat', label: '' } : this.act ? { icon: this.act.icon, label: this.act.label } : this.active === 'mar' ? { icon: 'llum', label: flor ? 'Encén la flor' : '' } : this.hookTarget() >= 0 ? { icon: 'ganxo', label: 'Llança el ganxo' } : { icon: 'escaner', label: '' });
+    if (!this.cavalls.muntat || this.act) this.ui.action(air ? { icon: 'picat', label: '' } : this.act ? { icon: this.act.icon, label: this.act.label } : this.active === 'mar' ? { icon: 'llum', label: flor ? 'Encén la flor' : '' } : this.hookTarget() >= 0 ? { icon: 'ganxo', label: 'Llança el ganxo' } : { icon: 'escaner', label: '' });
     let at: Point | null = null;
     let nom = '';
     let color = '#ffc933';
@@ -1473,7 +1547,8 @@ export class Game {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook ? 'pausa' : 'si';
-    if (this.race || this.karts.driving || this.challenges.some(running)) permis = 'no';
+    if (this.race || this.karts.driving || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    else if (this.papis.aqui && !p.aqui) permis = 'pausa';
     if (!p.aqui && p.wait < dt * 2) {
       // the one that has come less; each visit the other one
       const d = this.save.data.mascotes;
@@ -1583,6 +1658,183 @@ export class Game {
         break;
       case 'puf': this.fx.burst(x, y + 0.3, z, { n: 12, color: '#ffffff', size: 0.3, speed: 1.2, up: 1, life: 0.5, gravity: 0, alpha: 0.7 }); break;
     }
+  }
+  // ------------------------------------------------------------------ Papa and Mama
+  private seguent = Math.floor(Math.random() * 3);
+  private updatePapis(dt: number) {
+    const p = this.papis;
+    const m = this.me;
+    const b = m.body;
+    let permis: Permis = this.cine || this.flying(m) || m.hook || this.pushing ? 'pausa' : 'si';
+    if (this.race || this.karts.driving || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    else if (this.mascota.aqui && !p.aqui) permis = 'pausa';
+    if (!p.aqui) p.qui = (['pap', 'mam', 'tots'] as const)[this.seguent]!;
+    p.update(dt, this.world, b, m.yaw, permis, m.t.speed * m.boost);
+    this.hug = p.estat === 'abraca';
+    if (this.hug) {
+      const near = [p.a, p.b].reduce((q, r) => (r && q && hyp(r.body.x - b.x, r.body.z - b.z) < hyp(q.body.x - b.x, q.body.z - b.z) ? r : q))!;
+      m.yaw = Math.atan2(near.body.x - b.x, near.body.z - b.z);
+      const o = this.pal;
+      const far = p.b && near === p.a ? p.b : p.a;
+      o.yaw = Math.atan2(far.body.x - o.body.x, far.body.z - o.body.z);
+      if (Math.random() < dt * 12) this.fx.burst(near.body.x, b.y + 1.3, near.body.z, { n: 1, color: ['#ff6fa8', '#ff9ac4', '#f0484e'], kind: 3, size: 0.3, speed: 0.6, up: 1.6, life: 1.2, gravity: -0.4, spread: 0.4 });
+    }
+    for (const s of ['pap', 'mam'] as const) {
+      const q = p[s];
+      const v = this.papiViews[s];
+      const bl = this.papiBlobs[s];
+      v.root.visible = bl.visible = p.aqui && (q === p.a || q === p.b);
+      if (!v.root.visible) continue;
+      v.mood = q.gest;
+      const o: Outfit = this.zone === 'pirineu' ? 'm' : 'e';
+      if (this.papiRoba !== o) {
+        this.papiRoba = o;
+        this.papiViews.pap.dress(o);
+        this.papiViews.mam.dress(o);
+      }
+      v.update(q, dt);
+      const g = this.world.support(q.body.x, q.body.z, q.body.y + 0.3, 0.1);
+      bl.position.set(q.body.x, g.y + 0.025, q.body.z);
+      bl.scale.setScalar(0.42);
+      (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = q.body.y - g.y < 0.12 ? 0.24 : 0.4;
+    }
+    if (this.act || permis !== 'si') return;
+    const can = p.pot(b);
+    if (can === 'abraca') this.act = { label: p.qui === 'pap' ? 'Abraça el papa' : p.qui === 'mam' ? 'Abraça la mama' : 'Abraça els papis', icon: 'cor', run: this.papiHug };
+    else if (can === 'juga') this.act = { label: p.qui === 'pap' ? 'Atrapa el papa' : 'Pica paret amb la mama', icon: 'joc', run: this.papiPlay };
+  }
+  private papiRoba: Outfit | '' = '';
+  private readonly papiHug = () => this.papis.abraca();
+  private readonly papiPlay = () => this.papis.juga(this.world, this.me.body, this.me.yaw);
+  private onPapis(f: FetPapis, w: Papi) {
+    const p = this.papis;
+    const { x, y, z } = w.body;
+    const pan = this.side(x, z);
+    const dad = p.qui === 'pap';
+    const who = dad ? 'el papa' : p.qui === 'mam' ? 'la mama' : 'els papis';
+    const d = this.save.data;
+    const conf = (n: number) => this.fx.burst(x, y + 1.7, z, { n, color: ['#ffd83d', '#ff7fb2', '#3fa7e8', '#52c46a'], kind: 2, size: 0.16, speed: 3, up: 5, life: 1.5, gravity: 6 });
+    switch (f) {
+      case 'arriba':
+        this.seguent = (this.seguent + 1) % 3;
+        this.audio.play('amic', 0, pan);
+        this.say(p.qui === 'tots' ? 'Mireu, venen els papis!' : `Mireu, ve ${who}!`, 3000);
+        break;
+      case 'casa':
+        this.audio.play('amic', 0, pan);
+        this.say('Els papis són a casa. Vés a dir-los hola!', 3200);
+        break;
+      case 'crida':
+        this.audio.play('riu', dad ? 0 : 1, pan, 0.8);
+        break;
+      case 'abraca': this.audio.play('abraca'); break;
+      case 'amic':
+        this.audio.play('be');
+        this.say(dad ? 'A que no m’atrapes?' : 'Juguem a un, dos, tres, pica paret?', 3200);
+        break;
+      case 'comença':
+        this.audio.play(dad ? 'riu' : 'click', 0, pan);
+        this.say(dad ? 'Toca el papa tres vegades!' : 'Camina quan compta i queda’t quieta quan mira', 3600);
+        break;
+      case 'pillat':
+        this.audio.play('riu', 0, pan);
+        this.audio.play('nota', p.n);
+        conf(12);
+        this.say(p.n === TOCS - 1 ? 'L’has atrapat! Només en falta una' : 'L’has atrapat! Una altra vegada', 1700);
+        break;
+      case 'un':
+      case 'dos':
+      case 'tres': {
+        const k = f === 'un' ? 0 : f === 'dos' ? 1 : 2;
+        this.audio.play('nota', k);
+        this.ui.count(['Un', 'Dos', 'Tres'][k]!);
+        break;
+      }
+      case 'mira':
+        this.audio.play('compte', 1);
+        this.ui.count('Quieta!');
+        break;
+      case 'vista':
+        this.audio.play('riu', 1, pan);
+        this.say('T’he vist! No passa res, continua', 1500);
+        break;
+      case 'tocada':
+        this.audio.play('be');
+        conf(16);
+        break;
+      case 'berenar':
+        this.audio.play('regal', 0, pan);
+        this.say('Els papis porten berenar!', 2400);
+        this.fx.burst(x, y + 1.1, z, { n: 14, color: ['#e8a03c', '#f0484e', '#8a5a3c'], size: 0.2, speed: 1.6, up: 3, life: 0.9, gravity: 7 });
+        break;
+      case 'premi': {
+        const n = dad ? 12 : p.qui === 'mam' ? (p.n ? 8 : 15) : 10;
+        if (p.qui !== 'mam') d.papis.pap++;
+        if (p.qui !== 'pap') d.papis.mam++;
+        conf(30);
+        this.tip(n, x, y + 1, z);
+        if (p.qui === 'tots') this.superT = 12;
+        this.say(dad ? `Has atrapat el papa! ${n} llumetes` : p.qui === 'mam' ? (p.n ? `Has arribat a la mama! ${n} llumetes` : `Has arribat sense que et veiés! ${n} llumetes`) : `Quin berenar més bo! ${n} llumetes i a córrer`, 3600);
+        this.save.write();
+        this.check();
+        break;
+      }
+      case 'adeu':
+        this.audio.play('riu', dad ? 0 : 1, pan, 0.7);
+        this.say(p.qui === 'tots' ? 'Fins després, papis!' : dad ? 'Fins després, papa!' : 'Fins després, mama!');
+        break;
+      case 'puf': this.fx.burst(x, y + 0.8, z, { n: 18, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 }); break;
+    }
+  }
+
+  // ------------------------------------------------------------------ horse and pony
+  /** Both get on at once. */
+  munta() {
+    if (this.cavalls.muntat) return;
+    this.karts.dismount();
+    this.finishFlights();
+    this.crumbs = [];
+    this.cavalls.munta(this.movers);
+    for (const s of ['mar', 'mir'] as const) {
+      const c = this.cavalls[s];
+      this.movers[s].place(c.x, c.y + 0.02, c.z, c.yaw);
+      const v = this.cavallViews[s];
+      this.views[s].sit(v.sella, v.seient, 0, true);
+    }
+    this.audio.play('renill', this.active === 'mar' ? 1 : 0);
+    if (!this.save.data.seen.includes('cavall')) {
+      this.save.data.seen.push('cavall');
+      this.say('A cavall! Corre i salta. Toca Baixa per baixar', 4200);
+    }
+  }
+  /** Off the horse and the pony; home = they go back to the closest rail. */
+  baixa(home = false) {
+    if (!this.cavalls.muntat) return;
+    this.cavalls.baixa(this.world, this.movers);
+    for (const s of ['mar', 'mir'] as const) {
+      this.views[s].stand(this.scene);
+      const c = this.cavalls[s];
+      if (home) this.fx.burst(c.x, c.y + 0.8, c.z, { n: 16, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 });
+    }
+    this.crumbs = [];
+    if (home) this.cavalls.torna();
+  }
+  private readonly pujar = () => this.munta();
+  private readonly baixar = () => this.baixa();
+  private updateCavalls() {
+    const b = this.me.body;
+    if (this.cavalls.muntat) {
+      // no swimming and no horses inside the house
+      const porta = this.layout.cases.some((c) => hyp(c.porta.x - b.x, c.porta.z - b.z) < 2.3 && Math.abs(c.porta.y - b.y) < 2);
+      if (b.swimming || this.pal.body.swimming || this.dins >= 0 || porta) {
+        if (this.race) this.race.abort();
+        this.baixa(true);
+        this.say(b.swimming || this.pal.body.swimming ? 'A l’aigua no hi van! T’esperen a la quadra' : 'El cavall i el poni t’esperen fora', 2600);
+      } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
+      return;
+    }
+    if (this.act || this.cine || this.race || this.karts.driving || !b.grounded || b.swimming || this.flying(this.me)) return;
+    if (this.cavalls.prop('mar', b) || this.cavalls.prop('mir', b)) this.act = { label: this.active === 'mar' ? 'Munta el poni' : 'Munta el cavall', icon: 'cavall', munta: true, run: this.pujar };
   }
   private updateArrows(dt: number, t: number) {
     const b = this.me.body;

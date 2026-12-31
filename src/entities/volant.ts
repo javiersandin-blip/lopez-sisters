@@ -77,6 +77,7 @@ export class Karts {
   }
   private mount(c: Cotxe) {
     const g = this.game;
+    g.baixa(true);
     g.settleFlights();
     this.ride = c;
     this.wet = 0;
@@ -330,6 +331,7 @@ export class Volta extends Challenge<GK> {
   private begin() {
     const { game: g, road } = this;
     g.karts.dismount();
+    g.baixa(true);
     g.settleFlights();
     const pets = [...PILOTS].sort(() => Math.random() - 0.5).slice(0, 2);
     const c = (this.cursa = new CursaKarts(g.world, road, 3, g.active, [g.active, g.pal.sis, ...pets], g.ajuda.level(g.active)));

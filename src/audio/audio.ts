@@ -357,6 +357,10 @@ export class Audio {
       case 'miau': this.tone(620 + k * 90, t, 0.16, 0.13, 'triangle', o, 1020 + k * 120, 0.04); this.tone(1000 + k * 120, t + 0.13, 0.34, 0.15, 'triangle', o, 560, 0.03); this.tone(2000, t + 0.1, 0.25, 0.025, 'sine', o, 1300, 0.04); break;
       case 'bup': for (const d of k ? [0, 0.17] : [0]) { this.tone(430, t + d, 0.11, 0.26, 'triangle', o, 190, 0.012); this.hiss(t + d, 0.09, 0.16, 1300, 500, 1.2, 'bandpass', o); } break;
       case 'ronc': for (let i = 0; i < 16; i++) this.tone(74 + (i % 8 < 4 ? 0 : 9), t + i * 0.095, 0.085, 0.2, 'triangle', o, 62, 0.02); break;
+      case 'casc': for (const d of [0, 0.075]) { this.tone(330 - k * 90 + Math.random() * 40, t + d, 0.05, 0.13, 'triangle', o, 170); this.hiss(t + d, 0.04, 0.09, 1100, 500, 1, 'bandpass', o); } break;
+      case 'renill': for (let i = 0; i < 9; i++) this.tone((k ? 1180 : 820) - i * (k ? 62 : 44), t + i * 0.075, 0.09, 0.13 * (1 - i * 0.08), 'sawtooth', o, (k ? 1040 : 700) - i * 50, 0.02); this.hiss(t + 0.7, 0.3, 0.09, 700, 300, 0.8, 'bandpass', o); break;
+      case 'abraca': seq([64, 67, 71, 76], 0.13, 'marimba', 0.34); seq([83, 88], 0.2, 'campana', 0.2, 0.6); break;
+      case 'riu': for (let i = 0; i < 4; i++) this.tone((k ? 520 : 260) * (1 - i * 0.05), t + i * 0.13, 0.1, 0.16, 'triangle', o, (k ? 400 : 190) * (1 - i * 0.05), 0.015); break;
       case 'cava': this.hiss(t, 0.12, 0.16, 1500 + Math.random() * 500, 500, 0.8, 'bandpass', o); break;
       case 'bota': this.tone(300, t, 0.1, 0.16, 'sine', o, 150); break;
       case 'motor': for (let i = 0; i < 9; i++) this.tone(80 + (i % 2) * 18, t + i * 0.09, 0.1, 0.22, 'triangle', o, 95); this.tone(392, t + 0.1, 0.16, 0.14, 'square', o); this.tone(494, t + 0.3, 0.2, 0.14, 'square', o); break;
@@ -365,4 +369,4 @@ export class Audio {
 }
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
-  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota';
+  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu';

@@ -9,6 +9,8 @@ import { updateMotions } from '../src/worlds/motion.ts';
 import { PATHS, Terrain } from '../src/worlds/terrain.ts';
 
 const terrain = new Terrain();
+import { MUNTURA } from '../src/entities/cavalls.ts';
+
 const DT = 1 / 60;
 
 function world() {
@@ -16,9 +18,10 @@ function world() {
   return { w, L: buildLayout(terrain, w) };
 }
 
-function run(sis: Sis, route: Point[], start = route[0]!, limit = 14) {
+function run(sis: Sis, route: Point[], start = route[0]!, limit = 14, munta = false) {
   const { w, L } = world();
   const m = new Mover(sis);
+  if (munta) m.ride(MUNTURA[sis]);
   const p = new Pilot();
   m.place(start.x, start.y + 0.1, start.z);
   let t = 0;
@@ -51,7 +54,7 @@ for (const g of L.goals) {
   const who: Sis[] = g.who === 'tots' ? ['mar', 'mir'] : [g.who];
   for (const s of who)
     test(`${g.id} es pot fer amb ${s}`, () => {
-      const r = run(s, g.route);
+      const r = run(s, g.route, undefined, undefined, g.kind === 'cursa' && g.munta);
       assert.ok(r.ok, say(r));
       if (g.kind === 'cursa') {
         console.log(`   ${g.id}: ${r.t.toFixed(1)} s (or ${g.or}, plata ${g.plata})`);
@@ -126,6 +129,6 @@ test('identificadors unics i repartiment', () => {
   assert.equal(new Set(L.goals.map((g) => g.id)).size, L.goals.length);
   const n = (w: string) => L.goals.filter((g) => g.who === w).length;
   console.log(`   ${L.goals.length} estrelles: Martina ${n('mar')}, Mireia ${n('mir')}, totes dues ${n('tots')}; ${L.coins.length} llumetes; ${L.friends.length} amics`);
-  assert.equal(L.goals.length, 32);
+  assert.equal(L.goals.length, 33);
   assert.equal(L.friends.length, 9);
 });

@@ -18,6 +18,8 @@ export const INSIGNIES: Insignia[] = [
   { id: 'illes', nom: 'Viatgera', com: 'Totes les estrelles de les illes', color: '#a78be8', ok: zona('illes') },
   { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: (d) => ['kartPlatja', 'kartPirineu', 'kartIlles'].every((k) => !!d.stars[k]) },
   { id: 'peluts', nom: 'Amiga peluda', com: 'Troba un tresor amb el gatet i un amb el gosset', color: '#e9a95a', ok: (d) => d.mascotes.gatet > 0 && d.mascotes.gosset > 0 },
+  { id: 'familia', nom: 'En família', com: 'Juga amb el papa i amb la mama', color: '#ff8f6b', ok: (d) => d.papis.pap > 0 && d.papis.mam > 0 },
+  { id: 'genet', nom: 'Bona genet', com: 'Acaba el concurs de salts', color: '#a8683a', ok: (d) => !!d.stars.salts },
   { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
 ];
 

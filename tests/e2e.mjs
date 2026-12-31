@@ -91,7 +91,7 @@ await p.evaluate(async () => {
     },
     cursa(c) {
       begin(c);
-      if (g.active !== c.g.who) return 'no canvia de germana';
+      if (c.g.who !== 'tots' && g.active !== c.g.who) return 'no canvia de germana';
       const rt = c.g.route;
       for (const q of rt) { bot.target = q; until(() => near(q, 0.8) || !c.running, 14); if (!c.running) break; }
       until(() => !c.running, 6);
@@ -292,6 +292,50 @@ if (runs('mon')) {
     robot.bot.target = null;
     return (fora && dins && net && surt) || { fora, dins, net, surt, cam: cam.toArray() };
   }));
+  check('papis: visita amb joc', await p.evaluate(() => {
+    const g = joc;
+    g.mascota.treu(false); g.mascota.wait = 999;
+    robot.put({ x: 0, y: 4, z: 12 });
+    robot.step(30);
+    const abans = g.save.data.papis.pap;
+    g.papis.treu(false); g.seguent = 0; g.papis.wait = 0;
+    const ve = robot.until(() => g.papis.estat === 'espera', 20);
+    const boto = robot.until(() => g.act?.label === 'Abraça el papa', 5);
+    robot.bot.act = true;
+    const juga = robot.until(() => g.act?.label === 'Atrapa el papa', 8);
+    robot.bot.act = true;
+    robot.step(4);
+    const t = { x: 0, y: 4, z: 0 };
+    robot.bot.target = t;
+    const fet = robot.until(() => { const q = g.papis.pap.body; t.x = q.x; t.y = q.y; t.z = q.z; return g.save.data.papis.pap > abans; }, 80);
+    robot.bot.target = null;
+    const marxa = robot.until(() => !g.papis.aqui, 20);
+    return (ve && boto && juga && fet && marxa) || { ve, boto, juga, fet, marxa, e: g.papis.estat };
+  }));
+  check('cavall i poni: munta, no entra a casa ni a l’aigua', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    g.papis.wait = 999;
+    const q = g.layout.quadres[1];
+    robot.put({ x: q.x, y: q.y, z: q.z + 8 });
+    robot.step(10);
+    robot.put({ x: g.cavalls[g.active].x + 1.2, y: q.y, z: g.cavalls[g.active].z });
+    r.puja = robot.until(() => g.act?.icon === 'cavall', 3);
+    robot.bot.act = true;
+    r.munta = robot.until(() => g.cavalls.muntat, 1);
+    robot.bot.target = { x: -37.28, y: 9, z: -57 };
+    r.porta = robot.until(() => !g.cavalls.muntat, 8);
+    robot.bot.target = null;
+    robot.step(5);
+    r.quadra = Math.hypot(g.cavalls.mir.x - q.x, g.cavalls.mir.z - q.z) < 3;
+    g.munta();
+    robot.put({ x: 30, y: 0.5, z: 62 });
+    r.aigua = robot.until(() => !g.cavalls.muntat, 6);
+    r.seca = robot.until(() => !g.flights.length && g.me.body.grounded, 12);
+    g.munta();
+    g.travel(g.layout.stops[0]);
+    return r;
+  }).then(async (r) => { await p.waitForTimeout(800); r.viatge = await p.evaluate(() => { robot.step(5); return !joc.cavalls.muntat && Math.hypot(joc.me.body.x - joc.layout.stops[0].out.x, joc.me.body.z - joc.layout.stops[0].out.z) < 2; }); return Object.values(r).every(Boolean) || r; }));
   await p.evaluate(() => { robot.fast(false); robot.settle(); });
   const marques = [];
   for (let k = 0; k < 8; k++) {
