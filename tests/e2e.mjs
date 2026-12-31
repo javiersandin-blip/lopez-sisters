@@ -357,8 +357,21 @@ if (runs('mon')) {
     await p.click('#bMapa');
     await p.click(`[data-j="${id}"]`);
     await p.waitForTimeout(900);
-    jocs.push(await p.evaluate((id) => { const g = joc; const q = g.layout.goals.find((x) => x.id === id); const b = g.me.body; const ok = id === 'kartIlles' ? !!g.race || !!document.querySelector('.cursa') : Math.hypot(b.x - q.at.x, b.z - q.at.z) < 14 && g.tracked === id && g.cavalls.muntat === (id === 'salts'); g.race?.abort(); g.baixa(true); return [id, ok]; }, id));
+    jocs.push(await p.evaluate((id) => { const g = joc; const q = g.layout.goals.find((x) => x.id === id); const b = g.me.body; const ok = id === 'kartIlles' ? document.querySelector('.pistes [aria-pressed="true"]')?.dataset.c === id : Math.hypot(b.x - q.at.x, b.z - q.at.z) < 14 && g.tracked === id && g.cavalls.muntat === (id === 'salts'); g.race?.abort(); g.baixa(true); return [id, ok]; }, id));
   }
+  // a cup from the page of options: three races, a page of results after each one and back on foot
+  await p.click('[data-m="copa"]');
+  await p.click('[data-v="1"]');
+  await p.click('#va');
+  const copa = [];
+  for (let k = 0; k < 3; k++) {
+    await p.waitForTimeout(900);
+    copa.push(await p.evaluate(async () => { const { follow } = await import('/src/entities/kart.ts'); const g = joc; const r = g.race; if (!r) return 'no hi ha cursa'; for (let i = 0; i < 9000 && !document.querySelector('.resum'); i++) { const c = r.cursa; r.step(1 / 60, { steer: follow(c.me.kart, c.road, 0), gas: 1, hop: false, hold: false }); } return document.querySelectorAll('.podi li').length === 4 ? r.g.id : 'sense resultats'; }));
+    if (k < 2) await p.click('#mes');
+  }
+  await p.click('#surt');
+  await p.waitForTimeout(900);
+  check('copa de karts', (new Set(copa).size === 3 && copa.every((q) => q.startsWith('kart')) && await p.evaluate(() => !joc.race && !joc.karts.copa && !joc.paused && Object.keys(joc.save.data.best).filter((q) => q.startsWith('volta:')).length === 3)) || copa);
   check('dreceres als jocs', (jocs.every((q) => q[1]) && await p.evaluate((l) => joc.layout.goals.every((g) => l.includes(g.id)), llista)) || jocs);
   await p.evaluate(() => robot.fast(true));
   check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === joc.layout.goals.length && d.friends.length === 9) || d; }));

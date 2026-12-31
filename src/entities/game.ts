@@ -31,6 +31,7 @@ import { CavallView } from './cavallview.ts';
 import { Papis, TOCS, type FetPapis, type Papi } from './papis.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
+import type { Opcions } from './kart.ts';
 import { Pilot, type Point } from './pilot.ts';
 import { SisterView, type Outfit } from './sister.ts';
 
@@ -521,13 +522,36 @@ export class Game {
     this.refreshHud();
   }
 
-  /** Choose a circuit from the menu. */
-  openRaces() {
-    const l = this.challenges.filter((c): c is Volta => c instanceof Volta).map((c) => c.spot);
-    this.ui.travel(l, '', (q) => {
-      this.race?.abort();
-      (this.challenges.find((c) => c.g.id === q.id) as Volta).start();
-    }, 'Quin circuit vols?');
+  get voltes() {
+    return this.challenges.filter((c): c is Volta => c instanceof Volta);
+  }
+  /** Circuit and options of a race, all in one page. */
+  openRaces(id?: string) {
+    if (this.cine) return;
+    const l = this.voltes;
+    const d = this.save.data;
+    this.ui.cursa(
+      {
+        sis: this.active,
+        o: d.cursa[this.active],
+        tria: id ?? l.find((c) => !c.done)?.g.id ?? l[0]!.g.id,
+        pistes: l.map((c) => ({ id: c.g.id, nom: c.g.nom, feta: c.done, volta: d.best[`volta:${c.g.id}`] ?? 0, len: c.g.road.len, x: c.g.road.x, z: c.g.road.z })),
+        crono: (q, v) => d.best[`crono:${q}:${v}`] ?? 0,
+      },
+      (q, o) => {
+        d.cursa[this.active] = o;
+        this.save.write();
+        this.race?.abort();
+        if (o.mode === 'copa') this.copa(o, q);
+        else l.find((c) => c.g.id === q)!.start(o);
+      },
+    );
+  }
+  /** The three circuits in a row, beginning with one of them. */
+  copa(o: Opcions, id?: string) {
+    this.karts.copa = { i: 0, punts: {}, rivals: [], o };
+    const l = this.voltes;
+    (l.find((c) => c.g.id === id) ?? l[0]!).start(o);
   }
   /** The whole world from above, drawn the first time it is asked for. */
   openMap() {
@@ -563,8 +587,7 @@ export class Game {
   juga(id: string) {
     const c = this.challenges.find((q) => q.g.id === id);
     if (c instanceof Volta) {
-      this.race?.abort();
-      c.start();
+      this.openRaces(id);
       return;
     }
     if (!c) {
@@ -1407,7 +1430,8 @@ export class Game {
 
   private updateZone(dt: number) {
     const b = this.me.body;
-    const z = zoneAt(b.x, b.z);
+    // a long circuit crosses other places: the sky stays the one of the race
+    const z = this.karts.race ? this.karts.race.g.zone : zoneAt(b.x, b.z);
     this.updateLlocs(dt);
     if (z !== this.zone) {
       this.zoneT += dt;
@@ -1481,7 +1505,7 @@ export class Game {
     if (this.ajuda.fail(this.active, this.time) && this.ajuda.level(this.active) === 2) this.ui.toast('Tu pots! T’ajudo una mica', 2200);
   }
   /** Badges won just now, shown one at a time after whatever is on screen. */
-  private check() {
+  check() {
     const l = noves(this.save.data, this.layout.goals);
     if (!l.length) return;
     this.save.write();

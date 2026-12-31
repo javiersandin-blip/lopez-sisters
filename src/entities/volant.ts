@@ -1,21 +1,25 @@
 /** Karts inside the game: getting on and off, driving around, and the races on the three circuits. */
 import * as THREE from 'three';
 import type { Goal } from '../worlds/layout.ts';
-import { mysteryBox, roadView } from '../worlds/roadview.ts';
+import { mysteryBox, noseGeometry, roadView } from '../worlds/roadview.ts';
 import type { Road } from '../worlds/roads.ts';
 import { Challenge, WHO_COLOR, type Action } from './challenges.ts';
 import type { Sis } from './control.ts';
 import type { Game } from './game.ts';
-import { CursaKarts, Kart, type Corredor, type KartCmd, type KartEvent, type Objecte, type RaceEvent } from './kart.ts';
+import { CursaKarts, Kart, OBJECTES, vaive, type Corredor, type KartCmd, type KartEvent, type Objecte, type Opcions, type RaceEvent } from './kart.ts';
 import { Garatge, REAR, SEAT, type KartView } from './kartview.ts';
 import type { Point } from './pilot.ts';
 import { hyp } from '../engine/math.ts';
+import { temps } from '../ui/ui.ts';
 
 export interface Cotxe { kart: Kart; view: KartView; home: Point & { yaw: number } }
 const COLORS: Record<string, [string, string]> = { mar: ['#ff6fa8', '#ffd83d'], mir: ['#27a4e6', '#ffffff'], a: ['#52c46a', '#fffaf2'], b: ['#ff9a2e', '#8d6be0'] };
 /** friends that can hold a steering wheel */
 const PILOTS = ['gat', 'marmota', 'tortuga', 'granota', 'isard', 'lloro'];
-const NOM_OBJECTE: Record<Objecte, string> = { turbo: 'Turbo d’estrelles', bombolla: 'Bombolla protectora', ima: 'Imant de llumetes', ruixat: 'Ruixat' };
+const NOM_OBJECTE: Record<Objecte, string> = { turbo: 'Turbo d’estrelles', bombolla: 'Bombolla protectora', ima: 'Imant de llumetes', ruixat: 'Ruixat', triple: 'Tres turbos', estel: 'Estel fugaç' };
+/** points of a cup race by place */
+export const PUNTS = [0, 10, 7, 5, 3];
+export interface Copa { i: number; punts: Record<string, number>; rivals: string[]; o: Opcions }
 const ORDINAL = ['', 'Primera', 'Segona', 'Tercera', 'Quarta'];
 
 export class Karts {
@@ -25,9 +29,13 @@ export class Karts {
   race: Volta | null = null;
   readonly cmd: KartCmd = { steer: 0, gas: 0, hop: false, hold: false };
   readonly garage: Garatge;
+  /** three races in a row */
+  copa: Copa | null = null;
   private readonly game: Game;
   private readonly boxes: THREE.InstancedMesh;
   private readonly sparks: THREE.InstancedMesh;
+  /** what crosses the road, one mesh for each circuit */
+  private readonly nosa = new Map<Road, THREE.InstancedMesh>();
   private readonly o = new THREE.Object3D();
   /** where the boxes wait on each circuit while nobody races */
   private readonly idle = new Map<Road, { x: number; y: number; z: number }[]>();
@@ -41,11 +49,20 @@ export class Karts {
     for (const r of game.layout.roads) v.group.add(roadView(r, game.terrain, v.toy, v.glow));
     this.garage = new Garatge(game.assets, v.toy, v.toyMany, v.depthMany);
     game.scene.add(this.garage.wheels);
-    this.boxes = new THREE.InstancedMesh(mysteryBox(0.95, '#8d6be0', '#ffd83d'), v.toyMany, 12);
-    this.sparks = new THREE.InstancedMesh(v.assets.get('llumeta').toy, v.toyMany, 90);
+    this.boxes = new THREE.InstancedMesh(mysteryBox(0.95, '#8d6be0', '#ffd83d'), v.toyMany, 24);
+    this.sparks = new THREE.InstancedMesh(v.assets.get('llumeta').toy, v.toyMany, 160);
     for (const m of [this.boxes, this.sparks]) {
       m.frustumCulled = false;
       m.count = 0;
+      game.scene.add(m);
+    }
+    for (const r of game.layout.roads) {
+      const m = new THREE.InstancedMesh(noseGeometry(r.def.tema), v.toyMany, r.def.nosa.length);
+      m.castShadow = true;
+      m.customDepthMaterial = v.depthMany;
+      m.frustumCulled = false;
+      m.visible = false;
+      this.nosa.set(r, m);
       game.scene.add(m);
     }
     this.parked = game.layout.karts.map((home, i) => {
@@ -244,12 +261,33 @@ export class Karts {
       }
       this.boxes.instanceMatrix.needsUpdate = true;
     }
+    for (const [r, m] of this.nosa) {
+      m.visible = r === near;
+      if (r !== near) continue;
+      r.def.nosa.forEach(([f, , amp, period], i) => {
+        const q = race?.nosa[i];
+        const time = race ? race.t : t;
+        const s = { amp, period, ph: i * 1.7 };
+        const lat = vaive(s, time);
+        const p = r.at(f * r.len, lat);
+        // it rolls, sways or floats, and shrinks for a moment when somebody runs into it
+        const bump = q && q.hit < 0.5 ? Math.sin((q.hit / 0.5) * Math.PI) * 0.35 : 0;
+        this.o.rotation.set(0, p.yaw + Math.PI, 0, 'YXZ');
+        if (r.def.tema === 'sorra') this.o.rotation.z = lat / 0.85;
+        else this.o.rotation.z = Math.cos((time / period) * Math.PI * 2 + s.ph) * 0.16;
+        this.o.position.set(p.x, p.y + (r.def.tema === 'sorra' ? 0.85 : r.def.tema === 'nuvol' ? 0.95 + Math.sin(time * 3 + i) * 0.12 : 0), p.z);
+        this.o.scale.set(1 + bump, 1 - bump, 1 + bump);
+        this.o.updateMatrix();
+        m.setMatrixAt(i, this.o.matrix);
+      });
+      m.instanceMatrix.needsUpdate = true;
+    }
     this.boxes.count = n;
     this.boxes.visible = n > 0;
     n = 0;
     if (race) {
       for (const q of race.coins) {
-        if (q.got || n >= 90) continue;
+        if (q.got || n >= 160) continue;
         this.o.position.set(q.x, q.y + Math.sin(t * 2 + n) * 0.06, q.z);
         this.o.rotation.set(0, t * 2.4 + n, 0);
         // not in front of the lens
@@ -298,6 +336,10 @@ export class Karts {
       g.audio.play('doble');
       g.fx.burst(b.x, b.y + 0.8, b.z, { n: 18, color: ['#ff7fb2', '#ffd83d', '#49c3dc'], kind: 1, size: 0.24, speed: 3.4, up: 2.4, life: 0.7 });
     } else if (e === 'xoc' || e === 'barana') g.audio.play('xoc', e === 'xoc' ? 1 : 0.4);
+    else if (e === 'cop') {
+      g.audio.play('xoc', 1);
+      g.cam.shake(0.3);
+    }
   }
 }
 
@@ -308,6 +350,10 @@ export class Volta extends Challenge<GK> {
   over = false;
   private wait = 0;
   private views: { v: KartView; o: THREE.Object3D | null }[] = [];
+  o: Opcions = { mode: 'cursa', nivell: 1, voltes: 3, model: 'estel' };
+  /** the best time trial, driven again by a see-through kart */
+  private ghost: { v: KartView; p: number[] } | null = null;
+  private lap = 0;
   private back = 0;
   private busy = false;
   private readonly road: Road;
@@ -318,10 +364,13 @@ export class Volta extends Challenge<GK> {
   }
   override action(): Action | null {
     if (this.busy || this.running || this.game.race || !this.near(this.g.at, 3)) return null;
-    return { label: this.done ? 'Torna a córrer' : 'Comença la carrera', icon: 'kart', run: () => this.start() };
+    return { label: this.done ? 'Torna a córrer' : 'Comença la carrera', icon: 'kart', run: () => this.game.openRaces(this.g.id) };
   }
-  start() {
+  /** With other options, or with those of last time. */
+  start(o?: Opcions) {
     if (this.busy || this.running) return;
+    this.o = { ...(o ?? this.game.save.data.cursa[this.game.active]) };
+    if (this.o.mode !== 'copa') this.game.karts.copa = null;
     this.busy = true;
     this.game.ui.fade(() => {
       this.busy = false;
@@ -333,12 +382,18 @@ export class Volta extends Challenge<GK> {
     g.karts.dismount();
     g.baixa(true);
     g.settleFlights();
-    const pets = [...PILOTS].sort(() => Math.random() - 0.5).slice(0, 2);
-    const c = (this.cursa = new CursaKarts(g.world, road, 3, g.active, [g.active, g.pal.sis, ...pets], g.ajuda.level(g.active)));
+    const { copa } = g.karts;
+    const o = this.o;
+    const pets = copa?.rivals.length ? copa.rivals : [...PILOTS].sort(() => Math.random() - 0.5).slice(0, 2);
+    if (copa) copa.rivals = pets;
+    const sola = o.mode === 'crono';
+    const c = (this.cursa = new CursaKarts(g.world, road, o.voltes, g.active, sola ? [g.active] : [g.active, g.pal.sis, ...pets], g.ajuda.level(g.active), Math.random, o));
+    this.lap = 0;
     this.views = c.list.map((q, i) => {
       const [main, accent] = COLORS[q.who] ?? COLORS[i === 2 ? 'a' : 'b']!;
-      const v = g.karts.garage.make(road.def.tema, main, accent);
+      const v = g.karts.garage.make(road.def.tema, main, accent, sola);
       g.scene.add(v.root);
+      if (sola) g.views[g.pal.sis].sit(v.tilt, REAR.y, REAR.z);
       let o: THREE.Object3D | null = null;
       if (q.who === 'mar' || q.who === 'mir') g.views[q.who].sit(v.tilt, SEAT.y, SEAT.z);
       else {
@@ -350,6 +405,13 @@ export class Volta extends Challenge<GK> {
       q.kart.onEvent = (e, k) => g.karts.feel(q.kart, e, k, i === 0);
       return { v, o };
     });
+    const old = sola ? g.save.data.fantasmes[this.clau] : null;
+    if (old) {
+      const v = g.karts.garage.make(road.def.tema, '#ffffff', '#bfe9ff', false, true);
+      v.root.visible = false;
+      g.scene.add(v.root);
+      this.ghost = { v, p: old };
+    }
     c.onEvent = (e, q, k, it) => this.on(e, q, k, it);
     this.running = true;
     this.over = false;
@@ -393,7 +455,7 @@ export class Volta extends Challenge<GK> {
         for (let i = 1; i < 6; i++) g.fx.burst(b.x + s * i * 1.7, b.y + 0.7, b.z + c * i * 1.7, { n: 7, color: snow ? ['#ffffff', '#dff1ff'] : ['#7fdcf5', '#ffffff'], size: 0.24, speed: 1.8, up: 2.6, life: 0.7, gravity: 8 });
       }
       if (!me) return;
-      if (it !== 'turbo') g.audio.play(it === 'ruixat' ? 'esquitx' : it === 'bombolla' ? 'bombolla' : 'llum');
+      if (it !== 'turbo' && it !== 'triple') g.audio.play(it === 'ruixat' ? 'esquitx' : it === 'bombolla' ? 'bombolla' : 'llum');
       g.ui.toast(NOM_OBJECTE[it!], 1100);
     } else if (e === 'mullat') {
       g.fx.burst(b.x, b.y + 1.2, b.z, { n: 16, color: ['#7fdcf5', '#ffffff'], size: 0.22, speed: 2.2, up: 3, life: 0.7, gravity: 9 });
@@ -401,9 +463,13 @@ export class Volta extends Challenge<GK> {
     } else if (e === 'protegit') {
       g.fx.burst(b.x, b.y + 0.9, b.z, { n: 16, color: ['#bfefff', '#ffffff', '#ffd1e8'], size: 0.2, speed: 3, up: 2, life: 0.5 });
       if (me) g.audio.play('pop');
+    } else if (e === 'trompada') {
+      const col = { sorra: ['#ff6fa8', '#ffd83d', '#49c3dc'], neu: ['#ffffff', '#dff1ff'], nuvol: ['#ffffff', '#c9b8f5'] }[this.road.def.tema];
+      g.fx.burst(b.x, b.y + 0.9, b.z, { n: me ? 22 : 9, color: col, size: 0.24, speed: 3.4, up: 3, life: 0.7, gravity: 7 });
     } else if (e === 'volta' && me) {
       g.audio.play('anella', k * 2);
-      g.ui.toast(k === this.cursa!.laps ? 'Última volta!' : `Volta ${k} de ${this.cursa!.laps}`, 1500);
+      const l = this.cursa!.voltes.at(-1)!;
+      g.ui.toast(`${temps(l)} segons · ${k === this.cursa!.laps ? 'Última volta!' : `Volta ${k} de ${this.cursa!.laps}`}`, 1900);
     } else if (e === 'final' && me) this.finish(q.place);
   }
   private finish(place: number) {
@@ -411,15 +477,79 @@ export class Volta extends Challenge<GK> {
     const c = this.cursa!;
     this.over = true;
     const t = c.t;
-    const best = g.save.data.best[this.g.id];
-    const rec = best === undefined || t < best;
-    if (rec) g.save.data.best[this.g.id] = t;
-    g.save.data.coins += c.coin;
+    const d = g.save.data;
+    const lap = `volta:${this.g.id}`;
+    this.lap = Math.min(...c.voltes);
+    this.recLap = d.best[lap] !== undefined && this.lap < d.best[lap]!;
+    d.best[lap] = Math.min(this.lap, d.best[lap] ?? 1e9);
+    const best = d.best[this.clau];
+    this.rec = this.o.mode === 'crono' && best !== undefined && t < best;
+    if (this.o.mode === 'crono' && (best === undefined || t < best)) {
+      d.best[this.clau] = t;
+      d.fantasmes[this.clau] = c.rastre;
+    }
+    const { copa } = g.karts;
+    if (copa) for (const q of c.list) copa.punts[q.who] = (copa.punts[q.who] ?? 0) + PUNTS[q.place]!;
+    d.coins += c.coin;
     g.ui.map(null, null, WHO_COLOR);
     g.audio.fast = false;
-    g.award(this, place === 1 ? 'or' : place === 2 ? 'plata' : 'bronze', { t, rec: rec && best !== undefined });
-    g.ui.toast(`${ORDINAL[place]} posició i ${c.coin} llumetes`, 3200);
-    this.back = 4.6;
+    if (this.o.mode === 'crono') {
+      g.award(this, 'bronze', { t, rec: this.rec });
+      g.ui.toast(`${c.coin} llumetes`, 2600);
+    } else {
+      g.award(this, place === 1 ? 'or' : place === 2 ? 'plata' : 'bronze', { t, rec: false });
+      g.ui.toast(`${ORDINAL[place]} posició i ${c.coin} llumetes`, 3200);
+    }
+    this.back = 3.6;
+  }
+  private rec = false;
+  private recLap = false;
+  /** Name of the time trial with these laps in the saved records. */
+  private get clau() {
+    return `crono:${this.g.id}:${this.o.voltes}`;
+  }
+  /** Who came first, the points of the cup, and what to do next. */
+  private results() {
+    const { game: g } = this;
+    const c = this.cursa!;
+    const { copa } = g.karts;
+    const last = !!copa && copa.i === 2;
+    const files = [...c.list].sort((a, b) => a.place - b.place).map((q) => ({ who: q.who, punts: copa ? copa.punts[q.who]! : 0, mes: copa ? PUNTS[q.place]! : 0, jo: q === c.me }));
+    if (last) files.sort((a, b) => b.punts - a.punts || (a.jo ? -1 : b.jo ? 1 : 0));
+    const win = last && files[0]!.jo;
+    if (win) {
+      g.save.data.copes++;
+      g.check();
+      g.audio.play('festa');
+    }
+    g.save.write();
+    const surt = () => this.surt(() => { g.karts.copa = null; });
+    g.ui.resultats(
+      {
+        titol: last ? (win ? 'La copa és teva!' : 'Final de la copa') : copa ? `Copa, cursa ${copa.i + 1} de 3` : this.o.mode === 'crono' ? (this.rec ? 'Rècord nou!' : 'Contrarellotge') : `${ORDINAL[c.me.place]} posició`,
+        files: this.o.mode === 'crono' ? [] : files, copa: !!copa, win,
+        t: c.me.done, volta: this.lap, rec: this.recLap, millor: this.o.mode === 'crono' ? g.save.data.best[this.clau]! : 0,
+        seguent: copa && !last ? 'Cursa següent' : last ? 'Una altra copa' : 'Torna-hi',
+      },
+      () => {
+        const l = g.voltes;
+        if (!copa) return this.surt(() => {}, () => this.start(this.o));
+        if (last) return this.surt(() => {}, () => g.copa(this.o));
+        copa.i++;
+        this.surt(() => {}, () => l[(l.indexOf(this) + 1) % l.length]!.start(this.o));
+      },
+      surt,
+    );
+  }
+  private surt(also: () => void, then?: () => void) {
+    if (this.busy) return;
+    this.busy = true;
+    this.game.ui.fade(() => {
+      this.busy = false;
+      this.leave();
+      also();
+      then?.();
+    });
   }
   step(dt: number, cmd: KartCmd) {
     const c = this.cursa;
@@ -438,16 +568,11 @@ export class Volta extends Challenge<GK> {
       return;
     }
     c.step(dt, cmd);
-    if (this.back > 0 && (this.back -= dt) <= 0 && !this.busy) {
-      this.busy = true;
-      g.ui.fade(() => {
-        this.busy = false;
-        this.leave();
-      });
-    }
+    if (this.back > 0 && (this.back -= dt) <= 0 && !this.busy) this.results();
   }
   override abort() {
     if (!this.running || this.busy || this.over) return;
+    this.game.karts.copa = null;
     this.leave();
   }
   /** Back on foot beside the start. */
@@ -461,6 +586,8 @@ export class Volta extends Challenge<GK> {
     for (const s of ['mar', 'mir'] as const) g.views[s].stand(g.scene);
     for (const { v } of this.views) v.root.removeFromParent();
     this.views = [];
+    this.ghost?.v.root.removeFromParent();
+    this.ghost = null;
     g.audio.fast = false;
     g.audio.engine(-1);
     g.ui.timer(null);
@@ -485,12 +612,24 @@ export class Volta extends Challenge<GK> {
       v.update(k, dt);
       this.game.karts.garage.draw(v, k);
     });
+    if (!this.ghost) return;
+    const { v, p } = this.ghost;
+    const u = c.t * 5;
+    const i = Math.floor(u) * 3;
+    v.root.visible = u > 0 && i + 5 < p.length;
+    if (!v.root.visible) return;
+    const f = u - Math.floor(u);
+    const [dx, dy, dz] = [p[i + 3]! - p[i]!, p[i + 4]! - p[i + 1]!, p[i + 5]! - p[i + 2]!];
+    v.root.position.set(p[i]! + dx * f, p[i + 1]! + dy * f, p[i + 2]! + dz * f);
+    const yaw = Math.atan2(dx, dz);
+    v.root.rotation.y += Math.atan2(Math.sin(yaw - v.root.rotation.y), Math.cos(yaw - v.root.rotation.y)) * Math.min(1, dt * 8);
   }
   hud() {
     const c = this.cursa;
     if (!c) return;
     const { ui } = this.game;
-    if (!this.over) ui.placing(c.me.place, c.lap(c.me), c.laps);
+    if (!this.over && c.sola) ui.placing(0, c.lap(c.me), c.laps, c.t);
+    else if (!this.over) ui.placing(c.me.place, c.lap(c.me), c.laps);
     else ui.timer(null);
     ui.dots(c.list.map((q) => ({ x: q.kart.body.x, z: q.kart.body.z })), c.list.map((q, i) => (q.who === 'mar' || q.who === 'mir' ? WHO_COLOR[q.who] : i === 2 ? COLORS.a![0] : COLORS.b![0])));
   }
@@ -498,7 +637,7 @@ export class Volta extends Challenge<GK> {
   get item(): Objecte | null {
     const me = this.cursa?.me;
     if (!me?.item || this.over) return null;
-    return me.roll > 0 ? (['turbo', 'bombolla', 'ima', 'ruixat'] as const)[Math.floor(this.game.time * 14) % 4]! : me.item;
+    return me.roll > 0 ? OBJECTES[Math.floor(this.game.time * 14) % OBJECTES.length]! : me.item;
   }
   get rolling() {
     return (this.cursa?.me.roll ?? 0) > 0;

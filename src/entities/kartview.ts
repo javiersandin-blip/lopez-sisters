@@ -107,8 +107,11 @@ export class Garatge {
     if (!g) this.cache.set(k, (g = body(this.assets, tema, main, accent, two)));
     return g;
   }
-  make(tema: Tema, main: string, accent: string, two = false) {
-    return new KartView(this.geometry(tema, main, accent, two), this.toy, this.shield);
+  private readonly mist = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.36, roughness: 0.5, depthWrite: false });
+  make(tema: Tema, main: string, accent: string, two = false, ghost = false) {
+    const v = new KartView(this.geometry(tema, main, accent, two), ghost ? this.mist : this.toy, this.shield);
+    if (ghost) v.body.castShadow = v.body.receiveShadow = false;
+    return v;
   }
   begin() {
     this.n = 0;

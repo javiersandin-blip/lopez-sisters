@@ -63,7 +63,8 @@ export interface Body {
 /** Pavement with its own height: see worlds/roads.ts. */
 export interface Pavement {
   readonly solid: Solid;
-  top(x: number, z: number): number;
+  /** height of the pavement; y tells which floor when one road crosses over another */
+  top(x: number, z: number, y?: number): number;
 }
 
 export const SEA = 0;
@@ -161,7 +162,7 @@ export class PhysicsWorld {
       }
     }
     for (const p of this.roads) {
-      const top = p.top(x, z);
+      const top = p.top(x, z, y);
       if (top <= y && top > best) {
         best = top;
         solid = p.solid;

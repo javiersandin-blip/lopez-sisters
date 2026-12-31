@@ -37,6 +37,31 @@ export function mysteryBox(size: number, body: string, edge: string): THREE.Buff
   return merge(l).scale(size, size, size);
 }
 
+/** What crosses the road: a beach ball, a snowman and a cloud that is half asleep. */
+export function noseGeometry(tema: Road['def']['tema']): THREE.BufferGeometry {
+  const ball = (r: number, x: number, y: number, z: number, c: string, rough = 0.6) => part(new THREE.SphereGeometry(r, 16, 11).translate(x, y, z), c, rough);
+  const dark = '#26355f';
+  if (tema === 'sorra') {
+    const cols = ['#ff6fa8', '#fffaf2', '#ffd83d', '#fffaf2', '#49c3dc', '#fffaf2'];
+    const l = cols.map((c, i) => part(new THREE.SphereGeometry(0.85, 4, 12, (i * Math.PI) / 3, Math.PI / 3), c, 0.35));
+    for (const y of [-0.83, 0.83]) l.push(ball(0.13, 0, y, 0, '#fffaf2', 0.4));
+    return merge(l.map((g) => g.rotateX(Math.PI / 2)));
+  }
+  if (tema === 'neu') {
+    const w = '#fbfdff';
+    const l = [ball(0.66, 0, 0.56, 0, w, 0.9), ball(0.46, 0, 1.36, 0, w, 0.9), part(new THREE.TorusGeometry(0.38, 0.11, 7, 16).rotateX(Math.PI / 2).translate(0, 1.04, 0), '#ef4b52', 0.8), part(new THREE.ConeGeometry(0.09, 0.42, 8).rotateX(Math.PI / 2).translate(0, 1.36, 0.6), '#ff9a2e', 0.6)];
+    for (const s of [-1, 1]) l.push(ball(0.065, s * 0.17, 1.5, 0.41, dark, 0.3), part(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 6).rotateZ(-s * 1.1).translate(s * 0.85, 0.95, 0), '#8a5a35', 0.8));
+    for (const y of [0.5, 0.78]) l.push(ball(0.06, 0, y, y > 0.6 ? 0.63 : 0.67, dark, 0.3));
+    l.push(part(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14).translate(0, 1.72, 0), dark, 0.6), part(new THREE.CylinderGeometry(0.26, 0.28, 0.4, 14).translate(0, 1.93, 0), dark, 0.6), part(new THREE.CylinderGeometry(0.285, 0.29, 0.1, 14).translate(0, 1.8, 0), '#ffc933', 0.6));
+    return merge(l);
+  }
+  const w = '#e9e2fb';
+  const l = [ball(0.62, 0, 0, 0, w, 0.95), ball(0.46, -0.62, -0.1, 0, w, 0.95), ball(0.46, 0.62, -0.1, 0, w, 0.95), ball(0.42, -0.28, 0.4, -0.05, w, 0.95), ball(0.36, 0.34, 0.36, -0.05, w, 0.95)];
+  for (const s of [-1, 1]) l.push(ball(0.075, s * 0.2, 0.08, 0.58, dark, 0.3), ball(0.09, s * 0.36, -0.1, 0.5, '#ff9ec0', 0.9));
+  l.push(part(new THREE.TorusGeometry(0.1, 0.028, 6, 12, Math.PI).rotateZ(Math.PI).translate(0, -0.05, 0.62), dark, 0.4));
+  return merge(l);
+}
+
 class Strip {
   pos: number[] = [];
   nor: number[] = [];
@@ -49,9 +74,14 @@ class Strip {
   constructor(r: Road) {
     this.r = r;
   }
+  /** Like quad, but the sides are given from the kerb of each side (-1, 1) so that they follow a road that changes its width. */
+  vora(s0: number, s1: number, e0: number, o0: number, d0: number, e1: number, o1: number, d1: number, color: string, rough: number) {
+    const [a, b] = [this.r.half(s0), this.r.half(s1)];
+    this.quad(s0, s1, e0 * a + o0, d0, e1 * a + o1, d1, color, rough, 0, e0 * b + o0, e1 * b + o1);
+  }
   /** Quad between two distances of the lap and two sides, each with its own height over the road. */
-  quad(s0: number, s1: number, l0: number, d0: number, l1: number, d1: number, color: string, rough: number, slant = 0) {
-    const [p, q, u, v] = [this.r.at(s0, l0), this.r.at(s0 + slant, l1), this.r.at(s1, l0), this.r.at(s1 + slant, l1)];
+  quad(s0: number, s1: number, l0: number, d0: number, l1: number, d1: number, color: string, rough: number, slant = 0, m0 = l0, m1 = l1) {
+    const [p, q, u, v] = [this.r.at(s0, l0), this.r.at(s0 + slant, l1), this.r.at(s1, m0), this.r.at(s1 + slant, m1)];
     const n = this.pos.length / 3;
     this.pos.push(p.x, p.y + d0, p.z, q.x, q.y + d1, q.z, u.x, u.y + d0, u.z, v.x, v.y + d1, v.z);
     const m = this.a.set(q.x - p.x, q.y + d1 - p.y - d0, q.z - p.z).cross(this.b.set(u.x - p.x, u.y - p.y, u.z - p.z)).normalize();
@@ -72,11 +102,10 @@ class Strip {
   }
 }
 
-const PARTS = 4;
+const PARTS = 8;
 export function roadView(r: Road, terrain: Terrain, toy: THREE.Material, glow: THREE.Material): THREE.Group {
   const k = LOOK[r.def.tema];
   const group = new THREE.Group();
-  const W = r.hw + VORA;
   const strips = Array.from({ length: PARTS }, () => new Strip(r));
   const extra: THREE.BufferGeometry[][] = Array.from({ length: PARTS }, () => []);
   const at = (s: number) => Math.min(PARTS - 1, Math.floor((((s % r.len) + r.len) % r.len) / (r.len / PARTS)));
@@ -90,20 +119,19 @@ export function roadView(r: Road, terrain: Terrain, toy: THREE.Material, glow: T
   for (let i = 0; i < r.n; i++) {
     const [a, b] = [i * r.step, (i + 1) * r.step];
     const t = strips[at(a)]!;
-    if (r.def.tema === 'nuvol') {
-      const w = (inner * 2) / 6;
-      k.pav.forEach((c, j) => t.quad(a, b, -inner + j * w, 0, -inner + (j + 1) * w, 0, c, k.rough));
-    } else t.quad(a, b, -inner, 0, inner, 0, k.pav[i % 2]!, k.rough);
-    const kc = k.kerb[Math.floor(i / 2) % 2]!;
-    for (const s of [-1, 1]) {
-      const [x0, x1] = s < 0 ? [-r.hw, -inner] : [inner, r.hw];
-      t.quad(a, b, x0, s < 0 ? 0.09 : 0.01, x1, s < 0 ? 0.01 : 0.09, kc, 0.4);
+    const n = r.def.tema === 'nuvol' ? 6 : 1;
+    for (let j = 0; j < n; j++) {
+      const [e0, e1] = [-1 + (2 * j) / n, -1 + (2 * (j + 1)) / n];
+      t.vora(a, b, e0, -e0 * 0.5, 0, e1, -e1 * 0.5, 0, n > 1 ? k.pav[j]! : k.pav[i % 2]!, k.rough);
     }
-    t.quad(a, b, -W, 0.05, -r.hw, 0.09, k.side, 0.7);
-    t.quad(a, b, r.hw, 0.09, W, 0.05, k.side, 0.7);
-    t.quad(a, b, W, 0.05, W, -0.55, k.wall, 0.7);
-    t.quad(a, b, -W, -0.55, -W, 0.05, k.wall, 0.7);
-    t.quad(a, b, W, -0.55, -W, -0.55, k.wall, 0.8);
+    const kc = k.kerb[Math.floor(i / 2) % 2]!;
+    t.vora(a, b, -1, 0, 0.09, -1, 0.5, 0.01, kc, 0.4);
+    t.vora(a, b, 1, -0.5, 0.01, 1, 0, 0.09, kc, 0.4);
+    t.vora(a, b, -1, -VORA, 0.05, -1, 0, 0.09, k.side, 0.7);
+    t.vora(a, b, 1, 0, 0.09, 1, VORA, 0.05, k.side, 0.7);
+    t.vora(a, b, 1, VORA, 0.05, 1, VORA, -0.55, k.wall, 0.7);
+    t.vora(a, b, -1, -VORA, -0.55, -1, -VORA, 0.05, k.wall, 0.7);
+    t.vora(a, b, 1, VORA, -0.55, -1, -VORA, -0.55, k.wall, 0.8);
     if (r.def.tema !== 'nuvol' && i % 5 < 2) t.quad(a, b, -0.09, 0.014, 0.09, 0.014, '#ffffff', 0.5);
   }
   // finish line
@@ -152,18 +180,18 @@ export function roadView(r: Road, terrain: Terrain, toy: THREE.Material, glow: T
     for (let s = 0; s < r.len; s += 5.5)
       for (const side of [-1, 1]) {
         const q = 1.7 + rand() * 1.1;
-        put(part(new THREE.SphereGeometry(q, 12, 8).scale(1.25, 0.62, 1.1), '#ffffff', 0.9), s + rand() * 2, side * (W - 0.4), -0.7 - q * 0.62 - rand() * 0.3);
+        put(part(new THREE.SphereGeometry(q, 10, 7).scale(1.25, 0.62, 1.1), '#ffffff', 0.9), s + rand() * 2, side * (r.half(s) + VORA - 0.4), -0.7 - q * 0.62 - rand() * 0.3);
       }
   } else {
     const wood = r.def.tema === 'sorra';
     for (let s = 4; s < r.len - 3; s += wood ? 9 : 7)
       for (const side of [-1, 1]) {
-        const p = r.at(s, side * (r.hw + 0.7));
+        const p = r.at(s, side * (r.half(s) + 0.7));
         const low = Math.max(-7, terrain.heightAt(p.x, p.z)) - 0.4;
         const h = p.y - 0.4 - low;
         if (h < 0.9) continue;
-        put(part(new THREE.CylinderGeometry(wood ? 0.24 : 0.42, wood ? 0.28 : 0.6, h, wood ? 9 : 7).translate(0, -h / 2 - 0.4, 0), wood ? '#b97a42' : '#9aa7b8', 0.8), s, side * (r.hw + 0.7));
-        if (wood) put(part(new THREE.CylinderGeometry(0.31, 0.31, 0.3, 9).translate(0, -1.1, 0), '#fffaf2', 0.6), s, side * (r.hw + 0.7));
+        put(part(new THREE.CylinderGeometry(wood ? 0.24 : 0.42, wood ? 0.28 : 0.6, h, wood ? 9 : 7).translate(0, -h / 2 - 0.4, 0), wood ? '#b97a42' : '#9aa7b8', 0.8), s, side * (r.half(s) + 0.7));
+        if (wood) put(part(new THREE.CylinderGeometry(0.31, 0.31, 0.3, 9).translate(0, -1.1, 0), '#fffaf2', 0.6), s, side * (r.half(s) + 0.7));
       }
   }
   for (let i = 0; i < PARTS; i++) {

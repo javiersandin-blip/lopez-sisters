@@ -4,6 +4,7 @@ import type { Input } from '../engine/input.ts';
 import type { Save, Settings } from '../engine/save.ts';
 import type { Audio } from '../audio/audio.ts';
 import { INSIGNIES, REGALS } from '../entities/premis.ts';
+import { MODELS, type Model, type Opcions } from '../entities/kart.ts';
 import type { Goal, Parada } from '../worlds/layout.ts';
 import { GRUPS, type Grup } from '../worlds/arribada.ts';
 import type { Zone } from '../worlds/terrain.ts';
@@ -29,6 +30,20 @@ export interface Marca { id: string; nom: string; x: number; y: number; petit?: 
 /** One button of the list of games beside the map. */
 export interface Joc { id: string; nom: string; grup: Grup; icona: Icona; who: Goal['who']; feta: boolean }
 export interface Mapa { jocs: Joc[]; img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis }; estrelles: { x: number; y: number; feta: boolean }[] }
+export interface CursaCfg {
+  sis: Sis; o: Opcions; tria: string;
+  pistes: { id: string; nom: string; feta: boolean; volta: number; len: number; x: Float32Array; z: Float32Array }[];
+  crono(id: string, voltes: number): number;
+}
+export interface Resultats { titol: string; files: { who: string; punts: number; mes: number; jo: boolean }[]; copa: boolean; win: boolean; t: number; volta: number; rec: boolean; millor: number; seguent: string }
+/** Outline of a circuit as an SVG path that fits a square. */
+const tracat = (x: Float32Array, z: Float32Array) => {
+  const [x0, x1, z0, z1] = [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)];
+  const k = 84 / Math.max(x1 - x0, z1 - z0);
+  let d = '';
+  for (let i = 0; i < x.length; i += 4) d += `${i ? 'L' : 'M'}${(50 + (x[i]! - (x0 + x1) / 2) * k).toFixed(1)} ${(50 + (z[i]! - (z0 + z1) / 2) * k).toFixed(1)}`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}Z"/><path class="dins" d="${d}Z"/></svg>`;
+};
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
 const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
@@ -41,7 +56,7 @@ const FORMA: Record<string, [string, string]> = {
   estrella: ['#ffb02e', '<path d="M50 10l12 25 28 4-20 19 5 28-25-13-25 13 5-28-20-19 28-4z" stroke="#ffb02e" stroke-width="7" stroke-linejoin="round"/>'],
   cor: ['#ff7fb2', '<path d="M50 86C6 56 14 20 34 20c8 0 13 5 16 11 3-6 8-11 16-11 20 0 28 36-16 66z"/>'],
 };
-const temps = (t: number) => `${Math.floor(t / 60) ? `${Math.floor(t / 60)}:` : ''}${(t % 60).toFixed(1).padStart(t >= 60 ? 4 : 1, '0').replace('.', ',')}`;
+export const temps = (t: number) => `${Math.floor(t / 60) ? `${Math.floor(t / 60)}:` : ''}${(t % 60).toFixed(1).padStart(t >= 60 ? 4 : 1, '0').replace('.', ',')}`;
 const ic = (n: Icona) => `<i class="ic">${ICONES[n]}</i>`;
 
 export class UI {
@@ -279,15 +294,18 @@ export class UI {
     this.swap.querySelector('em')!.textContent = k ? 'Baixa' : 'Canvia';
     this.swap.setAttribute('aria-label', k ? 'Baixa del kart' : 'Canvia de germana');
   }
-  placing(place: number, lap: number, laps: number) {
+  placing(place: number, lap: number, laps: number, t = 0) {
     if (this.timerEl.hidden || !this.timerEl.firstChild) {
       this.timer(0);
       this.timerEl.classList.add('lloc');
     }
-    const t = `${place}${['', 'a', 'a', 'a', 'a'][place]}`;
+    const text = place ? `${place}a` : temps(t);
     const el = this.timerEl.children[0] as HTMLElement;
-    if (el.textContent !== t) {
-      el.textContent = t;
+    if (!place) {
+      el.textContent = text;
+      delete el.dataset.p;
+    } else if (el.textContent !== text) {
+      el.textContent = text;
       el.dataset.p = String(place);
       el.classList.remove('pop');
       void el.offsetWidth;
@@ -453,9 +471,9 @@ export class UI {
     const zones: Zone[] = ['placa', 'platja', 'pirineu', 'illes'];
     const card = (g: Goal) => {
       const m = st[g.id];
-      const best = this.save.data.best[g.id];
+      const best = this.save.data.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
       return `<li class="${m ? `feta ${m}` : ''}">${ic('estrella')}<div><b>${g.nom}</b><span class="qui" style="--c:${COLOR[g.who]}">${QUI[g.who]}</span>
-        <p>${m ? (best ? `Millor temps: ${temps(best)} segons` : 'Aconseguida!') : g.pista}</p></div>
+        <p>${m ? (best ? `${g.kind === 'kart' ? 'Millor volta' : 'Millor temps'}: ${temps(best)} segons` : 'Aconseguida!') : g.pista}</p></div>
         <button class="mini txt" data-g="${g.id}">${m ? 'Torna-hi' : 'Guia’m'}</button></li>`;
     };
     this.open(
@@ -624,6 +642,69 @@ export class UI {
       this.resume();
       go(stops.find((s) => s.id === el.dataset.p)!);
     });
+  }
+
+  /** Circuit, kind of race, difficulty, laps and kart. What was chosen last time is already marked. */
+  cursa(c: CursaCfg, go: (id: string, o: Opcions) => void) {
+    this.hooks.pause(true);
+    const o = { ...c.o };
+    let tria = c.tria;
+    const seg = (k: string, nom: string, l: [string, string, Icona?][], v: string) =>
+      `<div class="opc" data-t="${k}"><b>${nom}</b><div class="seg" role="group" aria-label="${nom}">${l.map(([id, t, i]) => `<button data-${k}="${id}" aria-pressed="${id === v}">${i ? ic(i) : ''}${t}</button>`).join('')}</div></div>`;
+    this.open(
+      'carrera',
+      `<div class="full"><header><h2>Carrera de karts</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
+      <div class="pistes" role="group" aria-label="Circuit">${c.pistes.map((p) => `<button data-c="${p.id}" aria-pressed="${p.id === tria}">${tracat(p.x, p.z)}<b>${p.nom}</b><small>${p.volta ? `Millor volta: ${temps(p.volta)} s` : `${Math.round(p.len / 10) * 10} metres`}</small>${p.feta ? `<i class="ic est feta" role="img" aria-label="Aconseguida">${ICONES.estrella}</i>` : ''}</button>`).join('')}</div>
+      <div class="opcions">
+        ${seg('m', 'Prova', [['cursa', 'Cursa', 'kart'], ['copa', 'Copa', 'copa'], ['crono', 'Contrarellotge', 'rellotge']], o.mode)}
+        ${seg('n', 'Rivals', [['0', 'Tranquils'], ['1', 'Ràpids'], ['2', 'Molt ràpids']], String(o.nivell))}
+        ${seg('v', 'Voltes', [['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']], String(o.voltes))}
+        ${seg('k', 'Kart', (Object.keys(MODELS) as Model[]).map((k) => [k, MODELS[k].nom]), o.model)}
+      </div>
+      <footer><p class="nota" aria-live="polite"></p><button class="pr" id="va" data-focus>${ic('joc')}Som-hi!</button></footer></div>`,
+      () => this.resume(),
+    );
+    const nota = this.panel.querySelector('.nota')!;
+    const say = () => {
+      (this.panel.querySelector('[data-t="n"]') as HTMLElement).classList.toggle('apagat', o.mode === 'crono');
+      const best = c.crono(tria, o.voltes);
+      nota.textContent = o.mode === 'copa' ? 'Els tres circuits seguits. Guanya qui fa més punts.' : o.mode === 'crono' ? (best ? `Rècord: ${temps(best)} segons. Corre contra el teu fantasma!` : 'Sola contra el rellotge, amb la germana darrere.') : `${MODELS[o.model].nom}: ${MODELS[o.model].diu.toLowerCase()}.`;
+    };
+    const tick = (k: string, set: (v: string) => void) =>
+      this.on(`[data-${k}]`, (el) => {
+        set(el.getAttribute(`data-${k}`)!);
+        for (const b of el.parentElement!.children) b.setAttribute('aria-pressed', String(b === el));
+        say();
+      });
+    tick('c', (v) => (tria = v));
+    tick('m', (v) => (o.mode = v as Opcions['mode']));
+    tick('n', (v) => (o.nivell = Number(v) as Opcions['nivell']));
+    tick('v', (v) => (o.voltes = Number(v) as Opcions['voltes']));
+    tick('k', (v) => (o.model = v as Model));
+    say();
+    this.on('#va', () => {
+      this.resume();
+      go(tria, o);
+    });
+  }
+  resultats(r: Resultats, again: () => void, out: () => void) {
+    this.center.classList.remove('on');
+    this.hooks.pause(true);
+    const nom = (w: string) => (w === 'mar' || w === 'mir' ? QUI[w] : (this.friends.find((f) => f.id === w)?.nom ?? '').replace(/^./, (l) => l.toUpperCase()));
+    const end = (fn: () => void) => () => {
+      this.resume();
+      fn();
+    };
+    this.open(
+      'carrera',
+      `<div class="full resum"><header>${r.win ? `<span class="trofeu">${ic('copa')}</span>` : ''}<h2>${r.titol}</h2></header>
+      ${r.files.length ? `<ol class="podi">${r.files.map((f, i) => `<li class="${f.jo ? 'jo' : ''}"><b class="n" data-p="${i + 1}">${i + 1}</b><img src="${this.pics[f.who] ?? ''}" alt=""><span>${nom(f.who)}</span>${r.copa ? `<small>+${f.mes}</small><b>${f.punts} punts</b>` : ''}</li>`).join('')}</ol>` : ''}
+      <p class="temps"><span>Temps <b>${temps(r.t)}</b></span><span>Millor volta <b>${temps(r.volta)}</b>${r.rec ? ' <em>Rècord!</em>' : ''}</span>${r.millor ? `<span>Rècord <b>${temps(r.millor)}</b></span>` : ''}</p>
+      <footer><button class="sec" id="surt">${ic('enrere')}Surt</button><button class="pr" id="mes" data-focus>${ic('joc')}${r.seguent}</button></footer></div>`,
+      end(out),
+    );
+    this.on('#surt', end(out));
+    this.on('#mes', end(again));
   }
 
   // ------------------------------------------------------------------ quiz

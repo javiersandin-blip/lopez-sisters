@@ -26,7 +26,9 @@ La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
 Hi ha 33 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
 
-El botó del mapa (o la tecla **M**) ensenya el món vist des de dalt, dibuixat a partir del terreny de veritat, i un toc porta a qualsevol lloc: la plaça, la platja de Calonge, Llívia, la casa a l’Ametlla, les illes o els circuits. A la casa de Llívia s’hi pot entrar i pujar a dalt per l’escala de fusta. De tant en tant ve de visita un gatet, un gosset, un gos salsitxa o els papis, que també són a casa.
+Cada circuit fa més de 300 metres, amb trams amples, rampes, obstacles que es mouen i, als núvols, un pont que passa per sobre de la mateixa pista. Abans de sortir es tria el circuit, la prova (cursa, copa de tres circuits o contrarellotge contra el propi fantasma), els rivals, les voltes i el kart.
+
+El botó del mapa (o la tecla **M**) ensenya el món vist des de dalt, dibuixat a partir del terreny de veritat, i un toc porta a qualsevol lloc: la plaça, la platja de Calonge, Llívia, la casa a l’Ametlla, les illes o els circuits. A la casa de Llívia s’hi pot entrar i pujar a dalt per l’escala de fusta. De tant en tant ve de visita un gatet, un gosset, un gos salsitxa o els papis, que també són a casa. Al costat hi ha la llista de tots els jocs i proves, amb el color de qui hi juga: un toc hi porta directament.
 
 A les quadres esperen un cavall per a la Mireia i un poni per a la Martina: es munten amb el botó groc, i al costat de la plaça hi ha un concurs de salts.
 

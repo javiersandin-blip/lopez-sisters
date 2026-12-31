@@ -16,9 +16,19 @@ export interface KartCmd {
   hop: boolean;
   hold: boolean;
 }
-export type KartEvent = 'salt' | 'derrapa' | 'turbo' | 'terra' | 'barana' | 'xoc' | 'aigua' | 'truc' | 'rampa';
+export type KartEvent = 'salt' | 'derrapa' | 'turbo' | 'terra' | 'barana' | 'xoc' | 'aigua' | 'truc' | 'rampa' | 'cop';
 const GRAVITY = 24;
 export const VEL: Record<Sis, number> = { mar: 12.2, mir: 13.8 };
+/** Three karts to choose from. gir: how much it turns; forca: how long its turbos last. */
+export const MODELS = {
+  estel: { nom: 'Estel', diu: 'Va bé per a tot', vel: 1, gir: 1, forca: 1 },
+  llamp: { nom: 'Llamp', diu: 'El més ràpid', vel: 1.035, gir: 0.93, forca: 0.85 },
+  papallona: { nom: 'Papallona', diu: 'Gira molt i té turbos llargs', vel: 0.975, gir: 1.12, forca: 1.3 },
+} as const;
+export type Model = keyof typeof MODELS;
+/** cursa: against three rivals; copa: the three circuits in a row; crono: alone, against the best ghost */
+export type Mode = 'cursa' | 'copa' | 'crono';
+export interface Opcions { mode: Mode; nivell: 0 | 1 | 2; voltes: 1 | 2 | 3 | 5; model: Model }
 /** seconds of drift for the small and the big turbo */
 export const MINI = [0.75, 1.7] as const;
 
@@ -33,6 +43,12 @@ export class Kart {
   assist = 0;
   /** turbos on bends without pressing anything */
   easy = false;
+  gir = 1;
+  forca = 1;
+  /** side of the road that is free, when something is in the way: the help steers there */
+  evita: number | null = null;
+  /** after a bump nothing else can hit it for a moment */
+  tomb = 0;
   /** road it cannot leave during a race */
   road: Road | null = null;
   drift = 0;
@@ -62,7 +78,7 @@ export class Kart {
     b.grounded = true;
     b.ground = null;
     this.yaw = this.dir = yaw;
-    this.v = this.drift = this.charge = this.boost = this.slow = this.shield = this.magnet = this.trick = this.air = this.steer = this.pitch = 0;
+    this.v = this.drift = this.charge = this.boost = this.slow = this.shield = this.magnet = this.trick = this.air = this.steer = this.pitch = this.tomb = 0;
     this.lastS = -1;
   }
   /** Level of the turbo that is being charged: 0, 1 or 2. */
@@ -70,8 +86,19 @@ export class Kart {
     return this.charge > MINI[1] ? 2 : this.charge > MINI[0] ? 1 : 0;
   }
   turbo(t: number) {
-    this.boost = Math.max(this.boost, t);
+    this.boost = Math.max(this.boost, t * this.forca);
     this.onEvent?.('turbo', t);
+  }
+
+  /** Something was in the way: a hop, a turn and a little less speed. k: how much it hurts. */
+  trompada(k: number) {
+    this.v *= 1 - 0.55 * k;
+    this.slow = Math.max(this.slow, 0.6 * k);
+    this.drift = this.charge = 0;
+    this.body.vy = 4;
+    this.body.grounded = false;
+    this.tomb = 2;
+    this.onEvent?.('cop', k);
   }
 
   update(w: PhysicsWorld, c: KartCmd, dt: number) {
@@ -81,10 +108,13 @@ export class Kart {
     this.shield = Math.max(0, this.shield - dt);
     this.magnet = Math.max(0, this.magnet - dt);
     this.hit -= dt;
+    this.tomb = Math.max(0, this.tomb - dt);
 
     let st = clamp(c.steer, -1, 1);
     if (this.road && this.assist > 0) {
-      const a = follow(this, this.road, clamp(this.road.find(b.x, b.z, true)!.lat * 0.75, -this.road.hw + 1.4, this.road.hw - 1.4));
+      const l = this.road.find(b.x, b.z, true, b.y)!;
+      const lim = l.hw - 1.4;
+      const a = follow(this, this.road, clamp(this.evita ?? l.lat * 0.75, -lim, lim));
       st = clamp(st * (1 - this.assist * 0.25) + a * this.assist * (1 - Math.abs(st) * 0.55), -1, 1);
     }
 
@@ -128,7 +158,7 @@ export class Kart {
     if (b.grounded || this.boost > 0 || this.v < 5) this.v += clamp(want - this.v, -acc * dt, acc * dt);
 
     const grip = clamp(Math.abs(this.v) / 4.5) * Math.sign(this.v || 1);
-    const rate = this.drift ? this.drift * (1.55 + 0.95 * st * this.drift) : st * 2.05;
+    const rate = this.drift ? this.drift * (1.55 + 0.95 * st * this.drift) : st * 2.05 * this.gir;
     this.yaw -= rate * grip * (b.grounded ? 1 : 0.35) * dt;
     this.dir += angleDelta(this.dir, this.yaw) * damp(this.drift ? 3.4 : this.road?.def.tema === 'neu' ? 6.5 : 10, dt);
     this.steer += (st - this.steer) * damp(12, dt);
@@ -180,8 +210,8 @@ export class Kart {
   /** Soft kerbs: the kart slides along them, it never falls and never stops. */
   private keep(r: Road, dt: number) {
     const b = this.body;
-    const l = r.find(b.x, b.z, true)!;
-    const lim = r.hw - 0.5;
+    const l = r.find(b.x, b.z, true, b.y)!;
+    const lim = l.hw - 0.5;
     const s = l.s;
     if (Math.abs(l.lat) > lim) {
       const side = Math.sign(l.lat);
@@ -220,13 +250,16 @@ export class Kart {
 /** Steering that keeps a kart on a lane of the road. */
 export function follow(k: Kart, r: Road, lane: number): number {
   const b = k.body;
-  const l = r.find(b.x, b.z, true)!;
+  const l = r.find(b.x, b.z, true, b.y)!;
   const to = r.at(l.s + 5 + Math.max(0, k.v) * 0.5, lane);
   return clamp(-angleDelta(k.yaw, Math.atan2(to.x - b.x, to.z - b.z)) * 2.3, -1, 1);
 }
 
 // ------------------------------------------------------------------ race
-export type Objecte = 'turbo' | 'bombolla' | 'ima' | 'ruixat';
+export const OBJECTES = ['turbo', 'bombolla', 'ima', 'ruixat', 'triple', 'estel'] as const;
+export type Objecte = (typeof OBJECTES)[number];
+/** Something that crosses the road. hit: seconds since somebody ran into it. */
+export interface Nosa { s: number; lat: number; amp: number; period: number; ph: number; x: number; y: number; z: number; hit: number }
 export interface Corredor {
   /** a sister, or the friend that drives */
   who: string;
@@ -234,13 +267,16 @@ export interface Corredor {
   bot: boolean;
   lane: number;
   item: Objecte | null;
+  /** turbos left of a triple */
+  n: number;
   /** the box is still deciding */
   roll: number;
   think: number;
   place: number;
   done: number;
 }
-export type RaceEvent = 'caixa' | 'llumeta' | 'objecte' | 'ruixat' | 'mullat' | 'protegit' | 'volta' | 'final';
+export const vaive = (q: { amp: number; period: number; ph: number }, t: number) => Math.sin((t / q.period) * Math.PI * 2 + q.ph) * q.amp;
+export type RaceEvent = 'caixa' | 'llumeta' | 'objecte' | 'ruixat' | 'mullat' | 'protegit' | 'volta' | 'final' | 'trompada';
 
 export class CursaKarts {
   readonly road: Road;
@@ -249,6 +285,13 @@ export class CursaKarts {
   readonly boxes: { x: number; y: number; z: number; t: number }[] = [];
   readonly coins: { x: number; y: number; z: number; got: boolean }[] = [];
   readonly pads: { s: number; lat: number }[];
+  readonly nosa: Nosa[];
+  readonly nivell: number;
+  /** alone against the clock */
+  readonly sola: boolean;
+  /** seconds of each lap, and the path of the player five times a second: x, y, z */
+  readonly voltes: number[] = [];
+  readonly rastre: number[] = [];
   readonly sis: Sis;
   t = 0;
   coin = 0;
@@ -257,16 +300,21 @@ export class CursaKarts {
   private readonly w: PhysicsWorld;
   private readonly rand: () => number;
   private readonly pace: number;
+  private readonly wait: number;
   private readonly cmd: KartCmd = { steer: 0, gas: 1, hop: false, hold: false };
 
-  /** drivers: the player first. help: 0..2, see ajuda.ts */
-  constructor(w: PhysicsWorld, road: Road, laps: number, sis: Sis, drivers: string[], help: number, rand: () => number = Math.random) {
+  /** drivers: the player first. help: 0..2, see ajuda.ts. nivell: 0 easy, 1 normal, 2 hard */
+  constructor(w: PhysicsWorld, road: Road, laps: number, sis: Sis, drivers: string[], help: number, rand: () => number = Math.random, o: { nivell?: number; model?: Model } = {}) {
     this.w = w;
     this.road = road;
     this.laps = laps;
     this.sis = sis;
     this.rand = rand;
-    this.pace = sis === 'mar' ? 0.93 - help * 0.03 : 1 - help * 0.04;
+    const nivell = (this.nivell = o.nivell ?? 1);
+    this.sola = drivers.length === 1;
+    this.pace = (sis === 'mar' ? 0.93 - help * 0.03 : 1 - help * 0.04) + [-0.07, 0, 0.055][nivell]!;
+    // how much a rival that is ahead waits for the player
+    this.wait = [-0.2, -0.15, -0.08][nivell]!;
     // the player starts second, the rivals around her
     const grid = [1, 0, 2, 3];
     drivers.forEach((who, i) => {
@@ -281,19 +329,26 @@ export class CursaKarts {
       if (i === 0) {
         kart.easy = sis === 'mar';
         kart.assist = sis === 'mar' ? 0.85 + help * 0.07 : help * 0.3;
+        const m = MODELS[o.model ?? 'estel'];
+        kart.max *= m.vel;
+        kart.gir = m.gir;
+        kart.forca = m.forca;
       }
-      this.list.push({ who, kart, bot: i > 0, lane: g % 2 ? 1.7 : -1.7, item: null, roll: 0, think: 0, place: g + 1, done: 0 });
+      this.list.push({ who, kart, bot: i > 0, lane: g % 2 ? 1.7 : -1.7, item: null, n: 0, roll: 0, think: 0, place: g + 1, done: 0 });
     });
-    for (const f of road.def.caixes) for (const lat of [-3, -1, 1, 3]) {
+    if (this.sola) Object.assign(this.me, { item: 'triple', n: 3 });
+    else for (const f of road.def.caixes) for (const lat of [-3, -1, 1, 3]) {
       const p = road.at(f * road.len, lat);
       this.boxes.push({ x: p.x, y: p.y + 0.85, z: p.z, t: 0 });
     }
     this.pads = road.def.turbos.map(([f, lat]) => ({ s: f * road.len, lat }));
+    this.nosa = road.def.nosa.map(([f, lat, amp, period], i) => ({ s: f * road.len, lat, amp, period, ph: i * 1.7, x: 0, y: 0, z: 0, hit: 9 }));
+    this.mou();
     // sparks in waves between the boxes
     for (let s = 12; s < road.len - 14; s += 2.6) {
       const f = s / road.len;
       if (Math.floor(s / 21) % 2 || road.def.caixes.some((c) => Math.abs(c - f) * road.len < 6)) continue;
-      const p = road.at(s, Math.sin(s * 0.09) * (road.hw - 1.9));
+      const p = road.at(s, Math.sin(s * 0.09) * (road.half(s) - 1.9));
       this.coins.push({ x: p.x, y: p.y + 0.65, z: p.z, got: false });
     }
   }
@@ -308,9 +363,14 @@ export class CursaKarts {
   use(c: Corredor) {
     const it = c.item;
     if (!it || c.roll > 0) return;
-    c.item = null;
+    if (it !== 'triple' || --c.n <= 0) c.item = null;
     const k = c.kart;
     if (it === 'turbo') k.turbo(1.7);
+    else if (it === 'triple') k.turbo(1.15);
+    else if (it === 'estel') {
+      k.turbo(3.4);
+      k.shield = Math.max(k.shield, 4);
+    }
     else if (it === 'bombolla') k.shield = 8;
     else if (it === 'ima') k.magnet = 7;
     this.onEvent?.('objecte', c, 0, it);
@@ -329,8 +389,36 @@ export class CursaKarts {
     }
   }
 
+  /** Where the things that cross the road are now. */
+  private mou() {
+    for (const q of this.nosa) {
+      q.lat = vaive(q, this.t);
+      const p = this.road.at(q.s, q.lat);
+      q.x = p.x;
+      q.y = p.y;
+      q.z = p.z;
+    }
+  }
+  /** Free side of the road when something is in the way a bit ahead. */
+  private lliure(k: Kart, lane: number, far: number): number | null {
+    const { road } = this;
+    const s = ((k.prog % road.len) + road.len) % road.len;
+    for (const q of this.nosa) {
+      const d = q.s - s;
+      if (d < -0.5 || d > far) continue;
+      // where it will be when the kart gets there
+      const lat = vaive(q, this.t + d / Math.max(6, k.v));
+      if (Math.abs(lane - lat) > 2.3) return null;
+      const lim = road.half(q.s) - 1.3;
+      return clamp(lat > 0 ? lat - 2.8 : lat + 2.8, -lim, lim);
+    }
+    return null;
+  }
+
   step(dt: number, player: KartCmd) {
     this.t += dt;
+    this.mou();
+    for (const q of this.nosa) q.hit += dt;
     const { road, list } = this;
     const me = list[0]!;
     for (const c of list) {
@@ -341,20 +429,34 @@ export class CursaKarts {
         c.think -= dt;
         if (c.think < 0) {
           c.think = 1.6 + this.rand() * 2.2;
-          c.lane = (this.rand() - 0.5) * 2 * (road.hw - 1.6);
+          c.lane = (this.rand() - 0.5) * 2 * (road.half(k.prog + 12) - 1.6);
           if (c.item && !c.done && c.bot) this.use(c);
         }
-        cmd.steer = follow(k, road, c.lane);
+        const lim = road.half(k.prog) - 1.3;
+        cmd.steer = follow(k, road, this.lliure(k, c.lane, 13) ?? clamp(c.lane, -lim, lim));
         cmd.gas = c.done ? 0.6 : 1;
         // rivals wait when they are ahead and hurry when they are behind: always in sight
-        if (c.bot) k.max = VEL[this.sis] * (this.pace + clamp((me.kart.prog - k.prog) * 0.012, -0.15, 0.1));
-      }
+        if (c.bot) k.max = VEL[this.sis] * (this.pace + clamp((me.kart.prog - k.prog) * 0.012, this.wait, 0.1));
+      } else k.evita = k.assist > 0 ? this.lliure(k, road.find(k.body.x, k.body.z, true, k.body.y)!.lat, 15) : null;
       const before = k.prog;
       k.update(this.w, cmd, dt);
       const s = ((k.prog % road.len) + road.len) % road.len;
       if (k.body.grounded) for (const p of this.pads) {
         const d = Math.abs(s - p.s);
-        if (d < 1.3 && Math.abs(road.find(k.body.x, k.body.z, true)!.lat - p.lat) < 1.8 && k.boost < 0.7) k.turbo(0.9);
+        if (d < 1.3 && Math.abs(road.find(k.body.x, k.body.z, true, k.body.y)!.lat - p.lat) < 1.8 && k.boost < 0.7) k.turbo(0.9);
+      }
+      if (k.tomb <= 0) for (const q of this.nosa) {
+        if (hyp(q.x - k.body.x, q.z - k.body.z) > 1.35 || k.body.y - q.y > 1.1 || k.body.y < q.y - 2) continue;
+        q.hit = 0;
+        k.tomb = 2;
+        if (k.shield > 0) {
+          if (k.boost <= 0) k.shield = 0;
+          this.onEvent?.('protegit', c, 0, null);
+        } else {
+          // the smallest hands lose almost nothing
+          k.trompada(c === me && this.sis === 'mar' ? 0.35 : 1);
+          this.onEvent?.('trompada', c, 0, null);
+        }
       }
       if (c.roll > 0) c.roll -= dt;
       for (const q of this.boxes) {
@@ -364,12 +466,15 @@ export class CursaKarts {
           const r = this.rand();
           // who is behind gets speed more often
           const back = c.place > 2 ? 0.55 : 0.3;
-          c.item = r < back ? 'turbo' : r < back + 0.2 ? 'bombolla' : r < back + 0.38 && !c.bot ? 'ima' : 'ruixat';
+          c.item = c.place === 4 && this.rand() < 0.45 ? 'estel' : r < back ? (this.rand() < 0.35 ? 'triple' : 'turbo') : r < back + 0.2 ? 'bombolla' : r < back + 0.38 && !c.bot ? 'ima' : 'ruixat';
+          c.n = c.item === 'triple' ? 3 : 1;
           c.roll = 0.8;
         }
         this.onEvent?.('caixa', c, 0, c.item);
       }
+      if (c === me && !c.done && this.t * 5 >= this.rastre.length / 3) this.rastre.push(+k.body.x.toFixed(1), +k.body.y.toFixed(1), +k.body.z.toFixed(1));
       if (!c.done && Math.floor(k.prog / road.len) > Math.floor(before / road.len) && k.prog >= road.len) {
+        if (c === me) this.voltes.push(this.t - this.voltes.reduce((a, q) => a + q, 0));
         if (k.prog >= this.laps * road.len) {
           c.done = this.t;
           this.onEvent?.('final', c, c.place, null);

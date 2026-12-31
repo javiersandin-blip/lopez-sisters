@@ -311,6 +311,7 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 #ui .jocs button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; margin-bottom: 6px; padding: 4px 10px 4px 5px; border-radius: 18px; background: var(--crema2); font-size: 16px; text-align: left; line-height: 1.15; }
 #ui .jocs button b { flex: 1; }
 .jocs .qui { flex: none; margin: 0; padding: 0; line-height: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--c); color: #fff; }
+.jocs .qui::before { content: none; }
 .jocs .qui .ic { width: 26px; height: 26px; }
 .mon .est { width: 17px; height: 17px; color: #fff; filter: drop-shadow(0 0 1.5px #1c2a4a) drop-shadow(0 0 1px #1c2a4a); }
 .mon .est.feta { color: #ffc933; }
@@ -325,3 +326,55 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 .mon .jo img { width: 44px; height: 44px; border-radius: 50%; background: #ffd3e3; border: 4px solid #fff; box-shadow: 0 0 0 4px var(--mar), 0 4px 10px rgb(28 42 74 / 0.5); animation: jo 1.3s ease-in-out infinite alternate; }
 @keyframes jo { to { transform: translateY(-7px); } }
 @media (max-height: 560px) { .marca img { width: 48px; height: 48px; } .marca.petit img { width: 40px; height: 40px; } #ui .marca { font-size: 12px; } .marca.petit b { display: none; } .mon .full { --h: min(calc(100dvh - var(--t) - var(--b) - 28px), calc((100vw - var(--l) - var(--r) - 320px) * var(--k))); } .mon aside { width: 250px; } .mon aside > p { display: none !important; } }
+
+/* kart races: circuit and options, and the results */
+.carrera .full { width: min(900px, 100%); }
+.pistes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+#ui .pistes button { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; padding: 8px 12px 8px 8px; border-radius: 24px; background: var(--crema2); border: 4px solid transparent; text-align: left; font-size: 17px; line-height: 1.15; }
+#ui .pistes [aria-pressed="true"] { border-color: var(--sol); background: #fff1c4; }
+.pistes svg { grid-row: 1 / 3; width: 88px; height: 88px; }
+.pistes path { fill: none; stroke: var(--tinta); stroke-width: 12; stroke-linejoin: round; }
+.pistes path.dins { stroke: #fffaf2; stroke-width: 7; }
+.pistes b { align-self: end; }
+.pistes small { align-self: start; font-weight: 600; color: var(--tinta2); font-size: 14px; }
+.pistes .est { position: absolute; right: 8px; top: 6px; width: 24px; height: 24px; color: #f0a800; }
+.opcions { display: grid; gap: 8px; margin-top: 16px; }
+.opc { display: flex; align-items: center; gap: 14px; transition: opacity 0.15s; }
+.opc > b { width: 78px; font-size: 18px; }
+.opc .seg { flex: 1; }
+#ui .opc .seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; font-size: 17px; }
+#ui .opc .seg [aria-pressed="true"] { background: var(--sol); }
+.opc .seg .ic { width: 24px; height: 24px; }
+.opc.apagat { opacity: 0.35; pointer-events: none; }
+.carrera footer { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
+.carrera footer .nota { flex: 1; margin: 0; font-weight: 600; color: var(--tinta2); line-height: 1.3; }
+.carrera .resum { width: min(560px, 100%); }
+#ui .resum .pr { font-size: 25px; min-height: 66px; padding: 0 34px 0 24px; }
+.panel.carrera { z-index: 12; }
+.trofeu { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 20px; background: var(--sol); }
+.trofeu .ic { width: 38px; height: 38px; }
+.podi { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.podi li { display: flex; align-items: center; gap: 14px; padding: 5px 18px 5px 14px; border-radius: 20px; background: var(--crema2); font-size: 20px; font-weight: 700; }
+.podi li.jo { background: #fff1c4; box-shadow: inset 0 0 0 3px var(--sol); }
+.podi .n { width: 1.2em; font-size: 28px; color: #5a6787; }
+.podi .n[data-p="1"] { color: #c98a00; }
+.podi img { width: 54px; height: 54px; object-fit: contain; }
+.podi span { flex: 1; }
+.podi small { color: var(--tinta2); font-size: 17px; }
+.resum .temps { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 14px 4px 0; font-size: 18px; }
+.resum .temps em { font-style: normal; font-weight: 800; color: #c22b6b; }
+@media (max-height: 560px) {
+  .pistes svg { width: 50px; height: 50px; }
+  #ui .pistes button { font-size: 14px; padding: 3px 8px 3px 4px; border-radius: 18px; }
+  .pistes small { font-size: 12px; }
+  .carrera .opcions { grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; }
+  .opc > b { width: 54px; font-size: 15px; }
+  .opc { gap: 6px; }
+  #ui .opc .seg button { min-height: 36px; padding: 0 5px; font-size: 13px; gap: 3px; }
+  .opc .seg .ic { display: none; }
+  .carrera footer { margin-top: 8px; }
+  .carrera footer .nota { font-size: 14px; }
+  .podi li { padding: 1px 14px; font-size: 16px; }
+  .podi img { width: 34px; height: 34px; }
+  .podi .n { font-size: 20px; }
+}

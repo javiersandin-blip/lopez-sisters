@@ -5,7 +5,7 @@ import type { Layout } from '../worlds/layout.ts';
 import { PATHS, type Terrain } from '../worlds/terrain.ts';
 
 /** what the picture shows, in metres */
-export const VISTA = { x: -122, z: -122, w: 242, h: 238 };
+export const VISTA = { x: -125, z: -125, w: 250, h: 250 };
 export const aMapa = (x: number, z: number) => ({ x: ((x - VISTA.x) / VISTA.w) * 100, y: ((z - VISTA.z) / VISTA.h) * 100 });
 type C = readonly [number, number, number];
 const mix = (a: C, b: C, k: number): C => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];

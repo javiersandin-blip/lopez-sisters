@@ -637,7 +637,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     const what = { sorra: ['palmera', 'fanal'], neu: ['pineu', 'fanal'], nuvol: ['fanal', 'flor'] }[def.tema];
     for (let k = 1; k * 13 < road.len - 8; k++) {
       const side = k % 2 ? 1 : -1;
-      const p = road.at(k * 13, side * (road.hw + 1.05));
+      const p = road.at(k * 13, side * (road.half(k * 13) + 1.05));
       const a = what[(k >> 1) % 2]!;
       prop(a, p.x, p.z, p.yaw - (side * Math.PI) / 2, a === 'pineu' ? 0.5 : a === 'palmera' ? 0.72 : a === 'flor' ? 2.4 : 1, p.y);
     }
@@ -697,7 +697,7 @@ function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string,
     const p = nearestPath(x, z);
     if (p.d < p.w + 1.8) continue;
     if (keep.some((k) => (k.x - x) ** 2 + (k.z - z) ** 2 < k.r * k.r)) continue;
-    if (L.roads.some((q) => { const l = q.find(x, z); return !!l && l.d < q.hw + 4; })) continue;
+    if (L.roads.some((q) => { const l = q.find(x, z); return !!l && l.d < l.hw + 4; })) continue;
     if (w.query(x, z, 1.6).some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < (Math.max(s.hw, s.hd) + 1.9) ** 2)) continue;
     const pick = r();
     const yaw = r() * 6.28;
