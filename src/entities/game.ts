@@ -34,6 +34,9 @@ import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { AlMar, CastellSorra, Mar } from './mar.ts';
 import { Minigolf } from './minigolf.ts';
+import { Taula, TAULA } from './taules.ts';
+import { dibuixa, LAMINES } from './lamina.ts';
+import { Taules } from '../ui/taules.ts';
 import type { Mode } from './modes.ts';
 import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
 import type { Opcions } from './kart.ts';
@@ -107,8 +110,8 @@ export class Game {
   readonly papis: Papis;
   readonly tiets: Papis;
   /** the two couples that visit: one at a time */
-  private readonly visites: readonly Papis[];
-  private readonly papiViews: Record<Qui, SisterView>;
+  readonly visites: readonly Papis[];
+  readonly papiViews: Record<Qui, SisterView>;
   private readonly papiBlobs: Record<Qui, THREE.Mesh>;
   readonly cavalls: Cavalls;
   private readonly cavallViews: Record<Sis, CavallView>;
@@ -278,7 +281,7 @@ export class Game {
     this.neu = new Neu(this);
     this.mar = new Mar(this);
     this.modes = [this.neu, this.mar];
-    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : g.kind === 'golf' ? new Minigolf(this, g) : makeChallenge(this, g)));
+    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : g.kind === 'golf' ? new Minigolf(this, g) : g.kind === 'taula' ? new Taula(this, g) : makeChallenge(this, g)));
     this.modes.push(...this.challenges.filter((c) => c instanceof Minigolf));
     for (const c of this.challenges) if (this.save.data.stars[c.g.id]) c.markDone();
     this.nav = new Nav(this.layout, this.terrain, this.world);
@@ -537,6 +540,22 @@ export class Game {
     });
   }
 
+  private taules: Taules | null = null;
+  jugaTaula(c: Taula) {
+    const t = (this.taules ??= new Taules(this.ui));
+    this.setPaused(true);
+    const sis = this.active;
+    const cfg = {
+      sis,
+      done: (m: 'or' | 'plata' | 'bronze' | 'si' | null) => {
+        this.setPaused(false);
+        if (m) this.award(c, m);
+      },
+    };
+    if (c.g.que === 'busca') t.busca(cfg, LAMINES, (id) => dibuixa(this, id, sis));
+    else t[c.g.que](cfg);
+  }
+
   party(c: Challenge) {
     const first = !c.done;
     this.baixa(true);
@@ -612,7 +631,7 @@ export class Game {
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
       id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
-      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : 'tauler',
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : g.kind === 'taula' ? TAULA[g.que].icon : 'tauler',
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
     l.push({ id: 'passeigTaula', nom: 'Passeig amb la taula de rem', grup: 'mar', who: 'tots', feta: false, icona: 'rem' });

@@ -5,7 +5,7 @@ import type { WorldView } from '../worlds/build.ts';
 import type { Mascota, Model } from './mascotes.ts';
 
 interface Mides { k: number; cap: [number, number]; davant: [number, number, number]; darrere: [number, number, number]; cua: [number, number]; boca: [number, number] }
-const MIDES: Record<Model, Mides> = {
+export const MIDES: Record<Model, Mides> = {
   gatet: { k: 0.82, cap: [0.345, 0.17], davant: [0.07, 0.2, 0.125], darrere: [0.078, 0.2, -0.15], cua: [0.29, -0.225], boca: [0.07, 0.24] },
   gosset: { k: 0.88, cap: [0.43, 0.205], davant: [0.082, 0.245, 0.15], darrere: [0.09, 0.245, -0.165], cua: [0.37, -0.245], boca: [0.02, 0.33] },
   salsitxa: { k: 1.02, cap: [0.275, 0.34], davant: [0.078, 0.115, 0.25], darrere: [0.082, 0.115, -0.27], cua: [0.235, -0.37], boca: [0.03, 0.37] },

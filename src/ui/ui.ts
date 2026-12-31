@@ -71,9 +71,9 @@ export class UI {
 
   private readonly root: HTMLElement;
   private readonly save: Save;
-  private readonly audio: Audio;
+  readonly audio: Audio;
   private readonly hud: HTMLElement;
-  private readonly panel: HTMLElement;
+  readonly panel: HTMLElement;
   private readonly toastEl: HTMLElement;
   private readonly center: HTMLElement;
   private readonly trackEl: HTMLElement;
@@ -149,7 +149,7 @@ export class UI {
     this.audio.unlock();
     this.audio.play('click');
   }
-  private open(cls: string, html: string, back: (() => void) | null) {
+  open(cls: string, html: string, back: (() => void) | null) {
     this.panel.className = `panel ${cls}`;
     this.panel.innerHTML = html;
     this.panel.hidden = false;
@@ -158,10 +158,10 @@ export class UI {
     for (const b of this.panel.querySelectorAll<HTMLElement>('[data-back]')) b.onclick = () => { this.click(); back?.(); };
     if (document.body.dataset.mode !== 'touch') (this.panel.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
-  private on(sel: string, fn: (el: HTMLElement) => void) {
+  on(sel: string, fn: (el: HTMLElement) => void) {
     for (const el of this.panel.querySelectorAll<HTMLElement>(sel)) el.onclick = () => { this.click(); fn(el); };
   }
-  private close() {
+  close() {
     this.panel.hidden = true;
     this.panel.innerHTML = '';
     this.back = null;
@@ -456,7 +456,7 @@ export class UI {
   togglePause() {
     if (!this.inGame) return;
     if (this.menuOpen) {
-      if (this.panel.classList.contains('quiz')) this.back?.();
+      if (this.panel.matches('.quiz, .taula')) this.back?.();
       else this.resume();
       return;
     }
@@ -739,7 +739,7 @@ export class UI {
     return `<span class="dib n${k}">${`<img src="${this.pics[o.img] ?? ''}" alt="" draggable="false">`.repeat(k)}</span><span class="t">${o.t}</span>`;
   }
   /** Paper stars from the right answer and the sister jumping for joy. */
-  private confetti(from: HTMLElement, sis: Sis) {
+  confetti(from: HTMLElement, sis: Sis) {
     const r = from.getBoundingClientRect();
     const box = document.createElement('div');
     box.className = 'festa';

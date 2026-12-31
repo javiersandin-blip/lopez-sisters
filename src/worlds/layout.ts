@@ -51,6 +51,8 @@ export type Goal = GoalBase &
     | { kind: 'torres'; n: number; aigua: Point }
     /** minigolf: or and plata are strokes */
     | { kind: 'golf'; forats: Forat[]; or: number; plata: number }
+    /** a panel with a table game: things that are seen (model, x, y, z, yaw, scale) and how close to be */
+    | { kind: 'taula'; que: 'memory' | 'fitxes' | 'acudits' | 'busca'; coses: [string, number, number, number, number, number][]; r: number }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -476,7 +478,26 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
       id: 'golfes', kind: 'punt', nom: 'Les golfes de Llívia', zone: 'pirineu', who: 'tots', pista: 'Entra a la casa i puja per l’escala de fusta',
       at: P(cx + 0.35, up + 1, cz - 2.25), route: [P(cx - 0.55, 9, cz + 5.6), P(cx - 0.55, 9.34, cz + 3.4), P(cx - 0.55, f, cz + 2), P(cx - 0.4, f, cz + 1.4), P(cx + 2.2, f, cz + 1.35), P(cx + 2.2, up, cz - 1.7), P(cx + 0.35, up, cz - 2.25)],
     });
-    L.clar.push({ x: cx, z: cz + 7, r: 6 });
+    // the games corner: two books, cards on the floor and tiles in the garden
+    {
+      const jocs = (id: 'memory' | 'fitxes' | 'acudits' | 'busca', nom: string, pista: string, at: Point, r: number, coses: [string, number, number, number, number, number][], route: Point[]) =>
+        L.goals.push({ id, kind: 'taula', que: id, nom, zone: 'pirineu', who: 'tots', pista, at, r, coses, route });
+      const entra = [P(cx - 0.55, 9, cz + 5.6), P(cx - 0.55, 9.34, cz + 3.4), P(cx - 0.55, f, cz + 1.5)];
+      jocs('acudits', 'El llibre d’acudits', 'A la prestatgeria de la casa de Llívia, per riure una estona', P(cx - 2.75, f, cz + 1.4), 1,
+        [['prestatge', cx - 3.72, f, cz + 1.3, Math.PI / 2, 0.8], ['llibre_acudits', cx - 3.1, f, cz + 0.72, 0.5, 0.95]], [...entra, P(cx - 2.75, f, cz + 1.4)]);
+      wall(cx - 3.75, cz + 1.3, f, f + 0.93, 0.18, 0.47, { thin: true });
+      jocs('busca', 'El llibre de buscar', 'Al costat de l’escala de la casa de Llívia: qui hi ha amagat?', P(cx + 2.95, f, cz + 1.4), 1,
+        [['llibre_busca', cx + 3.45, f, cz + 0.85, -0.5, 1.1]], [...entra, P(cx + 2.95, f, cz + 1.4)]);
+      post(cx + 3.45, cz + 0.85, f, f + 0.75, 0.24);
+      post(cx - 3.1, cz + 0.72, f, f + 0.7, 0.22);
+      jocs('memory', 'El memory', 'A terra, a la casa de Llívia: troba les parelles', P(cx + 0.75, f, cz + 0.75), 1.05,
+        [], [...entra, P(cx + 0.75, f, cz + 0.75)]);
+      jocs('fitxes', 'Les fitxes de colors', 'A la taula rodona del jardí de Llívia', P(cx + 7.4, 9, cz + 10.1), 2.1,
+        [['taula_fitxes', cx + 7.4, 9, cz + 9, 0, 1]], [P(cx - 0.55, 9, cz + 7.4), P(cx + 7.4, 9, cz + 10.1)]);
+      post(cx + 7.4, cz + 9, 9, 9.78, 0.72);
+      for (const s of [-1, 1]) post(cx + 7.4 + s * 1.12, cz + 9, 9, 9.47, 0.24);
+    }
+    L.clar.push({ x: cx, z: cz + 7, r: 6 }, { x: cx + 7.4, z: cz + 9.2, r: 3 });
     L.papis.push({ x: cx - 1.7, y: f, z: cz + 0.95, yaw: 0.7, dins: true });
   }
   van('pirineu', 'Llívia', -21, -52, -2.0);

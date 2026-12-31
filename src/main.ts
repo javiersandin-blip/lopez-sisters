@@ -4,6 +4,7 @@ import { Audio } from './audio/audio.ts';
 import { Assets } from './engine/assets.ts';
 import { Input } from './engine/input.ts';
 import { Save } from './engine/save.ts';
+import { RETRATS } from './entities/lamina.ts';
 import { Game } from './entities/game.ts';
 import { UI } from './ui/ui.ts';
 
@@ -38,7 +39,7 @@ async function boot() {
   ui.goals = game.layout.goals;
   ui.friends = game.layout.friends;
   ui.pics = game.portraits([
-    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap']),
+    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap', ...RETRATS]),
   ]);
   progress(0.92);
   await nextFrame();
