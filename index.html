@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lopez Sisters</title>
+<meta name="description" content="Joc de plataformes i aventura en 3D, en català, per jugar en família a l’iPad.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#8fd6f2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lopez Sisters">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/icona-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/icona-180.png">
+<style>
+#carrega{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:26px;background:#8fd6f2;color:#1c2a4a;font:700 19px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;transition:opacity .4s}
+#carrega.fora{opacity:0;pointer-events:none}
+#carrega img{width:min(168px,34vh);border-radius:22%}
+#carrega div{width:260px;height:16px;border-radius:8px;background:#fff;overflow:hidden}
+#carrega i{display:block;height:100%;border-radius:8px;background:#ff7fb2;transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
+</style>
+</head>
+<body class="portada" data-mode="touch" data-sis="mar">
+<canvas id="joc" aria-label="Lopez Sisters, joc en 3D"></canvas>
+<div id="ui"></div>
+<div id="carrega"><img src="./icons/icona-512.png" alt=""><div><i></i></div><p>Preparant l’aventura…</p></div>
+<noscript>Per jugar cal activar JavaScript.</noscript>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

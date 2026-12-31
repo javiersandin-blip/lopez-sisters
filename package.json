@@ -1,0 +1,40 @@
+{
+  "name": "lopez-sisters",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lopez Sisters: joc de plataformes 3D en catala per a iPad",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host --port 4173",
+    "test": "node --test tests/*.test.ts",
+    "models": "bash tools/models.sh",
+    "icons": "node tools/icons.mjs && node tools/assets.mjs icons",
+    "assets": "node tools/assets.mjs",
+    "e2e": "node tests/e2e.mjs",
+    "offline": "node tests/offline.mjs",
+    "perf": "node tests/rendiment.mjs",
+    "copia": "bash tools/copia-drive.sh"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "lil-gui": "^0.21.0",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "stats-gl": "^4.2.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
