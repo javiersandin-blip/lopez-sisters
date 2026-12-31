@@ -9,7 +9,7 @@ import type { Input } from '../engine/input.ts';
 import { Quality } from '../engine/quality.ts';
 import type { Save } from '../engine/save.ts';
 import type { Audio } from '../audio/audio.ts';
-import { buildLayout, type Layout, type Parada, type Sorpresa } from '../worlds/layout.ts';
+import { buildLayout, type Layout, type Parada, type Sorpresa, type Stop } from '../worlds/layout.ts';
 import { updateMotions } from '../worlds/motion.ts';
 import { Sky } from '../worlds/sky.ts';
 import { Terrain, zoneAt, type Zone } from '../worlds/terrain.ts';
@@ -17,6 +17,7 @@ import { makeFalls, makeSea } from '../worlds/water.ts';
 import { WorldView } from '../worlds/build.ts';
 import { Nav } from '../worlds/nav.ts';
 import type { UI } from '../ui/ui.ts';
+import { aMapa, pinta } from '../ui/mapa.ts';
 import { MARTINA, MIREIA } from '../ui/preguntes.ts';
 import { makeChallenge, Cursa, Flors, Monedes, Rajoles, WHO_COLOR, type Action, type Challenge } from './challenges.ts';
 import { Mover, other, type Command, type MoveEvent, type Sis } from './control.ts';
@@ -491,6 +492,26 @@ export class Game {
       (this.challenges.find((c) => c.g.id === q.id) as Volta).start();
     }, 'Quin circuit vols?');
   }
+  /** The whole world from above, drawn the first time it is asked for. */
+  openMap() {
+    if (this.cine) return;
+    if (!this.mapImg) {
+      const c = pinta(this.terrain, this.world, this.layout);
+      this.mapImg = { img: c.toDataURL('image/jpeg', 0.86), ratio: c.height / c.width };
+    }
+    const spots: Parada[] = [...this.layout.stops, ...this.challenges.filter((c): c is Volta => c instanceof Volta).map((c) => c.spot)];
+    const b = this.karts.mine?.body ?? this.me.body;
+    this.ui.mon(
+      {
+        ...this.mapImg,
+        marques: spots.map((s) => ({ id: s.id, nom: s.nom, ...aMapa(s.x, s.z), petit: !this.layout.stops.some((q) => q.id === s.id) })),
+        jo: { ...aMapa(b.x, b.z), sis: this.active },
+        estrelles: this.layout.goals.map((g) => ({ ...aMapa(g.at.x, g.at.z), feta: !!this.save.data.stars[g.id] })),
+      },
+      (id) => this.travel(spots.find((s) => s.id === id)!),
+    );
+  }
+  private mapImg: { img: string; ratio: number } | null = null;
   settleFlights() {
     this.finishFlights();
     this.crumbs = [];
@@ -510,10 +531,22 @@ export class Game {
   /** Both sisters beside the van of a place. */
   land(s: Parada) {
     const y = this.world.support(s.out.x, s.out.z, s.y + 1).y;
-    const face = Math.atan2(s.out.x - s.x, s.out.z - s.z);
+    const mira = (s as Partial<Stop>).mira;
+    const face = mira ? Math.atan2(mira.x - s.out.x, mira.z - s.out.z) : Math.atan2(s.out.x - s.x, s.out.z - s.z);
     this.me.place(s.out.x, y, s.out.z, face);
     this.pal.place(s.out.x + Math.cos(face) * 1.1, y, s.out.z - Math.sin(face) * 1.1, face);
-    this.cam.snap(s.out.x, y, s.out.z, face + Math.PI);
+    // behind her, or a bit to one side when the van would fill the picture
+    let yaw = face + Math.PI;
+    let best = 0;
+    for (const k of [0, 0.5, -0.5, 0.9, -0.9, 1.3, -1.3]) {
+      const a = face + Math.PI + k;
+      const l = this.world.clear(s.out.x, y + 1.1, s.out.z, Math.sin(a) * 0.95, 0.3, Math.cos(a) * 0.95, 6.5, 0.24);
+      if (l > best + 0.5) {
+        best = l;
+        yaw = a;
+      }
+    }
+    this.cam.snap(s.out.x, y, s.out.z, yaw);
     this.soap.clear();
     this.mascota.treu(false);
   }
@@ -575,6 +608,11 @@ export class Game {
       if (mine) this.pulse('#ffffff', b.x, 0, b.z);
       this.fx.burst(b.x, 0.1, b.z, { n: 26, color: ['#ffffff', '#b7f1f5'], speed: 2.6, up: 4.5, size: 0.2, gravity: 12 });
     } else if (e === 'step') {
+      if (this.moll && mine) {
+        this.fx.burst(b.x, this.layout.piscina.y, b.z, { n: 7, color: ['#ffffff', '#b7f1f5'], speed: 1.4, up: 2.6, size: 0.16, gravity: 11, life: 0.5 });
+        if (sound) this.audio.play('esquitx', 0, 0, 0.35);
+        return;
+      }
       if (b.swimming) {
         this.fx.burst(b.x, 0.02, b.z, { n: 4, color: '#ffffff', speed: 0.8, up: 0.8, size: 0.24, life: 0.6 });
         return;
@@ -1027,11 +1065,13 @@ export class Game {
       } else {
         const puzzle = this.challenges.find((q): q is Rajoles => q instanceof Rajoles && q.running);
         c.over = !!puzzle && c.pitch > 0.55;
+        const casa = this.dins >= 0 ? this.layout.cases[this.dins]! : null;
+        c.casa = casa ? { x: (casa.x0 + casa.x1) / 2, hw: (casa.x1 - casa.x0) / 2 } : null;
         const mix = puzzle ? (puzzle.showing || this.look > 0 ? 0.85 : 0.3) : 0;
         const fk = damp(4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : this.karts.driving ? 7 : this.race ? 7 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.karts.driving ? 7 : this.race ? 7 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1061,6 +1101,7 @@ export class Game {
     const p = c.cam.position;
     this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p);
     this.view.update(t, dt, p, this.quality.grassDist);
+    this.view.house(this.playing ? this.dins : -1, b.x, b.z, p, dt);
     if (this.playing) {
       const y = b.y + b.h * 0.6;
       this.view.clear(p, b.x, y, b.z);
@@ -1252,6 +1293,7 @@ export class Game {
   private updateZone(dt: number) {
     const b = this.me.body;
     const z = zoneAt(b.x, b.z);
+    this.updateLlocs(dt);
     if (z !== this.zone) {
       this.zoneT += dt;
       if (this.zoneT > 0.5) {
@@ -1260,7 +1302,7 @@ export class Game {
         this.sky.set(z);
         this.audio.setZone(z);
         const nom = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' }[z];
-        this.ui.zone(nom);
+        this.ui.zone(this.lloc || nom);
         if (!this.picked) this.autoTrack();
         this.wear(z);
         this.save.data.lloc = z;
@@ -1268,6 +1310,45 @@ export class Game {
       }
     } else this.zoneT = 0;
   }
+  /** index of the house she is in, -1 outside */
+  private dins = -1;
+  private lloc = '';
+  private gelT = 0;
+  /** Houses, the garden of l'Ametlla, the ice cream shop and the pool. */
+  private updateLlocs(dt: number) {
+    const b = this.me.body;
+    const m = this.dins < 0 ? 0 : 0.35;
+    this.dins = this.karts.driving ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
+    const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : '';
+    if (nom !== this.lloc) {
+      this.lloc = nom;
+      if (nom && !this.race && !this.karts.driving) this.ui.zone(nom);
+    }
+    const g = this.layout.gelats;
+    this.gelT -= dt;
+    if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
+    const p = this.layout.piscina;
+    this.moll = b.y < p.y && b.y > p.y - 0.6 && Math.abs(b.x - p.x) < p.hw && Math.abs(b.z - p.z) < p.hd;
+  }
+  /** paddling in the pool of l'Ametlla */
+  private moll = false;
+  private readonly gelat = () => {
+    const b = this.me.body;
+    this.gelT = 25;
+    this.audio.play('regal');
+    const k = Math.floor(Math.random() * 3);
+    this.fx.burst(b.x, b.y + b.h, b.z, { n: 22, color: [['#ff9ac4', '#ffffff'], ['#8a5a3c', '#ffe7b8'], ['#fff1c9', '#ffd83d']][k]!, kind: 1, size: 0.22, speed: 2.4, up: 4, life: 0.9 });
+    if (k === 0) {
+      this.superT = 10;
+      this.say('Gelat de maduixa: ara corres molt!', 3000);
+    } else if (k === 1) {
+      this.soap.party(b.x, b.y + 1, b.z);
+      this.say('Gelat de xocolata: quantes bombolles!', 3000);
+    } else {
+      this.tip(3, b.x, b.y, b.z);
+      this.say('Gelat de vainilla: tres llumetes!', 3000);
+    }
+  };
   private wear(z: Zone) {
     const o: Outfit = z === 'pirineu' ? 'm' : z === 'platja' ? 'e' : 'a';
     for (const s of ['mar', 'mir'] as const)

@@ -38,7 +38,8 @@ export type Goal = GoalBase &
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
 /** Somewhere to appear: beside a van or beside a circuit. */
 export interface Parada { id: string; nom: string; x: number; y: number; z: number; yaw: number; out: Point }
-export interface Stop extends Parada { zone: Zone }
+/** mira: what should be in sight on arrival */
+export interface Stop extends Parada { zone: Zone; mira?: { x: number; z: number } }
 /** House that can be entered: seen from the front, without its roof, while somebody is in. */
 export interface Casa { nom: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; porta: Point }
 export type Sorpresa = 'llumetes' | 'bombolles' | 'sabates';
@@ -191,6 +192,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   // =============================================================== PLATJA
   line(0, 16, 0, 40, 9);
   van('platja', 'Platja de Calonge', 7, 37, -1.2);
+  L.stops.at(-1)!.mira = { x: -24, z: 40 };
   // pier
   for (let i = 0; i < 9; i++) box(0, 1.05, 50 + i * 4, 3.2, 4.02, 'fusta', { th: 0.35 });
   box(0, 1.05, 87.5, 9, 7, 'fusta', { th: 0.35 });
@@ -348,7 +350,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     prop('trampoli', -65, 16.6, 0, 1, y);
     w.add(makeSolid({ shape: 'cyl', x: -65, z: 16.6, y0: y + 0.5, y1: y + 0.74, hw: 1.5, hd: 1.5, bounce: 4.4, surf: 'nuvol', oneWay: true, thin: true, tag: 'llit' }));
     coins(P(-65, y + 3.2, 16.6), P(-65, y + 4.2, 16.6), P(-65, y + 5.2, 16.6));
-    for (const [x, z, s] of [[-51.5, 6, 1.1], [-56.5, 21, 1], [-69, 20.5, 0.95], [-43.5, 10.5, 1]] as const) {
+    for (const [x, z, s] of [[-51.5, 6, 1.1], [-49.5, 24, 1], [-69, 20.5, 0.95], [-43.5, 10.5, 1]] as const) {
       prop('ametller', x, z, x * 3, s, H(x, z));
       post(x, z, H(x, z), H(x, z) + 2 * s, 0.24 * s);
     }
@@ -359,6 +361,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     for (let i = 0; i < 6; i++) hedge(-68.3 + i * 3, 0.4, 0);
     for (let i = 0; i < 5; i++) hedge(-70.4, 2 + i * 3, Math.PI / 2);
     van('ametlla', 'Casa a l’Ametlla', -45, 18.6, -2.2);
+    L.stops.at(-1)!.mira = { x: hx, z: hz };
     coins(P(px - 1.2, y + 0.9, pz), P(px, y + 0.9, pz), P(px + 1.2, y + 0.9, pz), P(hx + 2.5, y + 3.8, hz), P(hx + 2.5, y + 3.8, hz - 1.6));
     line(-16, 9, -40, 15, 6);
     const volta: [number, number][] = [[-61, 14.5], [-67.6, 11.5], [-67.6, 5], [-62, 2.5], [-54.6, 3], [-54, 10], [-55.5, 16]];
@@ -422,6 +425,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     L.papis.push({ x: cx - 1.7, y: f, z: cz + 0.95, yaw: 0.7, dins: true });
   }
   van('pirineu', 'Llívia', -21, -52, -2.0);
+  L.stops.at(-1)!.mira = { x: cx, z: cz };
   mushroom(cx + 7.6, cz + 1.5, 5.2, 1);
   L.friends.push({ id: 'gat', nom: 'el Gat', x: cx + 0.9, z: cz + 3, y: 15, yaw: 0.2, zone: 'pirineu', route: [P(cx + 7.6, 10, cz + 1.5), P(cx + 3.4, 13.77, cz + 1.5), P(cx + 0.9, 15, cz + 3)] });
   L.goals.push({ id: 'quizPirineu', kind: 'quiz', nom: 'Preguntes de muntanya', zone: 'pirineu', who: 'tots', pista: 'Parla amb el tòtem de la cabana', at: P(-27, 9, -57), yaw: 0.4, route: [] });

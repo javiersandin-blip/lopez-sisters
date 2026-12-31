@@ -107,6 +107,14 @@ test('res queda enterrat ni flotant', () => {
         assert.ok(r.y > q + 0.4, `${g.id} ring ${i} under ground`);
       });
   }
+  // no tile or prop floor is buried by the ground around it
+  for (const g of L.goals)
+    if ('tiles' in g)
+      for (const s of g.tiles)
+        for (let a = 0; a < 6.28; a += 0.4) {
+          const q = terrain.heightAt(s.x + Math.cos(a) * s.hw * 0.9, s.z + Math.sin(a) * s.hw * 0.9);
+          assert.ok(q < s.y1 - 0.05, `${g.id}: tile at ${s.x.toFixed(1)},${s.z.toFixed(1)} is ${s.y1.toFixed(2)}, ground ${q.toFixed(2)}`);
+        }
   for (const f of L.friends) {
     const s = w.support(f.x, f.z, f.y + 0.5);
     assert.ok(Math.abs(f.y - s.y) < 0.35, `${f.id}: y ${f.y.toFixed(2)}, ground ${s.y.toFixed(2)}`);

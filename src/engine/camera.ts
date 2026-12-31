@@ -32,6 +32,8 @@ export class FollowCamera {
   calm = false;
   /** seen from above over an open area: no collision */
   over = false;
+  /** inside a house without its front: always seen from there (+z), never through a wall */
+  casa: { x: number; hw: number } | null = null;
 
   /** 0..1 widens the lens a little with the speed of a kart */
   rush = 0;
@@ -75,7 +77,12 @@ export class FollowCamera {
     this.pitch = clamp(this.pitch + this.inY * ki, -0.18, 1.15);
     this.inX -= this.inX * ki;
     this.inY -= this.inY * ki;
-    if (this.idle > 1.1 && p.speed > 1.2) {
+    const casa = this.casa;
+    if (casa) {
+      const a = angleDelta(0, this.yaw);
+      this.yaw += (clamp(a, -0.5, 0.5) - a) * damp(7, dt);
+      this.pitch += (clamp(this.pitch, 0.08, 0.5) - this.pitch) * damp(7, dt);
+    } else if (this.idle > 1.1 && p.speed > 1.2) {
       // drift behind the runner; never fight somebody running towards the camera
       const d = angleDelta(this.yaw, p.yaw + Math.PI);
       const side = Math.sin(d);
@@ -83,7 +90,7 @@ export class FollowCamera {
       this.yaw += side * p.follow * k * dt * Math.min(1, p.speed / 5);
       this.pitch += (0.32 - this.pitch) * damp(0.5, dt);
     }
-    const lead = this.calm || this.over ? 0 : 0.15;
+    const lead = this.calm || this.over || casa ? 0 : 0.15;
     const kl = damp(2.4, dt);
     this.leadX += (p.vx * lead - this.leadX) * kl;
     this.leadZ += (p.vz * lead - this.leadZ) * kl;
@@ -92,13 +99,15 @@ export class FollowCamera {
     // and strict when the camera is close, or the head would leave the picture
     const near = clamp((3.6 - this.cur) / 2, 0, 1) * 12;
     const ky = damp(Math.max(near, p.grounded ? 8 : Math.abs(p.y + 1 - this.look.y) > 1.6 ? 7 : 2.6), dt);
-    this.look.x += (p.x + this.leadX - this.look.x) * kx;
+    // indoors the picture stays centred between the side walls
+    const cx = casa ? casa.x + clamp(p.x - casa.x, -casa.hw, casa.hw) * 0.55 : p.x;
+    this.look.x += (cx + this.leadX - this.look.x) * (casa ? damp(6, dt) : kx);
     this.look.z += (p.z + this.leadZ - this.look.z) * kx;
     this.look.y += (p.y + p.h * 0.86 - this.look.y) * ky;
 
     // something right behind (the van, a wall): looks over it instead of ending against the back of the head
     let up = 0;
-    if (!this.over) {
+    if (!this.over && !casa) {
       let best = this.room(w, this.pitch, 0);
       for (const e of LIFTS) {
         if (best >= ROOMY) break;
@@ -118,7 +127,7 @@ export class FollowCamera {
     const dz = Math.cos(this.yaw) * cp;
     const L = this.look;
     const rise = this.lift * RISE;
-    const free = this.over ? this.dist : Math.max(1.1, this.room(w, pitch, rise));
+    const free = this.over || casa ? this.dist : Math.max(1.1, this.room(w, pitch, rise));
     // comes closer at once, but waits a moment before going back: no pumping between trees
     if (free < this.cur - 0.05 || up > this.lift - 0.05 && up > 0) this.wait = 0.45;
     else this.wait -= dt;

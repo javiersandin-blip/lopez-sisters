@@ -24,7 +24,9 @@ La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 29 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 32 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+
+El botó del mapa (o la tecla **M**) ensenya el món vist des de dalt, dibuixat a partir del terreny de veritat, i un toc porta a qualsevol lloc: la plaça, la platja de Calonge, Llívia, la casa a l’Ametlla, les illes o els circuits. A la casa de Llívia s’hi pot entrar i pujar a dalt per l’escala de fusta. De tant en tant ve de visita un gatet, un gosset o un gos salsitxa.
 
 ## Provar-lo a l’ordinador
 

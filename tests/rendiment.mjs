@@ -16,10 +16,10 @@ const out = await p.evaluate(async () => {
   r.setAnimationLoop(null);
   const gl = r.getContext();
   const px = new Uint8Array(4);
-  const spots = { 'plaça': [0, 8.5, 0], 'casa de l’arbre': [-15, -7, 1], platja: [0, 48, 0.3], port: [25, 60, 2.6], cabana: [-32, -38, 0], cascada: [30, -44, 0], cim: [-14, -106, 3], illes: [62, 6, -1.4], bosc: [-50, -14, 1.4] };
+  const spots = { 'plaça': [0, 8.5, 0], 'casa de l’arbre': [-15, -7, 1], platja: [0, 48, 0.3], port: [25, 60, 2.6], cabana: [-32, -38, 0], cascada: [30, -44, 0], cim: [-14, -106, 3], illes: [62, 6, -1.4], bosc: [-50, -14, 1.4], calonge: [-36, 38, 0], ametlla: [-56, 20, 0.2], 'dins de casa': [-36.5, -60, 0, 10] };
   const res = {};
-  for (const [n, [x, z, yaw]] of Object.entries(spots)) {
-    const y = g.world.support(x, z, 99).y;
+  for (const [n, [x, z, yaw, h = 99]] of Object.entries(spots)) {
+    const y = g.world.support(x, z, h).y;
     g.finishFlights?.();
     g.me.place(x, y, z, yaw + Math.PI);
     g.pal.place(x + 1.2, y, z + 0.4, yaw + Math.PI);

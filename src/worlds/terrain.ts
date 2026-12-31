@@ -28,6 +28,10 @@ export const PATHS: Path[] = [
 ];
 
 export const PADS: Pad[] = [
+  // the last ones win where two meet
+  // the garden of l'Ametlla and the sea front of Calonge
+  { x: -58, z: 12, r: 14.5, y: 4.4, b: 6 },
+  { x: -36, z: 28, r: 11, y: 2.6, b: 5 },
   { x: 0, z: 0, r: 14, y: 4, b: 9 },
   { x: -26, z: 43, r: 7.5, y: 1.6, b: 6 },
   { x: 25, z: 43, r: 7.5, y: 1.6, b: 6 },
@@ -43,9 +47,6 @@ export const PADS: Pad[] = [
   { x: -3, z: -80, r: 7.5, y: 20, b: 2.6 },
   { x: -14, z: -108, r: 7, y: 31, b: 2.6 },
   { x: -58, z: -20, r: 10, y: 6.5, b: 7 },
-  // the garden of l'Ametlla and the sea front of Calonge
-  { x: -58, z: 12, r: 14.5, y: 4.4, b: 6 },
-  { x: -36, z: 28, r: 11, y: 2.6, b: 5 },
 ];
 
 function base(x: number, z: number): number {

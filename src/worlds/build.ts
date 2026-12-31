@@ -2,7 +2,7 @@
 import { mysteryBox } from './roadview.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { fbm, noise, rng, smooth, hyp } from '../engine/math.ts';
+import { damp, fbm, noise, rng, smooth, hyp } from '../engine/math.ts';
 import { glowMaterial, paint, shared, terrainMaterial, toyMaterial } from '../engine/materials.ts';
 import { merge, type Assets } from '../engine/assets.ts';
 import type { PhysicsWorld, Solid } from '../engine/physics.ts';
@@ -40,6 +40,8 @@ export class WorldView {
   private readonly decor: THREE.Object3D[] = [];
   private readonly balloons: { m: THREE.Object3D; x: number; y: number; z: number; p: number }[] = [];
   private readonly clouds: THREE.InstancedMesh;
+  /** houses that open: roof and front, what is inside, and the door */
+  private readonly cases: { tapa: THREE.Group; lluny: THREE.Group; dins: THREE.Group; porta: THREE.Group; at: THREE.Vector3; k: number }[] = [];
 
   constructor(assets: Assets, layout: Layout, terrain: Terrain, w: PhysicsWorld, detail: THREE.Texture, grass: number) {
     this.assets = assets;
@@ -47,6 +49,17 @@ export class WorldView {
     this.plaza();
     this.blocks(layout.blocks);
     this.props(layout.props);
+    for (const c of layout.cases) {
+      const x = (c.x0 + c.x1) / 2;
+      const z = c.z1 - 1.9;
+      const put = (g: THREE.Group, px: number, py: number, pz: number) => {
+        g.position.set(px, py, pz);
+        this.group.add(g);
+        return g;
+      };
+      const at = new THREE.Vector3(x, c.y0 + 2, z);
+      this.cases.push({ tapa: put(this.mesh('cabana_tapa'), x, c.y0, z), lluny: put(this.mesh('cabana_tapa', { low: true, shadow: false }), x, c.y0, z), dins: put(this.mesh('cabana_dins'), x, c.y0, z), porta: put(this.mesh('cabana_porta'), c.porta.x, c.porta.y, c.porta.z), at, k: 0 });
+    }
     for (const s of layout.bouncers) {
       const m = this.mesh('bolet');
       m.position.set(s.x, s.y0, s.z);
@@ -369,6 +382,7 @@ export class WorldView {
   private props(list: Prop[]) {
     const groups = new Map<string, Prop[]>();
     for (const p of list) {
+      if (p.a === 'cabana_tapa' || p.a === 'cabana_dins') continue; // these ones come off: see cases
       const k = `${p.a}|${Math.floor(p.x / SECTOR)}|${Math.floor(p.z / SECTOR)}`;
       const g = groups.get(k);
       if (g) g.push(p);
@@ -423,7 +437,7 @@ export class WorldView {
         far.instanceMatrix = near.instanceMatrix;
         far.visible = false;
         this.group.add(far);
-        const big = name === 'cabana' || name === 'casarbre' || name === 'far' || name === 'furgoneta';
+        const big = name === 'cabana' || name === 'casa' || name === 'poble' || name === 'torre' || name === 'casarbre' || name === 'far' || name === 'furgoneta';
         this.lods.push({ near, far, c: near.boundingSphere!.center.clone(), d: (big ? 32 : 22) + near.boundingSphere!.radius * 0.8 });
       }
       if (a.glow) this.group.add(make(a.glow, this.glowMany, false));
@@ -582,6 +596,20 @@ export class WorldView {
         }
       o.im.material = hit ? this.openMat : o.mat;
     }
+  }
+  /** Opens the house where the player is (i, or -1) and the doors she comes close to. */
+  house(i: number, x: number, z: number, cam: THREE.Vector3, dt: number) {
+    this.cases.forEach((c, k) => {
+      const d = c.at.distanceTo(cam);
+      const near = d < 40;
+      c.tapa.visible = near && k !== i;
+      c.lluny.visible = !near;
+      c.dins.visible = d < 34;
+      c.porta.visible = near && k !== i;
+      const open = hyp(c.porta.position.x + 0.73 - x, c.porta.position.z - z) < 3.2 ? 1 : 0;
+      c.k += (open - c.k) * damp(6, dt);
+      c.porta.rotation.y = c.k * 1.62;
+    });
   }
   update(t: number, dt: number, cam: THREE.Vector3, detailDist: number) {
     for (const l of this.lods) {

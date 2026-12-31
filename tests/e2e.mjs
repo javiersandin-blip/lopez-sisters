@@ -275,7 +275,37 @@ if (runs('mon')) {
   }
   check('caiguda i bombolla', await p.evaluate(() => { robot.put({ x: 57, y: 6, z: 2 }); const m = joc.me; m.body.x = 46; m.body.z = 30; m.body.y = 3; m.body.grounded = false; robot.step(90); return robot.until(() => !joc.flights.length && m.body.grounded, 6) && Math.hypot(m.body.x - 57, m.body.z - 2) < 3; }));
   check('viatge', await p.evaluate(async () => { const s = joc.layout.stops[2]; joc.travel(s); await new Promise((r) => setTimeout(r, 700)); robot.step(5); return Math.hypot(joc.me.body.x - s.out.x, joc.me.body.z - s.out.z) < 2; }));
-  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === 29 && d.friends.length === 9) || d; }));
+  // the house of Llivia: goes in through the door, the front comes off and the camera stays in front; and out again
+  check('casa per dins', await p.evaluate(() => {
+    const c = joc.layout.cases[0];
+    robot.put({ x: -36.55, y: 9, z: -54.5 });
+    robot.step(20);
+    const tapa = joc.view.cases[0].tapa;
+    const fora = tapa.visible;
+    robot.bot.target = { x: -36.55, y: 9.35, z: -60.5 };
+    const dins = robot.until(() => joc.dins === 0, 8);
+    robot.step(60);
+    const cam = joc.cam.cam.position;
+    const net = !tapa.visible && cam.z > c.z1 && cam.x > c.x0 - 1.5 && cam.x < c.x1 + 1.5;
+    robot.bot.target = { x: -36.55, y: 9, z: -53.5 };
+    const surt = robot.until(() => joc.dins < 0 && tapa.visible, 8);
+    robot.bot.target = null;
+    return (fora && dins && net && surt) || { fora, dins, net, surt, cam: cam.toArray() };
+  }));
+  await p.evaluate(() => { robot.fast(false); robot.settle(); });
+  const marques = [];
+  for (let k = 0; k < 8; k++) {
+    await p.click('#bMapa');
+    await p.waitForSelector('.marca');
+    const ids = await p.$$eval('.marca', (l) => l.map((q) => q.dataset.p));
+    if (k >= ids.length) { await p.click('.mon [data-back]'); break; }
+    await p.click(`.marca[data-p="${ids[k]}"]`);
+    await p.waitForTimeout(900);
+    marques.push(await p.evaluate((id) => { const s = [...joc.layout.stops, ...joc.challenges.filter((c) => c.spot).map((c) => c.spot)].find((q) => q.id === id); const b = joc.me.body; return [id, Math.hypot(b.x - s.out.x, b.z - s.out.z) < 3 && !joc.paused]; }, ids[k]));
+  }
+  check('mapa del mon', (marques.length === 8 && marques.every((q) => q[1])) || marques);
+  await p.evaluate(() => robot.fast(true));
+  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === joc.layout.goals.length && d.friends.length === 9) || d; }));
 }
 check('consola neta', errors.length ? errors : true);
 await b.close();
