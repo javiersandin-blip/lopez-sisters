@@ -22,6 +22,7 @@ await p.evaluate(async () => {
   const { Pilot } = await import('/src/entities/pilot.ts');
   const { follow } = await import('/src/entities/kart.ts');
   const { guia } = await import('/src/entities/esqui.ts');
+  const { rumb, ANELL } = await import('/src/entities/aigua.ts');
   const g = joc;
   const DT = 1 / 60;
   const draw = g.renderer.render;
@@ -79,6 +80,33 @@ await p.evaluate(async () => {
       settle();
       step(12);
       return (has(c.g.id) && g.me.body.grounded && g.me.body.y < 14) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    aigua(c) {
+      begin(c);
+      if (!c.running || !g.mar.ocupada) return 'no comença';
+      const ok = until(() => { if (!c.sim) return true; Object.assign(g.mar.cmd, rumb(c.sim)); return false; }, 90);
+      if (!ok) return `no acaba: ${c.sim.fetes} de ${c.sim.n}`;
+      if (g.outfit.mar !== 'b') return 'sense armilla';
+      if (g.mar.ocupada || g.race) return 'encara és a l’aigua';
+      settle();
+      step(60);
+      return (has(c.g.id) && near(c.g.at, 3) && g.me.body.grounded && g.outfit.mar === 'e') || `${has(c.g.id)} ${g.outfit.mar} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    torres(c) {
+      begin(c);
+      if (!c.running) return 'no comença';
+      for (let i = 0; i < c.g.n; i++) {
+        put(c.g.aigua);
+        bot.act = true; step(2);
+        if (!c.sim.plena) return `la galleda no s’omple (${i}): ${g.act?.label}`;
+        const q = c.lloc(i);
+        put({ x: q.x + 1.2, y: q.y, z: q.z });
+        if (!until(() => Math.abs(c.sim.anell - ANELL) < 0.05, 8)) return 'l’anell no encaixa';
+        bot.act = true; step(2);
+        if (c.sim.torres.length !== i + 1) return `la torre ${i} no surt: ${g.act?.label}`;
+      }
+      settle();
+      return has(c.g.id) && c.peces.every((o) => o.visible);
     },
     ninot(c) {
       begin(c);
@@ -392,6 +420,38 @@ if (runs('mon')) {
     g.tiets.wait = 999;
     return r.every((q) => q === true) || r;
   }));
+  check('mar: passeig amb la taula i amb la barca, i baixa a terra', await p.evaluate(async () => {
+    const g = joc;
+    const r = {};
+    for (const a of g.layout.amarres) {
+      robot.put(a.at);
+      r[`${a.que} ofereix`] = robot.until(() => ['rem', 'barca'].includes(g.act?.icon), 2);
+      g.act?.run();
+      r[`${a.que} puja`] = g.mar.ocupada;
+      for (let i = 0; i < 300; i++) { g.mar.cmd.x = Math.sin(i / 40); g.mar.cmd.z = 1; robot.step(1); }
+      r[`${a.que} navega`] = Math.hypot(g.me.body.x - a.nau.x, g.me.body.z - a.nau.z) > 6 && g.views.mar.rem !== undefined;
+      g.mar.nau.posa(a.nau.x, a.nau.z, 0);
+      g.mar.cmd.x = g.mar.cmd.z = 0;
+      r[`${a.que} troba terra`] = robot.until(() => !!g.mar.terra, 2);
+      g.mar.aterra(g.mar.terra, 0);
+      robot.step(60);
+      r[`${a.que} baixa`] = !g.mar.ocupada && g.me.body.grounded && g.me.body.y > 0 && !g.views.mar.rem;
+    }
+    return Object.values(r).every(Boolean) || r;
+  }));
+  check('roba: neu a Andorra, muntanya al Pirineu, estiu a la platja i a l’Ametlla, armilla a la piscina', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    const val = (n, q, o) => { robot.put(q); robot.step(120); r[n] = g.outfit.mar === o && g.outfit.mir === o || g.outfit.mar; };
+    const s = (id) => g.layout.stops.find((q) => q.id === id).out;
+    val('andorra', s('andorra'), 'n');
+    val('pirineu', s('pirineu'), 'm');
+    val('platja', s('platja'), 'e');
+    val('placa', s('placa'), 'a');
+    val('piscina', { ...g.layout.piscina, y: g.layout.piscina.y }, 'b');
+    val('ametlla', { x: -58, y: 9, z: 20 }, 'e');
+    return Object.values(r).every((v) => v === true) || r;
+  }));
   check('cavall i poni: munta, no entra a casa ni a l’aigua', await p.evaluate(() => {
     const g = joc;
     const r = {};
@@ -405,6 +465,7 @@ if (runs('mon')) {
     r.munta = robot.until(() => g.cavalls.muntat, 1);
     robot.bot.target = { x: -37.28, y: 9, z: -57 };
     r.porta = robot.until(() => !g.cavalls.muntat, 8);
+    if (!r.porta) r.on = { qui: g.active, x: g.me.body.x, y: g.me.body.y, z: g.me.body.z, v: g.me.speed, cine: !!g.cine, race: g.race?.g.id, act: g.act?.label, cmd: { ...g.cmd }, pet: g.mascota.estat, vols: g.flights.length };
     robot.bot.target = null;
     robot.step(5);
     r.quadra = Math.hypot(g.cavalls.mir.x - q.x, g.cavalls.mir.z - q.z) < 3;

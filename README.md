@@ -24,7 +24,7 @@ La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 38 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 42 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
 
 De tant en tant vénen de visita els papis o els tiets, amb una abraçada i un joc. A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
 
