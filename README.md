@@ -1,0 +1,63 @@
+# Lopez Sisters
+
+Joc d’aventures i plataformes en 3D, tot en català, pensat per a l’iPad. La Martina i la Mireia
+recorren una platja mediterrània, el Pirineu i unes illes de viatge resolent reptes a la mida de cadascuna.
+
+## Jugar a l’iPad
+
+1. Obre l’adreça del joc amb **Safari**.
+2. Toca **Compartir** (el quadrat amb la fletxa cap amunt).
+3. Tria **Afegir a la pantalla d’inici** i confirma amb **Afegeix**.
+4. Obre el joc des de la icona nova, amb l’iPad en horitzontal.
+
+La primera vegada cal connexió i esperar que surti la portada. Després també funciona sense internet.
+La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
+
+## Controls
+
+| Acció | iPad | Teclat | Comandament |
+|---|---|---|---|
+| Caminar o conduir | Dit a l’esquerra | Fletxes o WASD | Palanca esquerra |
+| Mirar | Arrossegar a la dreta | Arrossegar amb el ratolí | Palanca dreta |
+| Saltar (mantenir per flotar o planar) o derrapar | Botó gran | Espai | Botó inferior |
+| Habilitat, acció, objecte o pujar al kart | Botó groc | E o majúscules | Botó esquerre |
+| Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
+
+El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
+Hi ha 29 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+
+## Provar-lo a l’ordinador
+
+Cal Node 24.
+
+```bash
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # proves del món i de la física
+npm run build      # genera dist/
+npm run preview    # versió final a http://localhost:4173
+```
+
+Amb el servidor de desenvolupament obert, `npm run e2e` fa que un robot jugui tots els reptes en un Chrome sense finestra.
+`npm run perf` mesura el rendiment de cada zona, i `?perf` al final de l’adreça obre un monitor (també a l’iPad).
+Amb `npm run preview` obert, `node tests/offline.mjs` comprova la instal·lació i el joc sense connexió.
+
+## Com està fet
+
+| Carpeta | Què hi ha |
+|---|---|
+| `src/engine` | Física, càmera, entrada, qualitat, partícules, desat |
+| `src/worlds` | Terreny, disposició del món, cel, aigua, muntatge |
+| `src/entities` | Germanes, companya automàtica, karts, reptes, partida |
+| `src/ui` | Pantalles, icones, preguntes |
+| `src/audio` | Música i efectes sintetitzats amb Web Audio |
+| `tools/blender` | Scripts que generen els models 3D (`npm run models`, cal Blender) |
+
+Three.js, Vite i TypeScript. Sense servidor, sense comptes, sense publicitat i sense cap petició a altres llocs.
+
+L’auditoria del joc, les mesures i els passos següents són a `AUDITORIA_I_MILLORES.md`.
+
+## Publicar
+
+El fitxer `.github/workflows/deploy.yml` publica el joc a GitHub Pages cada vegada que es puja la branca `main`.
+Al repositori, *Settings › Pages › Source* ha de ser **GitHub Actions**.
