@@ -32,9 +32,16 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** index.html opened from disk looks for the one-file version: from dist/ the paths are different. */
+const fromDisk = (): Plugin => ({
+  name: 'lopez-disc',
+  apply: 'build',
+  transformIndexHtml: (html) => html.replace("'./local/joc.js'", "'../local/joc.js'").replace("'./public/icons/", "'./icons/"),
+});
+
 export default defineConfig({
   base: './',
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), fromDisk()],
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1200 },
   server: { port: 5173 },
 });

@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run local",
+    "local": "vite build -c vite.local.config.ts",
     "preview": "vite preview --host --port 4173",
     "test": "node --test tests/*.test.ts",
     "models": "bash tools/models.sh",
@@ -17,6 +18,7 @@
     "assets": "node tools/assets.mjs",
     "e2e": "node tests/e2e.mjs",
     "offline": "node tests/offline.mjs",
+    "disc": "node tests/disc.mjs",
     "perf": "node tests/rendiment.mjs",
     "copia": "bash tools/copia-drive.sh"
   },

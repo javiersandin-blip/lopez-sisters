@@ -29,5 +29,17 @@
 <div id="carrega"><img src="./icons/icona-512.png" alt=""><div><i></i></div><p>Preparant l’aventura…</p></div>
 <noscript>Per jugar cal activar JavaScript.</noscript>
 <script type="module" src="./src/main.ts"></script>
+<script>
+// opened with a double click: the browser blocks modules, so the one-file version is loaded instead
+if (location.protocol === 'file:') {
+  document.querySelector('#carrega img').src = './public/icons/icona-512.png';
+  var s = document.createElement('script');
+  s.src = './local/joc.js';
+  s.onerror = function () {
+    document.querySelector('#carrega p').textContent = 'Falta el fitxer local/joc.js. Es crea amb «npm ci» i «npm run build».';
+  };
+  document.body.append(s);
+}
+</script>
 </body>
 </html>

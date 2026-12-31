@@ -28,19 +28,23 @@ Hi ha 29 estrelles, nou amics i tres circuits de karts, que també s’obren des
 
 ## Provar-lo a l’ordinador
 
-Cal Node 24.
+Doble clic a `index.html`. Cal que al costat hi hagi `local/joc.js`: la còpia de Drive ja el porta; en un clon nou
+el crea `npm run build`. Obert així, el joc no s’instal·la com a app i desa una partida pròpia.
+
+Per canviar el codi cal Node 24 i el servidor de desenvolupament:
 
 ```bash
 npm ci
 npm run dev        # http://localhost:5173
 npm test           # proves del món i de la física
-npm run build      # genera dist/
+npm run build      # genera dist/ i local/joc.js
 npm run preview    # versió final a http://localhost:4173
 ```
 
 Amb el servidor de desenvolupament obert, `npm run e2e` fa que un robot jugui tots els reptes en un Chrome sense finestra.
 `npm run perf` mesura el rendiment de cada zona, i `?perf` al final de l’adreça obre un monitor (també a l’iPad).
 Amb `npm run preview` obert, `node tests/offline.mjs` comprova la instal·lació i el joc sense connexió.
+`npm run disc` comprova que `index.html` funciona obert amb doble clic.
 
 ## Com està fet
 

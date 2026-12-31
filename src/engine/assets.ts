@@ -79,6 +79,9 @@ export function pack(root: THREE.Object3D, list: THREE.BufferGeometry[], spare: 
   return used;
 }
 
+/** Models that travel inside the script when the game is opened from disk (vite.local.config.ts). */
+const inside = (globalThis as { LOPEZ_MODELS?: Record<string, string> }).LOPEZ_MODELS;
+
 export class Assets {
   readonly map = new Map<string, Asset>();
   people!: THREE.Group;
@@ -87,7 +90,10 @@ export class Assets {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     let done = 0;
     const get = async (f: string) => {
-      const g = await loader.loadAsync(`${base}models/${f}.glb`);
+      const b64 = inside?.[f];
+      const g = b64
+        ? await loader.parseAsync(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, '')
+        : await loader.loadAsync(`${base}models/${f}.glb`);
       onProgress(++done / 2);
       return g.scene;
     };

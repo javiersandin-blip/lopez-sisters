@@ -143,7 +143,7 @@ boot().catch((e: unknown) => {
   if (p) p.textContent = 'No s’ha pogut obrir el joc. Tanca’l i torna-ho a provar.';
 });
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then((reg) => {
     // a new version only takes over at the title screen, never in the middle of a game
     const swapIn = () => {
