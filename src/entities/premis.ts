@@ -23,6 +23,7 @@ export const INSIGNIES: Insignia[] = [
   { id: 'familia', nom: 'En família', com: 'Juga amb el papa i amb la mama', color: '#ff8f6b', ok: (d) => d.papis.pap > 0 && d.papis.mam > 0 },
   { id: 'tiets', nom: 'Amb els tiets', com: 'Juga amb el tiet i amb la tieta', color: '#c9573a', ok: (d) => d.papis.tio > 0 && d.papis.tia > 0 },
   { id: 'genet', nom: 'Bona genet', com: 'Acaba el concurs de salts', color: '#a8683a', ok: (d) => !!d.stars.salts },
+  { id: 'marinera', nom: 'Marinera', com: 'Tots els jocs al mar de Calonge', color: '#2bb3c9', ok: (d) => ['aneguets', 'rem', 'dofins'].every((k) => !!d.stars[k]) },
   { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
 ];
 

@@ -5,15 +5,15 @@ import type { Goal, Parada } from './layout.ts';
 import type { Point } from '../entities/pilot.ts';
 
 /** Families of the list of games, in the order they are shown. */
-export const GRUPS = { motor: 'Karts i cavalls', curses: 'Curses', neu: 'A la neu', jocs: 'Jocs i enigmes', preguntes: 'Preguntes', aventures: 'Aventures' } as const;
+export const GRUPS = { motor: 'Karts i cavalls', curses: 'Curses', neu: 'A la neu', mar: 'A la platja i al mar', jocs: 'Jocs i enigmes', preguntes: 'Preguntes', aventures: 'Aventures' } as const;
 export type Grup = keyof typeof GRUPS;
 export const grup = (g: Goal): Grup =>
-  g.zone === 'andorra' ? 'neu' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
+  g.zone === 'andorra' ? 'neu' : g.kind === 'aigua' || g.kind === 'torres' ? 'mar' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
 
 /** The place itself for games and races. Stars to be reached are not given away: those begin at the foot of the way. */
 const inici = (g: Goal): Point => (g.kind === 'punt' && g.route[0]) || g.at;
 
-function ferm(w: PhysicsWorld, x: number, y: number, z: number): boolean {
+export function ferm(w: PhysicsWorld, x: number, y: number, z: number): boolean {
   for (const [dx, dz] of [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]] as const) {
     const s = w.support(x + dx, z + dz, y + 0.5);
     if (s.water || Math.abs(s.y - y) > 0.3 || s.solid?.dynamic || s.solid?.bounce) return false;

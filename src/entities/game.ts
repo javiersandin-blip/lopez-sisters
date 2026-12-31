@@ -32,6 +32,8 @@ import { Papis, type FetPapis, type Papi, type Qui } from './papis.ts';
 import { abraca, frase, JOC, premi } from './visites.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
+import { AlMar, CastellSorra, Mar } from './mar.ts';
+import type { Mode } from './modes.ts';
 import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
 import type { Opcions } from './kart.ts';
 import { Pilot, type Point } from './pilot.ts';
@@ -76,11 +78,18 @@ export class Game {
   time = 0;
   playing = false;
   paused = true;
-  race: Cursa | Volta | Davallada | Boles | null = null;
+  race: Cursa | Volta | Davallada | Boles | AlMar | null = null;
   readonly neu: Neu;
+  readonly mar: Mar;
+  private readonly modes: readonly Mode[];
+  /** the one that is moving them now */
+  private get mode(): Mode | null {
+    for (const m of this.modes) if (m.ocupada) return m;
+    return null;
+  }
   /** Something else moves her: a kart, the skis, the chairlift. */
   get ocupada() {
-    return this.karts.driving || this.neu.ocupada;
+    return this.karts.driving || !!this.mode;
   }
   readonly karts: Karts;
   pushing = false;
@@ -266,7 +275,9 @@ export class Game {
 
     this.karts = new Karts(this);
     this.neu = new Neu(this);
-    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : makeChallenge(this, g)));
+    this.mar = new Mar(this);
+    this.modes = [this.neu, this.mar];
+    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : makeChallenge(this, g)));
     for (const c of this.challenges) if (this.save.data.stars[c.g.id]) c.markDone();
     this.nav = new Nav(this.layout, this.terrain, this.world);
     this.blocs = this.layout.blocs.map((q) => ({ s: q.solid, que: q.que, full: true, k: 0 }));
@@ -389,7 +400,7 @@ export class Game {
       this.zone = stop.zone;
       this.sky.set(stop.zone);
       this.audio.setZone(stop.zone);
-      this.wear(stop.zone);
+      this.wear(this.roba());
       this.ui.zone(stop.nom);
     }
     const b = this.me.body;
@@ -595,9 +606,11 @@ export class Game {
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
       id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
-      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : 'tauler',
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : 'tauler',
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
+    l.push({ id: 'passeigTaula', nom: 'Passeig amb la taula de rem', grup: 'mar', who: 'tots', feta: false, icona: 'rem' });
+    l.push({ id: 'passeigBarca', nom: 'Passeig en barca', grup: 'mar', who: 'tots', feta: false, icona: 'barca' });
     return l;
   }
   /** Straight to an activity: a race starts, for the rest they appear beside it with the arrows on. */
@@ -605,6 +618,11 @@ export class Game {
     const c = this.challenges.find((q) => q.g.id === id);
     if (c instanceof Volta) {
       this.openRaces(id);
+      return;
+    }
+    if (id === 'passeigTaula' || id === 'passeigBarca') {
+      const a = this.layout.amarres.find((q) => q.que === (id === 'passeigBarca' ? 'barca' : 'taula'))!;
+      this.travel(arribada({ id, nom: '' }, a.at, { ...a.nau, y: 0 }, this.world), () => this.mar.puja(a, null));
       return;
     }
     if (!c) {
@@ -637,10 +655,10 @@ export class Game {
     this.audio.play('motor');
     this.ui.fade(() => {
       this.karts.dismount();
-      this.neu.baixa();
+      this.race?.abort();
+      for (const q of this.modes) q.baixa();
       this.baixa(true);
       this.finishFlights();
-      this.race?.abort();
       this.land(s);
       this.crumbs = [];
       this.zoneT = 9;
@@ -957,12 +975,30 @@ export class Game {
   }
 
   /** The result is reused by the next call. */
-  private toWorld(x: number, y: number) {
+  toWorld(x: number, y: number) {
     const s = Math.sin(this.cam.yaw);
     const c = Math.cos(this.cam.yaw);
     this.tv.x = c * x - s * y;
     this.tv.z = -s * x - c * y;
     return this.tv;
+  }
+
+  /** Everything else in the game looks at the sisters: they are where their ride is. */
+  situa(s: Sis, x: number, y: number, z: number, yaw: number, v: number) {
+    const m = this.movers[s];
+    const b = m.body;
+    b.x = x;
+    b.y = y;
+    b.z = z;
+    b.vx = Math.sin(yaw) * v;
+    b.vz = Math.cos(yaw) * v;
+    b.vy = 0;
+    b.grounded = true;
+    b.swimming = false;
+    m.yaw = yaw;
+    m.speed = v;
+    m.floating = false;
+    m.hook = null;
   }
 
   // ------------------------------------------------------------------ abilities
@@ -1061,7 +1097,7 @@ export class Game {
   private readonly onQuality = () => this.resize();
 
   private control() {
-    if (this.karts.control() || this.neu.control()) return;
+    if (this.karts.control() || this.modes.some((q) => q.control())) return;
     const i = this.input;
     const w = this.toWorld(i.mx, i.my);
     this.cmd.mx = w.x;
@@ -1088,7 +1124,7 @@ export class Game {
     }
     const m = this.me;
     if (this.karts.driving) this.karts.step(dt);
-    else if (this.neu.ocupada) this.neu.step(dt);
+    else if (this.mode) this.mode.step(dt);
     else if (!this.flying(m)) {
       m.help = this.ajuda.level(this.active);
       if (this.cine) m.update(this.world, QUIET, dt);
@@ -1127,7 +1163,7 @@ export class Game {
           this.act = a;
         }
       }
-      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.karts.action() ?? this.neu.action();
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.karts.action() ?? this.neu.action() ?? this.mar.action();
       if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const s of this.layout.stops)
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
@@ -1156,7 +1192,7 @@ export class Game {
       this.cavallViews[s].update(q, this.cavalls.muntat, hyp(q.x - b.x, q.z - b.z), dt, t);
     }
     this.karts.present(dt, t);
-    this.neu.present(dt, t);
+    for (const q of this.modes) q.present(dt, t);
     this.updateBlocs(dt, t);
     this.cool -= dt;
 
@@ -1180,7 +1216,7 @@ export class Game {
       const g = this.world.support(q.x, q.z, q.y + 0.3, 0.1);
       const h = q.y - g.y;
       const bl = this.blobs[s];
-      bl.visible = !q.swimming && h < 16 && !this.karts.driving && !this.neu.asseguda;
+      bl.visible = !q.swimming && h < 16 && !this.karts.driving && !this.mode?.asseguda;
       const top = g.water ? 0.03 : g.y;
       bl.position.set(q.x, top + 0.025, q.z);
       const k = clamp(1 - h / 16);
@@ -1209,6 +1245,7 @@ export class Game {
 
     // camera
     const c = this.cam;
+    const ara = this.mode;
     if (!this.playing) this.titleCamera(t);
     else {
       let lx = this.input.lookX;
@@ -1230,7 +1267,7 @@ export class Game {
         const fk = damp(4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.neu.ocupada ? this.neu.dist : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1248,8 +1285,8 @@ export class Game {
       e.vz = b.vz;
       // Martina hardly ever moves the camera: it turns behind her sooner
       const kart = this.karts.mine;
-      e.follow = kart ? 5.5 : this.neu.ocupada ? this.neu.segueix : this.active === 'mar' ? 1.9 : 1.15;
-      c.rush = kart && !this.cine ? clamp((Math.abs(kart.v) / kart.max - 0.6) * 1.2) * 0.5 + (kart.boost > 0 ? 0.5 : 0) : this.neu.pressa;
+      e.follow = kart ? 5.5 : ara ? ara.segueix : this.active === 'mar' ? 1.9 : 1.15;
+      c.rush = kart && !this.cine ? clamp((Math.abs(kart.v) / kart.max - 0.6) * 1.2) * 0.5 + (kart.boost > 0 ? 0.5 : 0) : (ara?.pressa ?? 0);
       c.update(dt, this.world, e, lx, ly, t);
       this.views[this.active].root.visible = c.cam.position.distanceTo(V.set(b.x, b.y + b.h * 0.7, b.z)) > 0.75;
       const q = this.pal.body;
@@ -1284,8 +1321,8 @@ export class Game {
 
   private hud() {
     const b = this.me.body;
-    if (this.neu.ocupada) {
-      this.neu.hud();
+    if (this.mode) {
+      this.mode.hud();
       return;
     }
     if (this.karts.driving) {
@@ -1457,7 +1494,7 @@ export class Game {
   private updateZone(dt: number) {
     const b = this.me.body;
     // a long circuit crosses other places: the sky stays the one of the race
-    const z = this.karts.race ? this.karts.race.g.zone : this.neu.ocupada ? 'andorra' : zoneAt(b.x, b.z);
+    const z = this.karts.race ? this.karts.race.g.zone : this.mode ? this.mode.zona : zoneAt(b.x, b.z);
     this.updateLlocs(dt);
     if (z !== this.zone) {
       this.zoneT += dt;
@@ -1469,11 +1506,14 @@ export class Game {
         const nom = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge' }[z];
         this.ui.zone(this.lloc || nom);
         if (!this.picked) this.autoTrack();
-        this.wear(z);
         this.save.data.lloc = z;
         this.save.write();
       }
     } else this.zoneT = 0;
+    // a moment of doubt, so that walking along a border does not change them all the time
+    const o = this.roba();
+    if (o === this.outfit.mar && o === this.outfit.mir) this.robaT = 0;
+    else if ((this.robaT += dt) > 0.4) this.wear(o);
   }
   /** index of the house she is in, -1 outside */
   private dins = -1;
@@ -1514,8 +1554,20 @@ export class Game {
       this.say('Gelat de vainilla: tres llumetes!', 3000);
     }
   };
-  private wear(z: Zone) {
-    const o: Outfit = z === 'pirineu' || z === 'andorra' ? 'm' : z === 'platja' ? 'e' : 'a';
+  /** The clothes for where they are: snow suit, life jacket at sea and in the pool, summer, mountain or adventure. */
+  private roba(): Outfit {
+    const b = this.me.body;
+    const p = this.layout.piscina;
+    if (this.mar.ocupada) return 'b';
+    // in the pool, and until she walks away from it
+    if (!this.ocupada && hyp(b.x - p.x, b.z - p.z) < 16 && (this.moll || (this.outfit.mar === 'b' && Math.abs(b.x - p.x) < p.hw + 2.5 && Math.abs(b.z - p.z) < p.hd + 2.5))) return 'b';
+    if (this.zone === 'andorra' || this.karts.race?.g.id === 'kartPirineu') return 'n';
+    if (this.zone === 'pirineu') return 'm';
+    return this.zone === 'platja' || this.lloc === 'Casa a l’Ametlla' ? 'e' : 'a';
+  }
+  private robaT = 0;
+  private wear(o: Outfit) {
+    this.robaT = 0;
     for (const s of ['mar', 'mir'] as const)
       if (this.outfit[s] !== o) {
         this.outfit[s] = o;

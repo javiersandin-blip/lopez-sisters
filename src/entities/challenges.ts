@@ -8,7 +8,7 @@ import type { Goal } from '../worlds/layout.ts';
 import type { Point } from './pilot.ts';
 import type { Game } from './game.ts';
 
-export interface Action { label: string; icon: 'ma' | 'joc' | 'pregunta' | 'furgo' | 'arc' | 'refer' | 'regal' | 'kart' | 'cor' | 'pilota' | 'bombolla' | 'gelat' | 'baixa' | 'mapa' | 'cavall' | 'esqui' | 'trineu' | 'floc' | 'telecadira'; /** can be done on horseback */ munta?: boolean; run: () => void }
+export interface Action { label: string; icon: 'ma' | 'joc' | 'pregunta' | 'furgo' | 'arc' | 'refer' | 'regal' | 'kart' | 'cor' | 'pilota' | 'bombolla' | 'gelat' | 'baixa' | 'mapa' | 'cavall' | 'esqui' | 'trineu' | 'floc' | 'telecadira' | 'rem' | 'barca' | 'galleda'; /** can be done on horseback */ munta?: boolean; run: () => void }
 export const WHO_COLOR = { mar: '#ff7fb2', mir: '#29a9e8', tots: '#ffc933' } as const;
 export const NOM = { mar: 'la Martina', mir: 'la Mireia' } as const;
 type Of<K extends Goal['kind']> = Extract<Goal, { kind: K }>;
@@ -872,7 +872,7 @@ class Arc extends Challenge<Of<'arc'>> {
   }
 }
 
-export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' }>): Challenge {
+export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' | 'aigua' | 'torres' }>): Challenge {
   switch (g.kind) {
     case 'punt': return new Punt(game, g);
     case 'monedes': return new Monedes(game, g);

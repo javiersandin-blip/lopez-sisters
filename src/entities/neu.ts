@@ -6,6 +6,7 @@ import { Challenge, WHO_COLOR, type Action } from './challenges.ts';
 import type { Sis } from './control.ts';
 import { Baixada, Boles as Regles, MIDES, Ninot, PAS_PORTA, RAMPA, recorregut, type Baixant, type Mando, type NeuEvent, type Recorregut } from './esqui.ts';
 import type { Game } from './game.ts';
+import type { Mode } from './modes.ts';
 import type { Point } from './pilot.ts';
 
 type Of<K extends Goal['kind']> = Extract<Goal, { kind: K }>;
@@ -32,8 +33,9 @@ function rampa(hw: number) {
 }
 
 /** Everything of the snow that is not a star: who is riding what, the chairs and the falling snow. */
-export class Neu {
+export class Neu implements Mode {
   private readonly game: Game;
+  readonly zona = 'andorra';
   baixada: Davallada | null = null;
   guerra: Boles | null = null;
   /** ride up: from 0 to 1 */
@@ -199,7 +201,7 @@ export class Neu {
     const p = this.at(2 + (this.llarg - 4) * clamp(this.puja));
     this.cadira.position.set(p.x, p.y, p.z);
     this.cadira.rotation.set(Math.sin(g.time * 1.7) * 0.03, this.yaw, Math.sin(g.time * 1.1) * 0.03);
-    for (const s of ['mar', 'mir'] as const) this.posa(s, p.x, p.y - 2.5, p.z, this.yaw, 6.5);
+    for (const s of ['mar', 'mir'] as const) g.situa(s, p.x, p.y - 2.5, p.z, this.yaw, 6.5);
     if (this.puja < 1) return;
     this.baixa();
     const { b } = g.layout.telecadira;
@@ -208,24 +210,6 @@ export class Neu {
     g.audio.play('terra', 0.6);
     g.cam.snap(b.x, b.y, b.z + 4.2, this.yaw + 0.25);
   }
-  /** Everything else in the game looks at the sisters: they are where their ride is. */
-  posa(s: Sis, x: number, y: number, z: number, yaw: number, v: number) {
-    const m = this.game.movers[s];
-    const b = m.body;
-    b.x = x;
-    b.y = y;
-    b.z = z;
-    b.vx = Math.sin(yaw) * v;
-    b.vz = Math.cos(yaw) * v;
-    b.vy = 0;
-    b.grounded = true;
-    b.swimming = false;
-    m.yaw = yaw;
-    m.speed = v;
-    m.floating = false;
-    m.hook = null;
-  }
-
   // ------------------------------------------------------------------ frame
   control(): boolean {
     if (!this.ocupada) return false;
@@ -481,7 +465,7 @@ export class Davallada extends Challenge<Of<'baixada'>> {
       n.trineu.position.set(me.x, me.y, me.z);
       n.trineu.rotation.set(me.pitch * (me.air ? 0.4 : 1), me.yaw, me.lean * 0.6, 'YXZ');
       for (const s of ['mar', 'mir'] as const) {
-        n.posa(s, me.x, me.y, me.z, me.yaw, me.v);
+        g.situa(s, me.x, me.y, me.z, me.yaw, me.v);
         const v = g.views[s];
         v.steer = clamp(me.off * 1.6, -1, 1);
         v.cheer = me.air || sim.done;
@@ -490,7 +474,7 @@ export class Davallada extends Challenge<Of<'baixada'>> {
       return;
     }
     for (const q of [sim.me, sim.pal!]) {
-      g.neu.posa(q.sis, q.x, q.y, q.z, q.yaw, q.v);
+      g.situa(q.sis, q.x, q.y, q.z, q.yaw, q.v);
       g.movers[q.sis].body.grounded = !q.air;
       const v = g.views[q.sis];
       const e = (v.esqui ??= { pitch: 0, lean: 0, air: false, gir: 0, v: 0 });
@@ -781,8 +765,8 @@ export class Boles extends Challenge<Of<'boles'>> {
   }
   private posa() {
     const { game, g } = this;
-    game.neu.posa(game.active, g.at.x, g.at.y, g.at.z, this.yaw, 0);
-    game.neu.posa(game.pal.sis, g.at.x + (game.active === 'mar' ? 1.5 : -1.5), g.at.y, g.at.z + 0.7, g.yaw, 0);
+    game.situa(game.active, g.at.x, g.at.y, g.at.z, this.yaw, 0);
+    game.situa(game.pal.sis, g.at.x + (game.active === 'mar' ? 1.5 : -1.5), g.at.y, g.at.z + 0.7, g.yaw, 0);
   }
   override abort() {
     if (!this.running) return;

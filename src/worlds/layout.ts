@@ -9,6 +9,8 @@ import type { Point } from '../entities/pilot.ts';
 import { PISTES, Road, type PistaDef } from './roads.ts';
 import type { Estil } from '../entities/esqui.ts';
 import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
+import type { Regata } from '../entities/aigua.ts';
+import type { Amarra } from '../entities/mar.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
@@ -42,6 +44,10 @@ export type Goal = GoalBase &
     | { kind: 'ninot'; r: number; boles: Point[] }
     /** snowballs at the faces behind the walls */
     | { kind: 'boles'; yaw: number; dianes: Point[] }
+    /** on the water, with a board or with the boat */
+    | { kind: 'aigua'; que: Regata; amarra: Amarra; punts: { x: number; z: number }[]; or: number; plata: number }
+    /** a sand castle of n towers; aigua: where the bucket is filled */
+    | { kind: 'torres'; n: number; aigua: Point }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -74,6 +80,8 @@ export interface Layout {
   quadres: (Point & { yaw: number })[];
   /** chairlift: from the village to the top */
   telecadira: { a: Point; b: Point; pilones: Point[] };
+  /** boards and boat to go around */
+  amarres: Amarra[];
   hooks: Point[];
   bouncers: Solid[];
   /** surprise blocks: hit them from below or dive onto them */
@@ -87,7 +95,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -260,6 +268,19 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   });
   L.goals.push({ id: 'quizPlatja', kind: 'quiz', nom: 'Preguntes de mar', zone: 'platja', who: 'tots', pista: 'Parla amb el tòtem de la platja', at: P(11, H(11, 45), 45), yaw: 0.3, route: [] });
   totem(11, 45);
+  // paddle boards and the boat
+  const riba = (x: number, z: number) => P(x, H(x, z), z);
+  L.amarres.push({ que: 'taula', at: riba(-5.5, 53.4), nau: { x: -7, z: 60.5, yaw: 0 } }, { que: 'barca', at: P(1, 1.05, 70), nau: { x: 3.7, z: 70, yaw: 0 } });
+  L.goals.push(
+    { id: 'aneguets', kind: 'aigua', que: 'anecs', nom: 'Els aneguets perduts', zone: 'platja', who: 'mar', pista: 'Amb la taula de rem, troba els sis aneguets', at: riba(-13, 53), amarra: { que: 'taula', at: riba(-13, 53), nau: { x: -13, z: 60.5, yaw: 0 } },
+      punts: [[-20, 65], [-32, 67], [-39, 75], [-28, 79], [-17, 76], [-8, 71]].map(([x, z]) => ({ x: x!, z: z! })), or: 0, plata: 0, route: [] },
+    { id: 'rem', kind: 'aigua', que: 'portes', nom: 'L’eslàlom de les boies', zone: 'platja', who: 'mir', pista: 'Amb la taula de rem, passa per totes les portes', at: riba(23, 53), amarra: { que: 'taula', at: riba(23, 53), nau: { x: 20, z: 60.5, yaw: 0 } },
+      punts: [[19, 67], [12, 72], [18, 77.5], [13, 83.5], [21, 85], [27, 79.5], [21, 73.5], [24, 65.5], [15, 62.5], [7.5, 67], [11, 75.5], [19.5, 70.5], [22, 63]].map(([x, z]) => ({ x: x!, z: z! })), or: 30, plata: 42, route: [] },
+    { id: 'dofins', kind: 'aigua', que: 'dofi', nom: 'Darrere el dofí', zone: 'platja', who: 'tots', pista: 'Puja a la barca al final del moll i segueix el dofí', at: P(-2.4, 1.05, 89.8), amarra: { que: 'barca', at: P(-2.4, 1.05, 89.8), nau: { x: -2.4, z: 92.9, yaw: -Math.PI / 2 } },
+      punts: [[-13, 98], [-26, 103], [-40, 99], [-48, 108], [-40, 119], [-25, 125], [-10, 129], [4, 124], [1, 112], [-14, 111], [-27, 113], [-16, 104], [-4, 102]].map(([x, z]) => ({ x: x!, z: z! })), or: 26, plata: 38, route: [P(0, 1.05, 56), P(0, 1.05, 80), P(-2.4, 1.05, 89.8)] },
+    { id: 'castellSorra', kind: 'torres', n: 6, nom: 'El castell de sorra', zone: 'platja', who: 'tots', pista: 'Omple la galleda i fes sis torres', at: riba(8.4, 49.8), aigua: riba(8.4, 55.2), route: [] },
+  );
+  L.clar.push({ x: 8.4, z: 49.8, r: 4 });
   // lighthouse
   const fx = -62;
   const fz = 60;
