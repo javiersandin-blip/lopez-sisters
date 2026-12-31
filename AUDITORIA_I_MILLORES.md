@@ -181,7 +181,7 @@ Fonts: [Lumen al mòbil](https://dev.epicgames.com/documentation/en-us/unreal-en
 
 | Mesura d'avui | Valor |
 |---|---|
-| Crides de dibuix per zona, de mitjana | 119 a 196 |
+| Crides de dibuix per zona, de mitjana | 119 a 222 |
 | Temps de processador per imatge | uns 2 ms (Mac M4) |
 | Geometria a la targeta gràfica | 47,5 MB |
 | Memòria brossa per imatge | 21 KB |
