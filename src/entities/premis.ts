@@ -1,0 +1,37 @@
+/** Badges and the presents of the cabin. Data and rules only, so that they can be tested. */
+import type { SaveData } from '../engine/save.ts';
+import type { Goal } from '../worlds/layout.ts';
+
+export interface Insignia { id: string; nom: string; com: string; color: string; ok: (d: SaveData, g: readonly Goal[]) => boolean }
+const zona = (z: string) => (d: SaveData, g: readonly Goal[]) => g.every((q) => q.zone !== z || !!d.stars[q.id]);
+const ors = (d: SaveData) => Object.values(d.stars).filter((m) => m === 'or').length;
+
+export const INSIGNIES: Insignia[] = [
+  { id: 'primera', nom: 'Primera estrella', com: 'Aconsegueix una estrella', color: '#ffc933', ok: (d) => Object.keys(d.stars).length >= 1 },
+  { id: 'equip', nom: 'Bon equip', com: 'Obre la porta de les germanes', color: '#ff7fb2', ok: (d) => !!d.stars.germanes },
+  { id: 'bombolles', nom: 'Caçabombolles', com: 'Peta 30 bombolles de sabó', color: '#49c3dc', ok: (d) => d.pops >= 30 },
+  { id: 'amics', nom: 'Amiga dels animals', com: 'Troba tres amics', color: '#52c46a', ok: (d) => d.friends.length >= 3 },
+  { id: 'or', nom: 'Llampec', com: 'Guanya una medalla d’or', color: '#ff9a2e', ok: (d) => ors(d) >= 1 },
+  { id: 'savia', nom: 'Gran sàvia', com: 'Respon els tres tòtems', color: '#8d6be0', ok: (d) => ['quizPlatja', 'quizPirineu', 'quizIlles'].every((k) => !!d.stars[k]) },
+  { id: 'platja', nom: 'Reina de la platja', com: 'Totes les estrelles de la platja', color: '#ffb02e', ok: zona('platja') },
+  { id: 'pirineu', nom: 'Muntanyenca', com: 'Totes les estrelles del Pirineu', color: '#3fa7e8', ok: zona('pirineu') },
+  { id: 'illes', nom: 'Viatgera', com: 'Totes les estrelles de les illes', color: '#a78be8', ok: zona('illes') },
+  { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: (d) => ['kartPlatja', 'kartPirineu', 'kartIlles'].every((k) => !!d.stars[k]) },
+  { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
+];
+
+/** Badges just won. Adds them to the saved data. */
+export function noves(d: SaveData, g: readonly Goal[]): Insignia[] {
+  const l = INSIGNIES.filter((b) => !d.insignies.includes(b.id) && b.ok(d, g));
+  for (const b of l) d.insignies.push(b.id);
+  return l;
+}
+
+export interface Regal { id: 'estrelles' | 'bombolles' | 'colors' | 'focs'; nom: string; diu: string; need: number; color: string; x: number; z: number; rastre: boolean }
+/** Presents in front of the cabin. Sparks open them, they are never spent. */
+export const REGALS: Regal[] = [
+  { id: 'estrelles', nom: 'Rastre d’estrelles', diu: 'Ara deixes un rastre d’estrelles quan corres!', need: 30, color: '#ffc933', x: -42.4, z: -54.4, rastre: true },
+  { id: 'bombolles', nom: 'Màquina de bombolles', diu: 'Ara hi ha moltes més bombolles de sabó!', need: 80, color: '#49c3dc', x: -40.4, z: -54.1, rastre: false },
+  { id: 'colors', nom: 'Rastre de Sant Martí', diu: 'Ara deixes un rastre de tots els colors!', need: 140, color: '#ff7fb2', x: -33.4, z: -54.1, rastre: true },
+  { id: 'focs', nom: 'Focs artificials', diu: 'Vine a tocar el regal quan vulguis focs artificials!', need: 220, color: '#8d6be0', x: -31.4, z: -54.4, rastre: false },
+];

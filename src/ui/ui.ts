@@ -1,0 +1,668 @@
+/** All the 2D interface: title, HUD, album, settings, quizzes. Plain DOM, in Catalan. */
+import { shuffle, hyp } from '../engine/math.ts';
+import type { Input } from '../engine/input.ts';
+import type { Save, Settings } from '../engine/save.ts';
+import type { Audio, Veu } from '../audio/audio.ts';
+import { INSIGNIES, REGALS } from '../entities/premis.ts';
+import type { Goal, Parada } from '../worlds/layout.ts';
+import type { Zone } from '../worlds/terrain.ts';
+import { ICONES, type Icona } from './icones.ts';
+import type { Opcio, Pregunta } from './preguntes.ts';
+
+type Sis = 'mar' | 'mir';
+type Medal = 'or' | 'plata' | 'bronze' | 'si';
+export interface Hooks {
+  start(s: Sis): void;
+  pause(on: boolean): void;
+  home(): void;
+  track(id: string): void;
+  cancelRace(): void;
+  setting(k: keyof Settings): void;
+  reset(): void;
+  trail(id: string): void;
+  races(): void;
+}
+export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
+
+const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'La platja', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
+const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
+const DE_QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
+const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
+const FORMA: Record<string, [string, string]> = {
+  cercle: ['#f0484e', '<circle cx="50" cy="50" r="36"/>'],
+  quadrat: ['#3fa7e8', '<rect x="17" y="17" width="66" height="66" rx="8"/>'],
+  triangle: ['#52c46a', '<path d="M50 14l40 70H10z" stroke="#52c46a" stroke-width="8" stroke-linejoin="round"/>'],
+  estrella: ['#ffb02e', '<path d="M50 10l12 25 28 4-20 19 5 28-25-13-25 13 5-28-20-19 28-4z" stroke="#ffb02e" stroke-width="7" stroke-linejoin="round"/>'],
+  cor: ['#ff7fb2', '<path d="M50 86C6 56 14 20 34 20c8 0 13 5 16 11 3-6 8-11 16-11 20 0 28 36-16 66z"/>'],
+};
+const temps = (t: number) => `${Math.floor(t / 60) ? `${Math.floor(t / 60)}:` : ''}${(t % 60).toFixed(1).padStart(t >= 60 ? 4 : 1, '0').replace('.', ',')}`;
+const ic = (n: Icona) => `<i class="ic">${ICONES[n]}</i>`;
+
+export class UI {
+  hooks!: Hooks;
+  goals: readonly Goal[] = [];
+  friends: readonly { id: string; nom: string }[] = [];
+  pics: Record<string, string> = {};
+  readonly stick: HTMLElement;
+  readonly jump: HTMLElement;
+  readonly act: HTMLElement;
+  readonly swap: HTMLElement;
+
+  private readonly root: HTMLElement;
+  private readonly save: Save;
+  private readonly audio: Audio;
+  private readonly veu: Veu;
+  private readonly hud: HTMLElement;
+  private readonly panel: HTMLElement;
+  private readonly toastEl: HTMLElement;
+  private readonly center: HTMLElement;
+  private readonly trackEl: HTMLElement;
+  private readonly timerEl: HTMLElement;
+  private readonly iris: HTMLElement;
+  private toastT = 0;
+  private centerT = 0;
+  private lastAct = '';
+  private lastTrack = '';
+  /** what to do when the open panel is dismissed */
+  private back: (() => void) | null = null;
+  private inGame = false;
+  private navOn = false;
+
+  constructor(root: HTMLElement, save: Save, audio: Audio, veu: Veu) {
+    this.root = root;
+    this.save = save;
+    this.audio = audio;
+    this.veu = veu;
+    root.innerHTML = `
+      <div id="hud" hidden>
+        <div class="comptes" aria-live="off">
+          <span class="pill" title="Estrelles">${ic('estrella')}<b id="nE">0</b><small id="nEt"></small></span>
+          <span class="pill" title="Llumetes">${ic('llumeta')}<b id="nL">0</b></span>
+          <span class="pill" title="Amics">${ic('amic')}<b id="nA">0</b><small id="nAt"></small></span>
+        </div>
+        <div class="guia" hidden></div>
+        <div class="crono" hidden></div>
+        <svg class="mapa" hidden aria-hidden="true"></svg>
+        <div class="dalt">
+          <button class="rodo" id="bAlbum" aria-label="Àlbum d’estrelles">${ic('album')}</button>
+          <button class="rodo" id="bPausa" aria-label="Pausa">${ic('pausa')}</button>
+        </div>
+        <div class="stick" aria-hidden="true"><span></span></div>
+        <div class="botons">
+          <button class="bt canvia" aria-label="Canvia de germana"><img alt="" draggable="false"><i class="ic surt">${ICONES.baixa}</i><kbd>Q</kbd><em>Canvia</em></button>
+          <button class="bt accio" aria-label="Acció"><span></span><kbd>E</kbd><em></em></button>
+          <button class="bt salta" aria-label="Salta"><span>${ic('salta')}</span><kbd>Espai</kbd></button>
+        </div>
+      </div>
+      <div class="centre" aria-live="polite"></div>
+      <div class="avis" role="status" aria-live="polite"></div>
+      <div class="panel" hidden></div>
+      <div class="iris"></div>
+      <div class="gira"><div>${ic('refer')}<p>Gira la tauleta per jugar millor</p></div></div>`;
+    const q = (s: string) => root.querySelector(s) as HTMLElement;
+    this.hud = q('#hud');
+    this.panel = q('.panel');
+    this.toastEl = q('.avis');
+    this.center = q('.centre');
+    this.trackEl = q('.guia');
+    this.timerEl = q('.crono');
+    this.iris = q('.iris');
+    this.stick = q('.stick');
+    this.jump = q('.salta');
+    this.act = q('.accio');
+    this.swap = q('.canvia');
+    q('#bPausa').onclick = () => this.togglePause();
+    q('#bAlbum').onclick = () => {
+      this.click();
+      this.hooks.pause(true);
+      this.album(() => this.resume());
+    };
+    this.applySettings();
+  }
+
+  // ------------------------------------------------------------------ helpers
+  private click() {
+    this.audio.unlock();
+    this.audio.play('click');
+  }
+  private open(cls: string, html: string, back: (() => void) | null) {
+    this.panel.className = `panel ${cls}`;
+    this.panel.innerHTML = html;
+    this.panel.hidden = false;
+    this.panel.scrollTop = 0;
+    this.back = back;
+    for (const b of this.panel.querySelectorAll<HTMLElement>('[data-back]')) b.onclick = () => { this.click(); back?.(); };
+    if (document.body.dataset.mode !== 'touch') (this.panel.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true });
+  }
+  private on(sel: string, fn: (el: HTMLElement) => void) {
+    for (const el of this.panel.querySelectorAll<HTMLElement>(sel)) el.onclick = () => { this.click(); fn(el); };
+  }
+  private close() {
+    this.panel.hidden = true;
+    this.panel.innerHTML = '';
+    this.back = null;
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+  private resume() {
+    this.close();
+    this.hooks.pause(false);
+  }
+  get menuOpen() {
+    return !this.panel.hidden;
+  }
+
+  /** Gamepad or arrow keys inside menus. */
+  nav(input: Input) {
+    if (!this.menuOpen) return;
+    const x = input.rawX;
+    const y = input.rawY;
+    // reading the layout is slow: only when there is something to do
+    if (!input.waiting && hyp(x, y) <= 0.55) {
+      this.navOn = false;
+      return;
+    }
+    const btns = [...this.panel.querySelectorAll<HTMLElement>('button:not([disabled]), input')].filter((b) => b.offsetParent);
+    const cur = document.activeElement as HTMLElement | null;
+    if (input.menuPress() && input.mode === 'pad') {
+      if (cur && btns.includes(cur)) cur.click();
+      else btns[0]?.focus();
+    }
+    const push = hyp(x, y) > 0.55;
+    if (push && !this.navOn && btns.length) {
+      if (!cur || !btns.includes(cur)) btns[0]!.focus();
+      else {
+        const a = cur.getBoundingClientRect();
+        let best: HTMLElement | null = null;
+        let bs = 1e9;
+        for (const b of btns) {
+          if (b === cur) continue;
+          const r = b.getBoundingClientRect();
+          const dx = r.x + r.width / 2 - a.x - a.width / 2;
+          const dy = r.y + r.height / 2 - a.y - a.height / 2;
+          const along = dx * x - dy * y;
+          const side = Math.abs(dx * y + dy * x);
+          if (along > 6 && along + side * 2 < bs) {
+            bs = along + side * 2;
+            best = b;
+          }
+        }
+        best?.focus();
+      }
+    }
+    this.navOn = push;
+  }
+
+  applySettings() {
+    const s = this.save.data.set;
+    document.body.classList.toggle('esquerrana', s.esquerrana);
+    document.body.classList.toggle('tranquil', s.tranquil);
+  }
+
+  // ------------------------------------------------------------------ HUD, called by the game
+  mode(m: 'touch' | 'keys' | 'pad') {
+    document.body.dataset.mode = m;
+  }
+  counts(stars: number, nStars: number, coins: number, friends: number, nFriends: number) {
+    const set = (id: string, v: string) => {
+      const el = this.root.querySelector(`#${id}`)!;
+      if (el.textContent === v) return;
+      el.textContent = v;
+      const p = el.parentElement!;
+      p.classList.remove('pop');
+      void p.offsetWidth;
+      p.classList.add('pop');
+    };
+    set('nE', String(stars));
+    set('nL', String(coins));
+    set('nA', String(friends));
+    this.root.querySelector('#nEt')!.textContent = `/${nStars}`;
+    this.root.querySelector('#nAt')!.textContent = `/${nFriends}`;
+  }
+  sister(s: Sis) {
+    document.body.dataset.sis = s;
+    const o = s === 'mar' ? 'mir' : 'mar';
+    const im = this.swap.querySelector('img')!;
+    if (this.pics[o]) im.src = this.pics[o]!;
+    this.swap.setAttribute('aria-label', `Canvia a la ${QUI[o]}`);
+    if (this.inGame) this.toast(`Ara ets la ${QUI[s]}`, 1300);
+  }
+  action(a: { icon: Icona; label: string }) {
+    const k = a.icon + a.label;
+    if (k === this.lastAct) return;
+    this.lastAct = k;
+    this.act.querySelector('span')!.innerHTML = ic(a.icon);
+    this.act.querySelector('em')!.textContent = a.label;
+    this.act.classList.toggle('viu', !!a.label);
+    this.act.setAttribute('aria-label', a.label || (a.icon === 'llum' ? 'Llum màgica' : 'Escàner'));
+  }
+  track(t: { nom: string; d: number; ang: number; color: string; up: number } | null) {
+    this.trackEl.hidden = !t;
+    if (!t) return;
+    const k = t.nom + t.color;
+    if (k !== this.lastTrack) {
+      this.lastTrack = k;
+      this.trackEl.innerHTML = `<i class="ic fl">${ICONES.fletxa}</i><b>${t.nom}</b><small></small>`;
+      this.trackEl.style.setProperty('--c', t.color);
+      this.trackEl.classList.toggle('sol', !t.nom);
+    }
+    (this.trackEl.firstElementChild as HTMLElement).style.transform = `rotate(${t.ang}rad)`;
+    this.trackEl.lastElementChild!.textContent = `${Math.round(t.d)} m${t.up > 0 ? ' amunt' : t.up < 0 ? ' avall' : ''}`;
+  }
+  timer(t: number | null, i = 0, n = 0) {
+    this.timerEl.hidden = t === null;
+    if (t === null) {
+      this.timerEl.innerHTML = '';
+      this.timerEl.classList.remove('lloc');
+      return;
+    }
+    if (!this.timerEl.firstChild) {
+      this.timerEl.innerHTML = `<b></b><small></small><button class="mini" aria-label="Deixa la cursa">${ic('tanca')}</button>`;
+      this.timerEl.querySelector('button')!.onclick = () => { this.click(); this.hooks.cancelRace(); };
+    }
+    this.timerEl.children[0]!.textContent = temps(t);
+    this.timerEl.children[1]!.textContent = `${i} de ${n} anelles`;
+  }
+  /** Buttons change with the kart: drift instead of jump, get off instead of swapping. */
+  drive(k: '' | 'lliure' | 'cursa') {
+    document.body.dataset.kart = k;
+    this.jump.querySelector('span')!.innerHTML = ic(k ? 'derrapa' : 'salta');
+    this.jump.setAttribute('aria-label', k ? 'Derrapa' : 'Salta');
+    this.swap.querySelector('em')!.textContent = k ? 'Baixa' : 'Canvia';
+    this.swap.setAttribute('aria-label', k ? 'Baixa del kart' : 'Canvia de germana');
+  }
+  placing(place: number, lap: number, laps: number) {
+    if (this.timerEl.hidden || !this.timerEl.firstChild) {
+      this.timer(0);
+      this.timerEl.classList.add('lloc');
+    }
+    const t = `${place}${['', 'a', 'a', 'a', 'a'][place]}`;
+    const el = this.timerEl.children[0] as HTMLElement;
+    if (el.textContent !== t) {
+      el.textContent = t;
+      el.dataset.p = String(place);
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+    }
+    this.timerEl.children[1]!.textContent = `Volta ${lap} de ${laps}`;
+  }
+  /** Small map of the circuit. */
+  map(x: Float32Array | null, z: Float32Array | null, _c: unknown) {
+    const m = this.root.querySelector('.mapa') as SVGElement;
+    m.toggleAttribute('hidden', !x);
+    m.innerHTML = '';
+    if (!x || !z) return;
+    let [x0, x1, z0, z1] = [1e9, -1e9, 1e9, -1e9];
+    let d = '';
+    for (let i = 0; i < x.length; i += 3) {
+      d += `${i ? 'L' : 'M'}${x[i]!.toFixed(1)} ${z[i]!.toFixed(1)}`;
+      x0 = Math.min(x0, x[i]!);
+      x1 = Math.max(x1, x[i]!);
+      z0 = Math.min(z0, z[i]!);
+      z1 = Math.max(z1, z[i]!);
+    }
+    m.setAttribute('viewBox', `${x0 - 6} ${z0 - 6} ${x1 - x0 + 12} ${z1 - z0 + 12}`);
+    m.innerHTML = `<path d="${d}Z"/><path class="dins" d="${d}Z"/>${'<circle r="3.6"/>'.repeat(4)}`;
+  }
+  dots(l: { x: number; z: number }[], colors: string[]) {
+    const c = this.root.querySelectorAll<SVGCircleElement>('.mapa circle');
+    // the player is drawn last, on top
+    l.forEach((p, i) => {
+      const o = c[l.length - 1 - i];
+      if (!o) return;
+      o.setAttribute('cx', p.x.toFixed(1));
+      o.setAttribute('cy', p.z.toFixed(1));
+      o.style.fill = colors[i]!;
+      if (!i) o.setAttribute('r', '5');
+    });
+  }
+  toast(text: string, ms = 2400) {
+    clearTimeout(this.toastT);
+    this.toastEl.textContent = text;
+    this.toastEl.classList.remove('on');
+    void this.toastEl.offsetWidth;
+    this.toastEl.classList.add('on');
+    this.toastT = window.setTimeout(() => this.toastEl.classList.remove('on'), ms);
+  }
+  private show(html: string, cls: string, ms: number) {
+    clearTimeout(this.centerT);
+    this.center.innerHTML = html;
+    this.center.className = 'centre';
+    void this.center.offsetWidth;
+    this.center.className = `centre on ${cls}`;
+    this.centerT = window.setTimeout(() => this.center.classList.remove('on'), ms);
+  }
+  count(t: string) {
+    this.show(`<b class="num">${t}</b>`, 'compte', 800);
+  }
+  zone(nom: string) {
+    this.show(`<b class="zona">${nom}</b>`, 'zones', 2300);
+  }
+  star(nom: string, medal: Medal, first: boolean, race?: { t: number; rec: boolean }) {
+    const m = { or: 'Medalla d’or', plata: 'Medalla de plata', bronze: 'Medalla de bronze', si: first ? 'Estrella nova' : 'Molt bé' }[medal];
+    this.show(
+      `<div class="premi ${medal}">${ic('estrella')}<p>${m}</p><b>${nom}</b>${race ? `<small>${temps(race.t)} segons${race.rec ? ' · Rècord nou!' : ''}</small>` : ''}</div>`,
+      'estrella', 2700,
+    );
+  }
+  badge(nom: string, color: string) {
+    this.show(`<div class="premi insig" style="--c:${color}"><span>${ic('estrella')}</span><p>Insígnia nova</p><b>${nom}</b></div>`, 'estrella', 2500);
+  }
+  /** Something took the picture away; the game is saved and comes back by itself. */
+  lost() {
+    this.show('<div class="premi"><p>Un moment…</p><b>Tornem de seguida</b></div>', 'estrella', 60000);
+  }
+  big(t: string, sub: string) {
+    this.show(`<div class="premi gran"><b>${t}</b><small>${sub}</small></div>`, 'estrella', 9500);
+  }
+  fade(mid: () => void) {
+    this.iris.classList.add('on');
+    setTimeout(() => {
+      mid();
+      setTimeout(() => this.iris.classList.remove('on'), 160);
+    }, 380);
+  }
+
+  // ------------------------------------------------------------------ screens
+  title() {
+    this.inGame = false;
+    this.hud.hidden = true;
+    document.body.classList.add('portada');
+    const cont = this.save.nStars > 0 || this.save.data.coins > 0;
+    const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone;
+    this.open(
+      'titol',
+      `<div class="logo"><h1 aria-label="Lopez Sisters">${["LOPEZ", "SISTERS"].map((w, i) => `<span class="l${i + 1}" aria-hidden="true">${[...w].map((c) => `<i data-c="${c}">${c}</i>`).join("")}</span>`).join("")}</h1><p>L’aventura de la Martina i la Mireia</p></div>
+       <div class="menu">
+         <button class="pr" id="juga" data-focus>${ic('joc')}${cont ? 'Continua' : 'Juga'}</button>
+         <button class="sec" id="aj">${ic('ajustos')}Ajustos</button>
+         ${standalone ? '' : `<button class="sec" id="inst">${ic('mes')}Com s’instal·la a l’iPad</button>`}
+       </div>`,
+      null,
+    );
+    this.on('#juga', () => { this.veu.unlock(); this.choose(); });
+    this.on('#aj', () => this.settings(() => this.title()));
+    this.on('#inst', () => this.install(() => this.title()));
+  }
+
+  choose() {
+    this.open(
+      'tria',
+      `<h2>Amb qui vols començar?</h2>
+       <div class="cartes">
+         <button class="carta mar" data-s="mar"><img src="${this.pics.marCos ?? ''}" alt=""><b>Martina</b><span>Flota amb la bombolla i atrapa llumetes amb la seva llum.</span></button>
+         <button class="carta mir" data-s="mir"><img src="${this.pics.mirCos ?? ''}" alt=""><b>Mireia</b><span>Fa doble salt, plana amb el barret i llança el ganxo.</span></button>
+       </div>
+       <p class="nota">Pots canviar de germana quan vulguis. L’altra sempre t’acompanya.</p>
+       <button class="torna" data-back>${ic('enrere')}Torna</button>`,
+      () => this.title(),
+    );
+    this.veu.diu('Amb qui vols començar? Amb la Martina o amb la Mireia?');
+    this.on('.carta', (el) => {
+      this.close();
+      this.veu.calla();
+      this.hud.hidden = false;
+      document.body.classList.remove('portada');
+      this.hooks.start(el.dataset.s as Sis);
+      this.inGame = true;
+    });
+  }
+
+  togglePause() {
+    if (!this.inGame) return;
+    if (this.menuOpen) {
+      if (this.panel.classList.contains('quiz')) this.back?.();
+      else this.resume();
+      return;
+    }
+    this.click();
+    this.hooks.pause(true);
+    this.pause();
+  }
+  private pause() {
+    this.open(
+      'pausa',
+      `<div class="full"><h2>Pausa</h2><div class="menu">
+        <button class="pr" data-back data-focus>${ic('joc')}Continua</button>
+        <button class="sec" id="al">${ic('album')}Àlbum d’estrelles</button>
+        <button class="sec" id="ka">${ic('kart')}Carreres de karts</button>
+        <button class="sec" id="co">${ic('teclat')}Com es juga</button>
+        <button class="sec" id="aj">${ic('ajustos')}Ajustos</button>
+        <button class="sec" id="in">${ic('casa')}Surt a la portada</button>
+      </div></div>`,
+      () => this.resume(),
+    );
+    this.on('#al', () => this.album(() => this.pause()));
+    this.on('#ka', () => this.hooks.races());
+    this.on('#co', () => this.controls(() => this.pause()));
+    this.on('#aj', () => this.settings(() => this.pause()));
+    this.on('#in', () => { this.hooks.home(); });
+  }
+
+  album(back: () => void) {
+    const st = this.save.data.stars;
+    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'illes'];
+    const card = (g: Goal) => {
+      const m = st[g.id];
+      const best = this.save.data.best[g.id];
+      return `<li class="${m ? `feta ${m}` : ''}">${ic('estrella')}<div><b>${g.nom}</b><span class="qui" style="--c:${COLOR[g.who]}">${DE_QUI[g.who]}</span>
+        <p>${m ? (best ? `Millor temps: ${temps(best)} segons` : 'Aconseguida!') : g.pista}</p></div>
+        <button class="mini txt" data-g="${g.id}">${m ? 'Torna-hi' : 'Guia’m'}</button></li>`;
+    };
+    this.open(
+      'album',
+      `<div class="full gran"><header><h2>Àlbum</h2><p>${this.save.nStars} de ${this.goals.length} estrelles</p><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
+       <div class="cos">${zones.map((z) => {
+         const gs = this.goals.filter((g) => g.zone === z);
+         return `<section><h3>${ZONA[z]} <small>${gs.filter((g) => st[g.id]).length} de ${gs.length}</small></h3><ul>${gs.map(card).join('')}</ul></section>`;
+       }).join('')}
+       <section><h3>Amics de viatge <small>${this.save.data.friends.length} de ${this.friends.length}</small></h3><div class="amics">${this.friends.map((f) => {
+         const ok = this.save.data.friends.includes(f.id);
+         return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[f.id] ?? ''}" alt=""><figcaption>${ok ? f.nom : 'Per trobar'}</figcaption></figure>`;
+       }).join('')}</div></section>
+       <section><h3>Insígnies <small>${this.save.data.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {
+         const ok = this.save.data.insignies.includes(b.id);
+         return `<figure class="${ok ? 'ok' : ''}" style="--c:${b.color}"><span>${ic('estrella')}</span><figcaption><b>${b.nom}</b>${b.com}</figcaption></figure>`;
+       }).join('')}</div></section>
+       <section><h3>Regals de la cabana <small>${this.save.data.regals.length} de ${REGALS.length}</small></h3><div class="insignies">${REGALS.map((r) => {
+         const ok = this.save.data.regals.includes(r.id);
+         const on = this.save.data.rastre === r.id;
+         return `<figure class="${ok ? 'ok' : ''}" style="--c:${r.color}"><span>${ic('regal')}</span><figcaption><b>${r.nom}</b>${ok ? 'Ja el tens!' : this.save.data.coins >= r.need ? 'Ja el pots obrir a la cabana' : `Amb ${r.need} llumetes`}</figcaption>${ok && r.rastre ? `<button class="mini txt" data-r="${r.id}" aria-pressed="${on}">${on ? 'Treu-lo' : 'Posa’l'}</button>` : ''}</figure>`;
+       }).join('')}</div></section></div></div>`,
+      back,
+    );
+    this.on('[data-r]', (el) => {
+      this.hooks.trail(el.dataset.r!);
+      const y = (this.panel.querySelector('.cos') as HTMLElement).scrollTop;
+      this.album(back);
+      (this.panel.querySelector('.cos') as HTMLElement).scrollTop = y;
+    });
+    this.on('[data-g]', (el) => {
+      this.hooks.track(el.dataset.g!);
+      this.resume();
+    });
+  }
+
+  /** Which button does what, for the kind of control in use. */
+  controls(back: () => void) {
+    const m = document.body.dataset.mode as 'touch' | 'keys' | 'pad';
+    const k = (...t: string[]) => t.map((x) => `<b class="tecla">${x}</b>`).join(' ');
+    const t = {
+      touch: [['Caminar o girar', 'Mou el dit a l’esquerra'], ['Mirar', 'Mou el dit a la dreta'], ['Saltar', `Botó gros. Mantén-lo premut per flotar o planar`], ['Acció', 'Botó groc: llum, ganxo, escàner i pujar al kart'], ['Picar a terra', 'Botó groc quan ets a l’aire'], ['Canviar de germana', 'Toca la seva cara'], ['Derrapar amb el kart', 'Mantén el botó gros mentre gires'], ['Objecte o turbo', 'Botó groc'], ['Baixar del kart', 'Botó de la porta']],
+      keys: [['Caminar o girar', k('W', 'A', 'S', 'D') + ' o fletxes'], ['Mirar', `Ratolí premut, o ${k('J', 'L', 'I', 'K')}`], ['Saltar', `${k('Espai')} Mantén-la premuda per flotar o planar`], ['Acció', k('E') + ' o ' + k('Maj')], ['Picar a terra', k('E') + ' a l’aire'], ['Canviar de germana', k('Q') + ' o ' + k('Tab')], ['Derrapar amb el kart', `${k('Espai')} mentre gires`], ['Objecte o turbo', k('E') + ' o ' + k('Maj')], ['Baixar del kart', k('Q')], ['Pausa', k('Esc')]],
+      pad: [['Caminar o girar', 'Palanca esquerra'], ['Mirar', 'Palanca dreta'], ['Saltar', k('A') + ' o ' + k('✕')], ['Acció', `${k('X')} o ${k('B')}`], ['Picar a terra', `${k('X')} a l’aire`], ['Canviar de germana', `${k('Y')} o els botons de dalt`], ['Derrapar amb el kart', `${k('A')} mentre gires`], ['Objecte o turbo', k('X')], ['Baixar del kart', k('Y')]],
+    }[m] as [string, string][];
+    this.open('ajustos', `<div class="full"><header><h2>Com es juga</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header><div class="cos"><dl class="tecles">${t.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></div>`, back);
+  }
+
+  settings(back: () => void) {
+    const s = this.save.data.set;
+    const sw = (k: keyof Settings, t: string, sub = '') => `<label class="fila"><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" role="switch" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
+    const veu = this.veu.available ? 'Llegeix les preguntes en veu alta' : 'Aquest dispositiu no té cap veu en català instal·lada';
+    this.open(
+      'ajustos',
+      `<div class="full"><header><h2>Ajustos</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header><div class="cos">
+        <label class="fila"><span><b>Volum</b></span><input type="range" min="0" max="1" step="0.05" value="${s.volum}" aria-label="Volum"></label>
+        ${sw('musica', 'Música')}
+        ${sw('veu', 'Veu', veu)}
+        <div class="fila"><span><b>Qualitat</b><small>S’aplica en tornar a obrir el joc</small></span><div class="seg" role="group" aria-label="Qualitat">${(['auto', 'alta', 'baixa'] as const).map((k) => `<button data-q="${k}" aria-pressed="${s.qualitat === k}">${{ auto: 'Automàtica', alta: 'Alta', baixa: 'Lleugera' }[k]}</button>`).join('')}</div></div>
+        <div class="fila"><span><b>Controls</b><small>Automàtic canvia sol segons què facis servir</small></span><div class="seg" role="group" aria-label="Controls">${(['auto', 'touch', 'keys', 'pad'] as const).map((k) => `<button data-c="${k}" aria-pressed="${s.control === k}">${{ auto: 'Automàtic', touch: 'Tàctil', keys: 'Teclat', pad: 'Comandament' }[k]}</button>`).join('')}</div></div>
+        ${sw('esquerrana', 'Botons a l’esquerra', 'Per a qui juga amb la mà esquerra')}
+        ${sw('fletxes', 'Fletxes a terra', 'Mostren el camí fins a la pròxima estrella')}
+        ${sw('tranquil', 'Mode tranquil', 'La càmera es mou menys')}
+        ${sw('estalvi', 'Estalvi de bateria', '30 imatges per segon: la bateria dura més')}
+        <div class="fila"><span><b>Partida</b><small>La partida es guarda només en aquest dispositiu</small></span><button class="mini txt perill" id="esb">Esborra-la</button></div>
+      </div></div>`,
+      back,
+    );
+    const range = this.panel.querySelector('input[type=range]') as HTMLInputElement;
+    range.oninput = () => {
+      s.volum = Number(range.value);
+      this.hooks.setting('volum');
+    };
+    range.onchange = () => this.audio.play('be');
+    for (const c of this.panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
+      c.onchange = () => {
+        const k = c.dataset.k as 'musica' | 'veu' | 'esquerrana' | 'tranquil' | 'estalvi' | 'fletxes';
+        s[k] = c.checked;
+        this.applySettings();
+        this.hooks.setting(k);
+        this.audio.play('click');
+      };
+    this.on('[data-q]', (el) => {
+      s.qualitat = el.dataset.q as Settings['qualitat'];
+      for (const b of this.panel.querySelectorAll<HTMLElement>('[data-q]')) b.setAttribute('aria-pressed', String(b === el));
+      this.hooks.setting('qualitat');
+    });
+    this.on('[data-c]', (el) => {
+      s.control = el.dataset.c as Settings['control'];
+      for (const b of this.panel.querySelectorAll<HTMLElement>('[data-c]')) b.setAttribute('aria-pressed', String(b === el));
+      this.hooks.setting('control');
+    });
+    this.on('#esb', () =>
+      this.confirm('Vols esborrar la partida?', 'Es perdran totes les estrelles, les llumetes i els amics. No es pot desfer.', 'Esborra-la', () => this.hooks.reset(), () => this.settings(back)),
+    );
+  }
+
+  private confirm(t: string, sub: string, yes: string, ok: () => void, no: () => void) {
+    this.open('pausa', `<div class="full"><h2>${t}</h2><p class="nota">${sub}</p><div class="menu"><button class="pr" data-back data-focus>No, torna enrere</button><button class="sec perill" id="ok">${yes}</button></div></div>`, no);
+    this.on('#ok', ok);
+  }
+
+  install(back: () => void) {
+    this.open(
+      'instal',
+      `<div class="full"><header><h2>Com s’instal·la a l’iPad</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
+       <ol class="passos">
+         <li>${ic('compartir')}<span>Obre aquesta pàgina amb <b>Safari</b> i toca <b>Compartir</b>. Si no veus el botó, toca primer els tres punts.</span></li>
+         <li>${ic('mes')}<span>Tria <b>Afegir a la pantalla d’inici</b> i després <b>Afegir</b>.</span></li>
+         <li>${ic('joc')}<span>Obre el joc des de la icona nova. Es veu a pantalla completa i també funciona <b>sense internet</b>.</span></li>
+       </ol>
+       <p class="nota">La partida de la icona i la de Safari són diferents. Instal·la’l abans de començar a jugar.</p></div>`,
+      back,
+    );
+  }
+
+  travel(stops: readonly Parada[], here: string, go: (s: Parada) => void, title = 'On anem?') {
+    this.hooks.pause(true);
+    this.open(
+      'viatge',
+      `<div class="full"><header><h2>${title}</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header><div class="parades">${stops
+        .map((s) => `<button data-p="${s.id}" ${s.id === here ? 'disabled' : ''}><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b><small>${s.id === here ? 'Ets aquí' : ''}</small></button>`)
+        .join('')}</div></div>`,
+      () => this.resume(),
+    );
+    this.veu.diu(title);
+    this.on('[data-p]', (el) => {
+      this.resume();
+      go(stops.find((s) => s.id === el.dataset.p)!);
+    });
+  }
+
+  // ------------------------------------------------------------------ quiz
+  private option(o: Opcio): string {
+    if (typeof o === 'string') return `<span class="t">${o}</span>`;
+    if ('color' in o) return `<span class="dib"><i class="color" style="background:${o.color}"></i></span><span class="t">${o.t}</span>`;
+    if ('forma' in o) {
+      const [c, d] = FORMA[o.forma]!;
+      return `<span class="dib"><svg viewBox="0 0 100 100" fill="${c}" aria-hidden="true">${d}</svg></span><span class="t">${o.t}</span>`;
+    }
+    const k = 'n' in o ? o.n : 1;
+    return `<span class="dib n${k}">${`<img src="${this.pics[o.img] ?? ''}" alt="" draggable="false">`.repeat(k)}</span><span class="t">${o.t}</span>`;
+  }
+  /** Paper stars from the right answer and the sister jumping for joy. */
+  private confetti(from: HTMLElement, sis: Sis) {
+    const r = from.getBoundingClientRect();
+    const box = document.createElement('div');
+    box.className = 'festa';
+    const cs = ['#ff7fb2', '#ffd83d', '#49c3dc', '#8d6be0', '#52c46a', '#ff9a2e'];
+    let h = `<img src="${this.pics[`${sis}Cos`] ?? ''}" alt="">`;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * 6.283 + Math.random() * 0.3;
+      const d = 90 + Math.random() * 190;
+      h += `<i style="left:${r.x + r.width / 2}px;top:${r.y + r.height / 2}px;color:${cs[i % 6]};--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d - 60).toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;animation-delay:${(Math.random() * 0.08).toFixed(2)}s">${i % 3 ? '' : ICONES.estrella}</i>`;
+    }
+    box.innerHTML = h;
+    this.root.append(box);
+    setTimeout(() => box.remove(), 1500);
+  }
+  quiz(c: QuizCfg) {
+    const qs = shuffle(c.bank).slice(0, c.n);
+    let i = 0;
+    const end = (ok: boolean) => {
+      this.veu.calla();
+      this.close();
+      c.done(ok);
+    };
+    const ask = () => {
+      const p = qs[i]!;
+      const pic = typeof p.o[0] !== 'string';
+      const ops = shuffle(p.o.map((o, k) => ({ o, ok: k === 0 })));
+      this.open(
+        `quiz ${c.sis} ${pic ? 'dibuixos' : ''}`,
+        `<div class="full"><header><div class="punts" aria-label="Pregunta ${i + 1} de ${qs.length}">${qs.map((_, k) => `<i class="${k < i ? 'fet' : k === i ? 'ara' : ''}"></i>`).join('')}</div>
+          ${this.veu.available && this.veu.on ? `<button class="rodo" id="llegeix" aria-label="Torna-ho a llegir">${ic('altaveu')}</button>` : ''}
+          <button class="rodo" data-back aria-label="Ara no">${ic('tanca')}</button></header>
+          <h2>${p.q}</h2><div class="ops">${ops.map((x, k) => `<button data-o="${k}">${this.option(x.o)}</button>`).join('')}</div><p class="resp" role="status"></p></div>`,
+        () => end(false),
+      );
+      const text = (o: Opcio) => (typeof o === 'string' ? o : o.t);
+      const read = () => this.veu.diu(c.sis === 'mar' ? `${p.q} … ${ops.map((x) => text(x.o)).join(', … ')}?` : p.q);
+      read();
+      this.on('#llegeix', read);
+      const resp = this.panel.querySelector('.resp') as HTMLElement;
+      let busy = false;
+      let misses = 0;
+      for (const b of this.panel.querySelectorAll<HTMLButtonElement>('[data-o]'))
+        b.onclick = () => {
+          if (busy) return;
+          this.audio.unlock();
+          if (ops[Number(b.dataset.o)]!.ok) {
+            busy = true;
+            b.classList.add('be');
+            this.confetti(b, c.sis);
+            resp.textContent = p.be;
+            this.audio.play('be');
+            this.veu.diu(p.be);
+            setTimeout(() => {
+              if (this.panel.hidden || !this.panel.contains(b)) return;
+              i++;
+              if (i < qs.length) ask();
+              else end(true);
+            }, Math.max(1500, p.be.length * 62));
+          } else {
+            b.disabled = true;
+            this.audio.play('gairebe');
+            // Martina gets the answer pointed out sooner than Mireia
+            const clue = ++misses >= (c.sis === 'mar' ? 1 : 2);
+            if (clue) (this.panel.querySelectorAll('[data-o]')[ops.findIndex((x) => x.ok)] as HTMLElement).classList.add('pista');
+            const t = clue ? 'Gairebé! Mira la que es mou.' : 'Gairebé! Prova’n una altra.';
+            resp.textContent = t;
+            this.veu.diu(t);
+          }
+        };
+    };
+    ask();
+  }
+}
+const PARADA: Record<string, string> = { placa: 'font', platja: 'parasol', pirineu: 'cabana', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };

@@ -1,0 +1,572 @@
+/**
+ * The whole map as data: solids, props, coins, friends and challenges.
+ * No rendering here, so that the tests can load it in Node.
+ */
+import { rng, hyp } from '../engine/math.ts';
+import { makeSolid, type PhysicsWorld, type Solid, type Surface } from '../engine/physics.ts';
+import type { Sis } from '../entities/control.ts';
+import type { Point } from '../entities/pilot.ts';
+import { PISTES, Road, type PistaDef } from './roads.ts';
+import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
+
+export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
+export interface Block { solid: Solid; look: Look; yaw: number; color: string }
+export interface Prop { a: string; x: number; y: number; z: number; yaw: number; s: number }
+export interface Motion {
+  solid: Solid;
+  kind: 'bob' | 'line' | 'spin';
+  a: Point;
+  b: Point;
+  period: number;
+  phase: number;
+}
+export type Who = Sis | 'tots';
+interface GoalBase { id: string; nom: string; zone: Zone; who: Who; pista: string; at: Point; route: Point[] }
+export type Goal = GoalBase &
+  (
+    | { kind: 'punt' }
+    | { kind: 'monedes'; n: number }
+    | { kind: 'cursa'; yaw: number; rings: Point[]; or: number; plata: number }
+    | { kind: 'simon' | 'formes' | 'ordre' | 'llums'; tiles: Solid[]; r: number }
+    | { kind: 'caixes'; crates: Solid[]; plates: Point[]; box: [number, number, number, number]; reset: Point }
+    | { kind: 'flors'; flowers: Point[] }
+    | { kind: 'germanes'; plates: [Point, Point] }
+    | { kind: 'quiz'; yaw: number }
+    | { kind: 'arc'; need: number }
+    | { kind: 'kart'; road: Road; def: PistaDef }
+  );
+export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
+/** Somewhere to appear: beside a van or beside a circuit. */
+export interface Parada { id: string; nom: string; x: number; y: number; z: number; yaw: number; out: Point }
+export interface Stop extends Parada { id: Zone; nom: string; x: number; y: number; z: number; yaw: number; out: Point }
+export type Sorpresa = 'llumetes' | 'bombolles' | 'sabates';
+export interface Layout {
+  blocks: Block[];
+  props: Prop[];
+  motions: Motion[];
+  coins: Point[];
+  goals: Goal[];
+  friends: Friend[];
+  stops: Stop[];
+  hooks: Point[];
+  bouncers: Solid[];
+  /** surprise blocks: hit them from below or dive onto them */
+  blocs: { solid: Solid; que: Sorpresa }[];
+  roads: Road[];
+  /** karts parked for driving around */
+  karts: (Point & { yaw: number })[];
+  spawn: Point;
+}
+
+const P = (x: number, y: number, z: number): Point => ({ x, y, z });
+
+export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const H = (x: number, z: number) => terrain.heightAt(x, z);
+
+  // ---------- helpers
+  const box = (x: number, y: number, z: number, sx: number, sz: number, look: Look, o: Partial<Solid> & { yaw?: number; th?: number; color?: string } = {}) => {
+    const { yaw = 0, th = 0.5, color = '#ffffff', ...rest } = o;
+    const surf: Surface = look === 'fusta' ? 'fusta' : look === 'nuvol' ? 'nuvol' : look === 'sorra' ? 'sorra' : 'pedra';
+    const solid = w.add(makeSolid({ x, z, y1: y, y0: y - th, hw: sx / 2, hd: sz / 2, surf, oneWay: th <= 0.7, thin: th <= 0.7, ...rest }, yaw));
+    L.blocks.push({ solid, look, yaw, color });
+    return solid;
+  };
+  const cyl = (x: number, y: number, z: number, r: number, look: Look, o: Partial<Solid> & { th?: number; color?: string } = {}) => {
+    const { th = 0.6, color = '#ffffff', ...rest } = o;
+    const surf: Surface = look === 'nuvol' ? 'nuvol' : look === 'illa' ? 'herba' : look === 'engranatge' ? 'metall' : 'pedra';
+    const solid = w.add(makeSolid({ shape: 'cyl', x, z, y1: y, y0: y - th, hw: r, hd: r, surf, oneWay: th <= 0.7, thin: th <= 0.7, ...rest }));
+    L.blocks.push({ solid, look, yaw: 0, color });
+    return solid;
+  };
+  const wall = (x: number, z: number, y0: number, y1: number, hw: number, hd: number, o: Partial<Solid> & { yaw?: number } = {}) => {
+    const { yaw = 0, ...rest } = o;
+    return w.add(makeSolid({ x, z, y0, y1, hw, hd, surf: 'fusta', ...rest }, yaw));
+  };
+  const post = (x: number, z: number, y0: number, y1: number, r: number, thin = true) => w.add(makeSolid({ shape: 'cyl', x, z, y0, y1, hw: r, hd: r, thin }));
+  const prop = (a: string, x: number, z: number, yaw = 0, s = 1, y = H(x, z)) => L.props.push({ a, x, y, z, yaw, s });
+  const coins = (...pts: Point[]) => L.coins.push(...pts);
+  const line = (x0: number, z0: number, x1: number, z1: number, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : i / (n - 1);
+      const x = x0 + (x1 - x0) * t;
+      const z = z0 + (z1 - z0) * t;
+      coins(P(x, w.support(x, z, 99).y + 0.7, z));
+    }
+  };
+  const mushroom = (x: number, z: number, up: number, s = 1, y = H(x, z)) => {
+    const solid = w.add(makeSolid({ shape: 'cyl', x, z, y0: y, y1: y + 1.05 * s, hw: 0.95 * s, hd: 0.95 * s, bounce: up, surf: 'nuvol', oneWay: true, thin: true, tag: 'bolet' }));
+    L.bouncers.push(solid);
+    return solid;
+  };
+  const van = (id: Zone, nom: string, x: number, z: number, yaw: number, y = H(x, z)) => {
+    wall(x, z, y, y + 1.95, 0.86, 1.98, { yaw, surf: 'metall' });
+    const out = P(x + Math.sin(yaw + Math.PI / 2) * 2.4, y, z + Math.cos(yaw + Math.PI / 2) * 2.4);
+    L.stops.push({ id, nom, x, y, z, yaw, out });
+    prop('furgoneta', x, z, yaw, 1, y);
+  };
+  const ringTiles = (cx: number, cz: number, y: number, n: number, r: number, tag: string, start = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = start + (Math.PI * 2 * i) / n;
+      return w.add(makeSolid({ shape: 'cyl', x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r, y0: y - 0.3, y1: y + 0.16, hw: 1.05, hd: 1.05, tag }));
+    });
+  /** Cube with a question mark, high enough to walk under it and to hit it with a jump. */
+  const bloc = (x: number, z: number, que: Sorpresa, up = 2.15, y = w.support(x, z, 99).y) => {
+    L.blocs.push({ solid: w.add(makeSolid({ x, z, y0: y + up, y1: y + up + 1, hw: 0.5, hd: 0.5, thin: true, tag: 'bloc', surf: 'fusta' })), que });
+  };
+  const totem = (x: number, z: number, y = H(x, z)) => post(x, z, y, y + 2.6, 0.75);
+
+  // =============================================================== PLAÇA
+  w.add(makeSolid({ shape: 'cyl', x: 0, z: 0, y0: 4, y1: 4.72, hw: 2.7, hd: 2.7 }));
+  post(0, 0, 4, 6.4, 0.5);
+  post(0, 0, 5.4, 5.86, 1.2, false);
+  prop('font', 0, 0, 0, 1, 4);
+  van('placa', 'La plaça', 9.5, 6, -0.9);
+  for (const [x, z, a] of [[-7, -7, 0.8], [7.5, -6.5, -0.8], [-11, -2, 1.57]] as const) {
+    prop('banc', x, z, a);
+    wall(x, z, 4, 4.5, 0.85, 0.28, { yaw: a });
+  }
+  for (const [x, z] of [[-5.5, 11], [5.5, 11], [-5, -11.5], [5, -11.5], [12.5, -4], [12.5, 4]] as const) {
+    prop('fanal', x, z, Math.atan2(-x, -z));
+    post(x, z, 4, 6.2, 0.12);
+  }
+  prop('cartell', 3.4, 13, 0.4);
+  prop('cartell', -3.4, -13, 2.8);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    if (i % 3 !== 0) coins(P(Math.sin(a) * 5, 4.7, Math.cos(a) * 5));
+  }
+  for (const [x, z] of [[-9, -6], [10, -8], [-6, 8], [7, 9]] as const) coins(P(x, 4.7, z));
+  L.goals.push({
+    id: 'benvinguda', kind: 'monedes', n: 10, nom: 'Benvingudes!', zone: 'placa', who: 'tots',
+    pista: 'Recull 10 llumetes a la plaça', at: P(0, 5.6, 3.9), route: [],
+  });
+  L.goals.push({
+    id: 'germanes', kind: 'germanes', nom: 'La porta de les germanes', zone: 'placa', who: 'tots',
+    pista: 'Puja a una rajola i la teva germana pujarà a l’altra', at: P(-9.5, 4, 7.5),
+    plates: [P(-12, 4, 5), P(-7, 4, 5)], route: [],
+  });
+  L.goals.push({
+    id: 'arc', kind: 'arc', need: 15, nom: 'El gran arc', zone: 'placa', who: 'tots',
+    pista: 'Aconsegueix 15 estrelles i obre la gran festa', at: P(0, 4, -8.5), route: [],
+  });
+
+  // surprise blocks, and a way through the air with a short cut for double jumps
+  bloc(-3.6, 9.6, 'llumetes');
+  bloc(-2.6, 9.6, 'bombolles');
+  bloc(8.6, -2, 'llumetes');
+  {
+    const y0 = H(18, 13);
+    const sky = { th: 0.6 };
+    box(18, y0 + 1.3, 13, 2.8, 2.8, 'joc', { ...sky, color: '#FFD83D' });
+    box(21.6, y0 + 2.5, 15.4, 2.8, 2.8, 'joc', { ...sky, color: '#49C3DC' });
+    const lift = box(25, y0 + 2.7, 17.8, 3, 3, 'joc', { ...sky, color: '#FF7FB2', dynamic: true });
+    L.motions.push({ solid: lift, kind: 'line', a: P(25, y0 + 0.35, 17.8), b: P(25, y0 + 6.2, 17.8), period: 9, phase: 0 });
+    box(28.8, y0 + 6.2, 19.4, 3.2, 3.2, 'joc', { ...sky, color: '#8D6BE0' });
+    const raft = box(29, y0 + 6.2, 23.2, 3, 3, 'joc', { ...sky, color: '#52C46A', dynamic: true });
+    L.motions.push({ solid: raft, kind: 'line', a: P(29, y0 + 6.2, 23), b: P(29, y0 + 6.2, 27.6), period: 7, phase: 0.2 });
+    cyl(29, y0 + 6.6, 31.8, 2.4, 'nuvol', { th: 0.6 });
+    // short cut
+    cyl(23.4, y0 + 4.6, 12.4, 0.95, 'nuvol', { th: 0.5 });
+    cyl(26.9, y0 + 6.4, 14.4, 0.95, 'nuvol', { th: 0.5 });
+    coins(P(18, y0 + 2, 13), P(21.6, y0 + 3.2, 15.4), P(23.4, y0 + 5.3, 12.4), P(26.9, y0 + 7.1, 14.4), P(28.8, y0 + 6.9, 19.4));
+    bloc(28.8, 19.4, 'sabates', 2.2, y0 + 6.2);
+    L.goals.push({
+      id: 'cel', kind: 'punt', nom: 'El camí del cel', zone: 'placa', who: 'tots', pista: 'Puja per les plataformes que es mouen, a l’est de la plaça',
+      at: P(29, y0 + 7.6, 32), route: [P(15.6, H(15.6, 11), 11), P(18, y0 + 1.3, 13), P(21.6, y0 + 2.5, 15.4), P(25, y0 + 2.4, 17.8), P(25, y0 + 6.9, 17.8), P(28.8, y0 + 6.2, 19.4), P(29, y0 + 6.2, 24.8), P(29, y0 + 6.6, 31.8)],
+    });
+  }
+
+  // =============================================================== PLATJA
+  line(0, 16, 0, 40, 9);
+  van('platja', 'La platja', 7, 37, -1.2);
+  // pier
+  for (let i = 0; i < 9; i++) box(0, 1.05, 50 + i * 4, 3.2, 4.02, 'fusta', { th: 0.35 });
+  box(0, 1.05, 87.5, 9, 7, 'fusta', { th: 0.35 });
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) prop('pal', s * 1.5, 52 + i * 4, 0, 1, 1.05);
+  prop('fanal', -4, 90.2, 2.4, 1, 1.05);
+  prop('barca', 7.6, 84, 0.2, 1, -0.12);
+  wall(7.6, 84, -1, 0.42, 0.85, 2.1, { yaw: 0.2 });
+  prop('barca', -14, 66, 1.1, 1, -0.12);
+  wall(-14, 66, -1, 0.42, 0.85, 2.1, { yaw: 1.1 });
+  line(0, 56, 0, 82, 7);
+  // treasure islet
+  prop('palmera', -31.5, 93, 0.5, 1.05);
+  post(-31.5, 93, 0, 5, 0.3);
+  prop('roca1', -27, 95, 1, 0.8);
+  const step1 = cyl(-10, 0.35, 88, 1.4, 'joc', { th: 0.5, color: '#FF7FB2', dynamic: true });
+  const step2 = cyl(-16, 0.35, 90, 1.4, 'joc', { th: 0.5, color: '#FFD83D', dynamic: true });
+  const step3 = cyl(-22, 0.35, 91, 1.4, 'joc', { th: 0.5, color: '#49C3DC', dynamic: true });
+  [step1, step2, step3].forEach((s, i) => L.motions.push({ solid: s, kind: 'bob', a: P(s.x, 0.35, s.z), b: P(0, 0.12, 0), period: 3, phase: i * 0.3 }));
+  L.goals.push({
+    id: 'tresor', kind: 'punt', nom: 'L’illa del tresor', zone: 'platja', who: 'tots', pista: 'Salta pels flotadors o ves-hi nedant',
+    at: P(-29, H(-29, 90) + 1, 90), route: [P(0, 1.05, 56), P(0, 1.05, 86), P(-3.8, 1.05, 87.5), P(-10, 0.35, 88), P(-16, 0.35, 90), P(-22, 0.35, 91), P(-29, H(-29, 90), 90)],
+  });
+  // buoy race
+  const buoys: [number, number][] = [[7, 90], [12.5, 91.5], [18, 90], [23.5, 92], [29, 89.5], [34, 85.5], [36, 79.5], [33.5, 73.5], [30, 68]];
+  const cols = ['#FF7FB2', '#FFD83D', '#49C3DC', '#8D6BE0', '#52C46A'];
+  buoys.forEach(([x, z], i) => {
+    const s = cyl(x, 0.45, z, 1.45, 'joc', { th: 0.5, color: cols[i % 5]!, dynamic: true });
+    L.motions.push({ solid: s, kind: 'bob', a: P(x, 0.45, z), b: P(0, 0.14, 0), period: 2.6, phase: i * 0.21 });
+  });
+  L.goals.push({
+    id: 'boies', kind: 'cursa', nom: 'La cursa de les boies', zone: 'platja', who: 'mir', pista: 'Al final del moll, salta de boia en boia',
+    at: P(2.6, 1.05, 87.5), yaw: Math.PI / 2, rings: [...buoys.map(([x, z]) => P(x, 1.75, z)), P(28, 1.6, 57)], or: 17, plata: 26,
+    route: [P(2.6, 1.05, 87.5), P(4.2, 1.05, 89), ...buoys.map(([x, z]) => P(x, 0.45, z)), P(28, H(28, 57), 57)],
+  });
+  const sandRings: [number, number][] = [[-14, 50], [-24, 53], [-34, 50], [-37, 42], [-30, 33], [-18, 34], [-9, 40]];
+  L.goals.push({
+    id: 'sorra', kind: 'cursa', nom: 'La cursa de la sorra', zone: 'platja', who: 'mar', pista: 'Segueix les anelles per la platja',
+    at: P(-6, H(-6, 47), 47), yaw: -Math.PI / 2, rings: [...sandRings.map(([x, z]) => P(x, H(x, z) + 1.3, z)), P(-3, H(-3, 45) + 1.3, 45)], or: 21, plata: 32,
+    route: [[-6, 47] as [number, number], ...sandRings, [-3, 45] as [number, number]].map(([x, z]) => P(x, H(x, z), z)),
+  });
+  // sand castle sequence and shapes
+  prop('castell', -26, 43, 0, 1.25, 1.6);
+  post(-26, 43, 1.6, 4, 1.45, false);
+  L.goals.push({
+    id: 'castell', kind: 'simon', nom: 'La música del castell', zone: 'platja', who: 'mar', pista: 'Mira els colors i repeteix-los trepitjant',
+    at: P(-26, 1.6, 43), r: 4.6, tiles: ringTiles(-26, 43, 1.6, 4, 4.6, 'simon', Math.PI / 4), route: [],
+  });
+  L.goals.push({
+    id: 'formes', kind: 'formes', nom: 'Les formes de la sorra', zone: 'platja', who: 'mar', pista: 'Trepitja la forma que surt al cartell',
+    at: P(25, 1.6, 43), r: 4.4, tiles: ringTiles(25, 43, 1.6, 5, 4.4, 'formes'), route: [],
+  });
+  L.goals.push({ id: 'quizPlatja', kind: 'quiz', nom: 'Preguntes de mar', zone: 'platja', who: 'tots', pista: 'Parla amb el tòtem de la platja', at: P(11, H(11, 45), 45), yaw: 0.3, route: [] });
+  totem(11, 45);
+  // lighthouse
+  const fx = -62;
+  const fz = 60;
+  prop('far', fx, fz, 0.9, 1, 3);
+  post(fx, fz, 3, 3.6, 2.9, false);
+  post(fx, fz, 3, 15.6, 2.2, false);
+  post(fx, fz, 15.5, 16.28, 2.6, false);
+  post(fx, fz, 16.2, 19.5, 1.2, false);
+  const farRoute: Point[] = [P(-54, H(-54, 57), 57)];
+  for (let i = 0; i < 8; i++) {
+    const a = 1.75 + i * 1.02;
+    const x = fx + Math.sin(a) * 3.75;
+    const z = fz + Math.cos(a) * 3.75;
+    const y = 4.4 + i * 1.5;
+    box(x, y, z, 2.0, 1.7, 'fusta', { yaw: a, th: 0.3 });
+    farRoute.push(P(x, y, z));
+    coins(P(x, y + 0.7, z));
+  }
+  const fa = 1.75 + 7.75 * 1.02;
+  farRoute.push(P(fx + Math.sin(fa) * 1.95, 16.28, fz + Math.cos(fa) * 1.95));
+  L.goals.push({ id: 'far', kind: 'punt', nom: 'Dalt del far', zone: 'platja', who: 'mir', pista: 'Puja per la passarel·la del far', at: P(fx + Math.sin(fa + 0.9) * 1.95, 17.2, fz + Math.cos(fa + 0.9) * 1.95), route: farRoute });
+  // beach decoration
+  for (const [x, z, a, s] of [[-12, 40, 0, 1], [15, 53, 1, 0.95], [-42, 46, 2, 1.1], [38, 45, 3, 1], [44, 38, 1.4, 1.05], [-6, 33, 4, 0.9], [18, 34, 2, 1], [-50, 48, 5, 1]] as const) {
+    prop('palmera', x, z, a, s);
+    post(x, z, H(x, z), H(x, z) + 4.5, 0.28);
+  }
+  for (const [x, z, a] of [[-16, 45, 0.3], [18, 48, -0.4], [34, 51, 0.8], [-40, 52, -0.2]] as const) {
+    prop('parasol', x, z, a);
+    post(x, z, H(x, z), H(x, z) + 1.6, 0.06);
+    prop('tovallola', x + 1.2, z + 0.4, a + 0.2);
+  }
+  prop('pilota', 14, 49, 0);
+  prop('pilota', -19, 51, 1);
+  for (const [x, z, s] of [[-46, 50, 1.1], [-44, 48.5, 0.7], [42, 52, 1], [47, 44, 1.2]] as const) {
+    prop('roca2', x, z, x, s);
+    post(x, z, H(x, z) - 1, H(x, z) + 1.1 * s, 1.0 * s, false);
+  }
+  L.friends.push(
+    { id: 'cranc', nom: 'el Cranc', x: -47.5, z: 47, y: H(-47.5, 47), yaw: 0.5, zone: 'platja', route: [] },
+    { id: 'tortuga', nom: 'la Tortuga', x: 40, z: 49.5, y: H(40, 49.5), yaw: -0.8, zone: 'platja', route: [] },
+    { id: 'gavina', nom: 'la Gavina', x: 38.6, z: 87, y: 0.62, yaw: -2, zone: 'platja', route: [P(34, 0.45, 85.5), P(38.6, 0.62, 87)] },
+  );
+  bloc(-3, 37, 'llumetes');
+  bloc(3.2, 41, 'bombolles');
+  bloc(0.9, 78, 'sabates');
+  const nest = cyl(38.6, 0.62, 87, 1.5, 'joc', { th: 0.6, color: '#FFFAF2', dynamic: true });
+  L.motions.push({ solid: nest, kind: 'bob', a: P(38.6, 0.62, 87), b: P(0, 0.1, 0), period: 3.4, phase: 0 });
+
+  // =============================================================== PIRINEU
+  line(-1, -16, -20, -40, 8);
+  const cx = -36;
+  const cz = -60;
+  prop('cabana', cx, cz, 0, 1, 9);
+  wall(cx, cz - 0.7, 9, 12.3, 4.25, 2.85);
+  wall(cx, cz + 3.25, 8.6, 9.34, 4.7, 1.2);
+  for (const s of [-1, 1]) {
+    wall(cx + s * 4.1, cz + 3.15, 9.3, 10.4, 0.12, 1.05);
+    wall(cx + s * 3.75, cz + 4.15, 9.3, 10.4, 0.48, 0.12);
+    wall(cx + s * 2.6, cz + 0.65, 12.35, 9 + 5.95 - 2.6 * 0.495, 2.6, 4.68, { sx: -s * 0.495, surf: 'pedra' });
+  }
+  for (const x of [-4.1, 0.6, 4.1]) post(cx + x, cz + 4.15, 9, 12.4, 0.14);
+  wall(cx + 2.6, cz - 1.6, 13, 15.3, 0.45, 0.45);
+  van('pirineu', 'El Pirineu', -21, -52, -2.0);
+  mushroom(cx + 7.6, cz + 1.5, 5.2, 1);
+  L.friends.push({ id: 'gat', nom: 'el Gat', x: cx + 0.9, z: cz + 3, y: 14.5, yaw: 0.2, zone: 'pirineu', route: [P(cx + 7.6, 10, cz + 1.5), P(cx + 3.4, 13.2, cz + 1.5), P(cx + 0.9, 14.5, cz + 3)] });
+  L.goals.push({ id: 'quizPirineu', kind: 'quiz', nom: 'Preguntes de muntanya', zone: 'pirineu', who: 'tots', pista: 'Parla amb el tòtem de la cabana', at: P(-27, 9, -57), yaw: 0.4, route: [] });
+  totem(-27, -57);
+  const meadow: [number, number][] = [[-29, -42.5], [-37, -42.5], [-43.5, -47.5], [-40, -52], [-32, -49.5], [-26, -47]];
+  L.goals.push({
+    id: 'prat', kind: 'cursa', nom: 'La cursa del prat', zone: 'pirineu', who: 'mar', pista: 'Una volta pel prat de la cabana',
+    at: P(-22, 9, -44), yaw: -Math.PI / 2, rings: [...meadow, [-21, -46.5] as [number, number]].map(([x, z]) => P(x, 10.3, z)), or: 14, plata: 22,
+    route: [[-22, -44] as [number, number], ...meadow, [-21, -46.5] as [number, number]].map(([x, z]) => P(x, 9, z)),
+  });
+  for (const [x, z, a] of [[-46, -44, 0.6], [-47.3, -48, 1.4], [-34, -39.5, 0], [-37, -39.6, 0.05]] as const) {
+    prop('tanca', x, z, a);
+    wall(x, z, H(x, z), H(x, z) + 0.95, 1.1, 0.1, { yaw: a, thin: true });
+  }
+  // crates
+  const crate = (x: number, z: number) => w.add(makeSolid({ x, z, y0: 10, y1: 11.3, hw: 0.65, hd: 0.65, dynamic: true, surf: 'fusta', tag: 'caixa' }));
+  for (const [x, z, a] of [[1.2, -57.5, 0.5], [4.6, -59.6, 0.2], [11.4, -59.6, -0.2], [14.8, -57.5, -0.5]] as const) {
+    prop('tanca', x, z, a, 1, 10);
+    wall(x, z, 10, 10.95, 1.1, 0.1, { yaw: a, thin: true });
+  }
+  L.goals.push({
+    id: 'caixes', kind: 'caixes', nom: 'Les caixes que pesen', zone: 'pirineu', who: 'mir', pista: 'Empeny les caixes fins a les rajoles',
+    at: P(8, 10, -56.5), crates: [crate(5, -47.5), crate(11.5, -50.5)], plates: [P(4, 10, -53), P(12, 10, -53)], box: [1.5, -55, 14.5, -45], reset: P(14.5, 10, -43.5), route: [],
+  });
+  // waterfall ledge
+  box(27.6, 11.5, -57.6, 2.4, 2.0, 'pedra', { th: 1.6, oneWay: false });
+  box(28.0, 13.0, -60.6, 2.4, 2.0, 'pedra', { th: 3.2, oneWay: false });
+  box(32, 14.4, -61.9, 4.2, 2.2, 'pedra', { th: 5, oneWay: false });
+  L.goals.push({
+    id: 'cascada', kind: 'punt', nom: 'Darrere la cascada', zone: 'pirineu', who: 'tots', pista: 'Hi ha alguna cosa que brilla darrere l’aigua',
+    at: P(32, 15.4, -61.9), route: [P(27, 10, -53), P(27.6, 11.5, -57.6), P(28.0, 13.0, -60.6), P(32, 14.4, -61.9)],
+  });
+  line(40, -51, 53, -60, 5);
+  line(54, -67, 42, -76, 5);
+  // hanging bridge
+  const bA = P(24.4, 20, -74.6);
+  const bB = P(4.2, 20, -79.2);
+  const bn = 16;
+  const byaw = Math.atan2(-(bB.z - bA.z), bB.x - bA.x);
+  const bridge: Point[] = [];
+  for (let i = 0; i <= bn; i++) {
+    const t = i / bn;
+    const y = 20.05 - 1.25 * Math.sin(Math.PI * t);
+    const x = bA.x + (bB.x - bA.x) * t;
+    const z = bA.z + (bB.z - bA.z) * t;
+    bridge.push(P(x, y, z));
+    box(x, y, z, 1.34, 2.4, 'fusta', { yaw: byaw, th: 0.16, tag: 'pont' });
+    if (i % 3 === 1) coins(P(x, y + 0.7, z));
+  }
+  L.friends.push({ id: 'marmota', nom: 'la Marmota', x: 15.5, z: -82, y: H(15.5, -82), yaw: 0.2, zone: 'pirineu', route: [] });
+  L.goals.push({
+    id: 'muntanya', kind: 'cursa', nom: 'La contrarellotge del Pirineu', zone: 'pirineu', who: 'mir', pista: 'De la bassa fins a l’altra banda del pont penjant',
+    at: P(24, 10, -47.5), yaw: Math.PI / 2,
+    rings: [P(32, 11.3, -48), P(41, H(41, -51) + 1.3, -51), P(50.5, H(50.5, -56) + 1.3, -56), P(54, H(54, -66) + 1.3, -66), P(47, H(47, -75.5) + 1.3, -75.5), P(35, 21.3, -75.5), bridge[4]!, bridge[11]!, P(-1, 21.3, -80)].map((p, i) => (i === 6 || i === 7 ? P(p.x, p.y + 1.3, p.z) : p)),
+    or: 19, plata: 28,
+    route: [P(24, 10, -47.5), P(32, 10, -48), P(41, H(41, -51), -51), P(50.5, H(50.5, -56), -56), P(54, H(54, -66), -66), P(47, H(47, -75.5), -75.5), P(35, 20, -75.5), P(25, 20, -74.6), bridge[8]!, P(3.4, 20, -79.4), P(-1, 20, -80)],
+  });
+  // summit
+  const climb: [number, number, number][] = [[-4, 21.7, -88.5], [-8.2, 23.7, -91], [-12.4, 25.7, -93.4], [-8.6, 27.6, -96], [-12.6, 29.5, -98.4]];
+  climb.forEach(([x, y, z]) => {
+    box(x, y, z, 2.7, 2.5, 'pedra', { th: 0.65 });
+    coins(P(x, y + 0.7, z));
+  });
+  L.goals.push({
+    id: 'cim', kind: 'punt', nom: 'El cim nevat', zone: 'pirineu', who: 'mir', pista: 'Creua el pont penjant i escala fins al cim',
+    at: P(-14, 32, -109), route: [P(-3, 20, -81), P(-3.4, 20, -86), ...climb.map(([x, y, z]) => P(x, y, z)), P(-13.6, 31, -103), P(-14, 31, -109)],
+  });
+  prop('banderola', -11, -110, -0.6, 1.1, 31);
+  L.friends.push({ id: 'isard', nom: 'l’Isard', x: -18.5, z: -106, y: 31, yaw: 0.9, zone: 'pirineu', route: [] });
+  bloc(-25.6, -48.6, 'llumetes');
+  bloc(-24.6, -48.6, 'sabates');
+  bloc(0.8, -85, 'llumetes');
+  bloc(-44, -10, 'bombolles');
+  // forest
+  line(-16, -1, -48, -13, 8);
+  const flowers = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2 + 0.5;
+    const x = -58 + Math.sin(a) * 6.6;
+    const z = -20 + Math.cos(a) * 6.6;
+    return P(x, H(x, z), z);
+  });
+  L.goals.push({
+    id: 'flors', kind: 'flors', nom: 'El bosc de les flors de llum', zone: 'pirineu', who: 'mar', pista: 'Encén les cinc flors amb la llum de la Martina',
+    at: P(-58, 7.6, -20), flowers, route: [],
+  });
+  // the tree house of the concept art, between the square and the forest
+  {
+    const [tx, tz, yaw] = [-25, -14, 1.06];
+    const y = H(tx, tz);
+    const at = (r: number, f: number) => [tx + Math.cos(yaw) * r + Math.sin(yaw) * f, tz - Math.sin(yaw) * r + Math.cos(yaw) * f] as const;
+    prop('casarbre', tx, tz, yaw, 1, y);
+    post(tx, tz, y - 0.4, y + 3, 0.8, false);
+    const deck = at(0, 0.1);
+    w.add(makeSolid({ x: deck[0], z: deck[1], y0: y + 2.85, y1: y + 3.2, hw: 2.6, hd: 2.35, surf: 'fusta', oneWay: true, thin: true }, yaw));
+    const house = at(0, -0.55);
+    wall(house[0], house[1], y + 3.2, y + 6.1, 1.55, 1.2, { yaw });
+    for (const [r, f, up] of [[4.6, 4.6, 0.75], [4.4, 2.9, 1.55], [3.5, 1.7, 2.4]] as const) {
+      const [x, z] = at(r, f);
+      box(x, y + up, z, 1.5, 1.5, 'fusta', { yaw, th: 0.3 });
+      coins(P(x, y + up + 0.7, z));
+    }
+    for (const [r, f] of [[1.9, 1.7], [0.6, 1.75], [-0.8, 1.75], [-2, 1.6], [-2, -0.6], [2, -0.6]] as const) {
+      const [x, z] = at(r, f);
+      coins(P(x, y + 3.9, z));
+    }
+  }
+  mushroom(-64, -28, 5.4, 1);
+  mushroom(-50, -29, 3.6, 0.8);
+  box(-69, 11.2, -31, 4, 4, 'fusta', { th: 0.4 });
+  L.friends.push({ id: 'mussol', nom: 'el Mussol', x: -69.6, z: -31.6, y: 11.2, yaw: 0.8, zone: 'pirineu', route: [P(-62, H(-62, -25), -25), P(-64, H(-64, -28) + 1, -28), P(-69, 11.2, -31)] });
+
+  // =============================================================== ILLES
+  for (let i = 0; i < 9; i++) box(36.6 + i * 2.02, 4.1 + i * 0.235, 0, 2.04, 3.0, 'fusta', { th: 0.35 });
+  line(18, 0, 50, 0, 8);
+  const island = (x: number, y: number, z: number, r: number) => cyl(x, y, z, r, 'illa', { th: 3.2 });
+  island(62, 6, 0, 9);
+  van('illes', 'Les illes', 66, -4.6, -0.7, 6);
+  L.goals.push({ id: 'quizIlles', kind: 'quiz', nom: 'Preguntes de viatge', zone: 'illes', who: 'tots', pista: 'Parla amb el tòtem de les illes', at: P(57, 6, -4.5), yaw: 0.5, route: [] });
+  totem(57, -4.5, 6);
+  // B: numbers
+  cyl(62, 6.2, 11.4, 1.5, 'joc', { color: '#FFD83D' });
+  cyl(62, 6.4, 15.8, 1.5, 'joc', { color: '#49C3DC' });
+  coins(P(62, 6.9, 11.4), P(62, 7.1, 15.8));
+  island(62, 6.6, 26, 7.2);
+  L.goals.push({
+    id: 'nombres', kind: 'ordre', nom: 'Compta i salta', zone: 'illes', who: 'mar', pista: 'Trepitja els nombres en ordre, de l’1 al 5',
+    at: P(62, 6.6, 26), r: 4.5, tiles: ringTiles(62, 26, 6.6, 5, 4.5, 'ordre'), route: [P(62, 6, 4), P(62, 6, 8), P(62, 6.2, 11.4), P(62, 6.4, 15.8), P(62, 6.6, 21)],
+  });
+  const clouds: [number, number, number][] = [[72.2, 7.2, 27.6], [77.4, 7.9, 29.6], [82.6, 8.6, 31.6]];
+  clouds.forEach(([x, y, z]) => {
+    cyl(x, y, z, 2.0, 'nuvol', { th: 0.6 });
+    coins(P(x, y + 0.7, z));
+  });
+  island(92, 9.4, 34, 6.2);
+  L.goals.push({ id: 'nuvols', kind: 'punt', nom: 'El camí dels núvols', zone: 'illes', who: 'mar', pista: 'Mantén premut el salt per flotar entre els núvols', at: P(94, 10.4, 36), route: [P(67, 6.6, 27), P(68.6, 6.6, 27.2), ...clouds.map(([x, y, z]) => P(x, y, z)), P(88.5, 9.4, 33), P(94, 9.4, 36)] });
+  L.friends.push({ id: 'lloro', nom: 'el Lloro', x: 91, z: 38, y: 9.4, yaw: 2.6, zone: 'illes', route: [] });
+  L.goals.push({
+    id: 'cursaNuvols', kind: 'cursa', nom: 'La cursa dels núvols', zone: 'illes', who: 'mar', pista: 'Passa per les anelles de núvol en núvol',
+    at: P(66.4, 6.6, 23.4), yaw: 1.2, rings: [...clouds.map(([x, y, z]) => P(x, y + 1.5, z)), P(89.5, 10.7, 33)], or: 9, plata: 16,
+    route: [P(66.4, 6.6, 23.4), P(68.4, 6.6, 27), ...clouds.map(([x, y, z]) => P(x, y, z)), P(89.5, 9.4, 33)],
+  });
+  // A -> D: gears
+  const gears: [number, number, number][] = [[74.8, 6.4, 0], [81.8, 7.3, -1], [88.8, 8.2, 0]];
+  gears.forEach(([x, y, z], i) => {
+    const s = cyl(x, y, z, 2.95, 'engranatge', { th: 0.6, dynamic: true });
+    L.motions.push({ solid: s, kind: 'spin', a: P(x, y, z), b: P(0, i % 2 ? -0.45 : 0.45, 0), period: 1, phase: 0 });
+    coins(P(x, y + 0.7, z));
+  });
+  island(99, 8.9, 0, 6.4);
+  L.goals.push({ id: 'engranatges', kind: 'punt', nom: 'El pont dels engranatges', zone: 'illes', who: 'tots', pista: 'Creua els engranatges que giren', at: P(101, 9.9, 1), route: [P(68, 6, 0), P(70.4, 6, 0), ...gears.map(([x, y, z]) => P(x, y, z)), P(94.4, 8.9, 0), P(101, 8.9, 1)] });
+  // D -> C
+  for (const [x, y, z, c] of [[98.4, 9.1, 9.6, '#FF7FB2'], [97.2, 9.3, 15.2, '#8D6BE0'], [95.2, 9.4, 20.8, '#FFD83D'], [93.6, 9.4, 25.4, '#49C3DC']] as const) {
+    cyl(x, y, z, 1.6, 'joc', { color: c });
+    coins(P(x, y + 0.7, z));
+  }
+  // D -> E: moving platforms
+  const m1 = box(99, 9.2, -11, 3.2, 3.2, 'joc', { th: 0.6, color: '#49C3DC', dynamic: true });
+  L.motions.push({ solid: m1, kind: 'line', a: P(99, 9.2, -9.2), b: P(99, 9.6, -13), period: 6, phase: 0 });
+  const m2 = box(99, 10, -18.4, 3.2, 3.2, 'joc', { th: 0.6, color: '#FF7FB2', dynamic: true });
+  L.motions.push({ solid: m2, kind: 'line', a: P(99, 9.4, -18.2), b: P(99, 12.2, -18.2), period: 7, phase: 0.25 });
+  island(99, 12, -30, 7.4);
+  L.goals.push({
+    id: 'llums', kind: 'llums', nom: 'Els llums del temple', zone: 'illes', who: 'mir', pista: 'Encén-los tots: cada rajola canvia també les del costat',
+    at: P(99, 12, -30), r: 4.5, tiles: ringTiles(99, -30, 12, 5, 4.5, 'llums'), route: [P(99, 8.9, -4), P(99, 8.9, -5.8), P(99, 9.4, -11), P(99, 11, -18.2), P(99, 12, -24)],
+  });
+  // A -> F: tower
+  cyl(62, 6.6, -12.2, 1.6, 'joc', { color: '#8D6BE0' });
+  cyl(62, 7.2, -17, 1.6, 'joc', { color: '#FF7FB2' });
+  coins(P(62, 7.3, -12.2), P(62, 7.9, -17));
+  island(62, 8, -28, 7.2);
+  cyl(62, 23.6, -28, 1.7, 'pedra', { th: 15.6, oneWay: false, color: '#D9C8E8' });
+  const tower: Point[] = [P(62, 6, -6), P(62, 6, -7.8), P(62, 6.6, -12.2), P(62, 7.2, -17), P(62, 8, -23)];
+  for (let i = 0; i < 6; i++) {
+    const a = 0.5 + i * 1.12;
+    const x = 62 + Math.sin(a) * 3.3;
+    const z = -28 + Math.cos(a) * 3.3;
+    const y = 10.4 + i * 2.35;
+    box(x, y, z, 2.3, 2.0, 'joc', { yaw: a, th: 0.45, color: cols[i % 5]! });
+    tower.push(P(x, y, z));
+    coins(P(x, y + 0.7, z));
+  }
+  cyl(62, 24.2, -28, 3.0, 'joc', { th: 0.6, color: '#FFFAF2' });
+  tower.push(P(62 + Math.sin(0.5 + 5.9 * 1.12) * 1.8, 24.2, -28 + Math.cos(0.5 + 5.9 * 1.12) * 1.8));
+  L.goals.push({ id: 'torre', kind: 'punt', nom: 'La torre del vent', zone: 'illes', who: 'mir', pista: 'Puja la torre amb el salt doble de la Mireia', at: P(60.6, 25.2, -29.2), route: tower });
+  const wind = [P(62, 24.0, -19), P(62, 20.6, -10), P(62, 17.2, -1), P(62, 13.8, 8), P(62, 10.6, 16.5), P(62, 7.9, 22.6)];
+  L.goals.push({
+    id: 'vent', kind: 'cursa', nom: 'La cursa del vent', zone: 'illes', who: 'mir', pista: 'Des de dalt de la torre, planeja amb el barret',
+    at: P(62.6, 24.2, -26.4), yaw: 0, rings: wind, or: 9, plata: 14, route: [P(62.6, 24.2, -26.4), P(62, 6.6, 22.6)],
+  });
+  // hooks to the frog nest
+  L.hooks.push(P(54.5, 13.5, -33.5), P(48.5, 16, -37.5));
+  cyl(44, 14, -42, 2.6, 'illa', { th: 2.2 });
+  L.friends.push({ id: 'granota', nom: 'la Granota', x: 43.6, z: -42.6, y: 14, yaw: 0.8, zone: 'illes', route: [] });
+
+  bloc(60, 3.5, 'llumetes');
+  bloc(99, -3.4, 'sabates');
+
+  // =============================================================== KARTS
+  box(88.6, 9.62, 43, 3, 7, 'fusta', { th: 0.35 });
+  for (const def of PISTES) {
+    const road = new Road(def);
+    road.build(w);
+    L.roads.push(road);
+    L.goals.push({ id: def.id, kind: 'kart', nom: def.nom, zone: def.zone, who: 'tots', pista: def.pista, at: def.at, route: def.route, road, def });
+    // lamps, palms or snowy pines along the pavement, never on the side of the start
+    const what = { sorra: ['palmera', 'fanal'], neu: ['pineu', 'fanal'], nuvol: ['fanal', 'flor'] }[def.tema];
+    for (let k = 1; k * 13 < road.len - 8; k++) {
+      const side = k % 2 ? 1 : -1;
+      const p = road.at(k * 13, side * (road.hw + 1.05));
+      const a = what[(k >> 1) % 2]!;
+      prop(a, p.x, p.z, p.yaw - (side * Math.PI) / 2, a === 'pineu' ? 0.5 : a === 'palmera' ? 0.72 : a === 'flor' ? 2.4 : 1, p.y);
+    }
+  }
+  for (const [x, z, yaw] of [[12.2, 9.2, -2.2], [-9, 38, 0.4], [-25.5, -40, 2.6]] as const) L.karts.push({ x, y: H(x, z), z, yaw });
+
+  scatter(L, terrain, w, prop, post);
+  return L;
+}
+
+/** Trees, rocks, bushes. Everything keeps away from paths, solids and goals. */
+function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string, x: number, z: number, yaw?: number, s?: number) => void, post: (x: number, z: number, y0: number, y1: number, r: number, thin?: boolean) => Solid) {
+  const r = rng(2026);
+  const keep: { x: number; z: number; r: number }[] = [];
+  for (const g of L.goals) {
+    keep.push({ x: g.at.x, z: g.at.z, r: g.kind === 'punt' ? 3 : 6.5 });
+    if (g.kind === 'cursa') for (const p of g.rings) keep.push({ x: p.x, z: p.z, r: 3 });
+    for (const p of g.route) keep.push({ x: p.x, z: p.z, r: 2 });
+  }
+  for (const f of L.friends) keep.push({ x: f.x, z: f.z, r: 2.2 });
+  for (const s of L.stops) keep.push({ x: s.x, z: s.z, r: 5 });
+  for (const k of L.karts) keep.push({ x: k.x, z: k.z, r: 4 });
+  for (const c of L.coins) keep.push({ x: c.x, z: c.z, r: 1.5 });
+  const slope = (x: number, z: number) => hyp(terrain.heightAt(x + 1, z) - terrain.heightAt(x - 1, z), terrain.heightAt(x, z + 1) - terrain.heightAt(x, z - 1)) / 2;
+  let placed = 0;
+  for (let i = 0; i < 5200 && placed < 430; i++) {
+    const x = (r() - 0.5) * 210;
+    const z = (r() - 0.5) * 226 - 4;
+    const h = terrain.heightAt(x, z);
+    const zone = zoneAt(x, z);
+    if (h < 2.4 || zone === 'illes' || hyp(x, z) < 17) continue;
+    if (slope(x, z) > 0.75) continue;
+    const p = nearestPath(x, z);
+    if (p.d < p.w + 1.8) continue;
+    if (keep.some((k) => (k.x - x) ** 2 + (k.z - z) ** 2 < k.r * k.r)) continue;
+    if (L.roads.some((q) => { const l = q.find(x, z); return !!l && l.d < q.hw + 4; })) continue;
+    if (w.query(x, z, 1.6).some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < (Math.max(s.hw, s.hd) + 1.9) ** 2)) continue;
+    const pick = r();
+    const yaw = r() * 6.28;
+    const s = 0.8 + r() * 0.5;
+    placed++;
+    if (zone === 'pirineu') {
+      if (pick < 0.62) {
+        prop(h > 21 ? 'pineu' : 'pi', x, z, yaw, s * 1.05);
+        post(x, z, h, h + 4 * s, 0.26 * s);
+      } else if (pick < 0.75 && h < 14) {
+        prop('arbre', x, z, yaw, s);
+        post(x, z, h, h + 3 * s, 0.24 * s);
+      } else if (pick < 0.86) {
+        prop(pick < 0.8 ? 'roca1' : 'roca2', x, z, yaw, s);
+        post(x, z, h - 1, h + 0.75 * s, 0.85 * s, false);
+      } else if (h < 20) prop('arbust', x, z, yaw, s);
+    } else if (pick < 0.35) {
+      prop('arbre', x, z, yaw, s);
+      post(x, z, h, h + 3 * s, 0.24 * s);
+    } else if (pick < 0.6) {
+      prop('pi', x, z, yaw, s);
+      post(x, z, h, h + 4 * s, 0.26 * s);
+    } else if (pick < 0.85) prop('arbust', x, z, yaw, s);
+    else {
+      prop('roca1', x, z, yaw, s);
+      post(x, z, h - 1, h + 0.75 * s, 0.85 * s, false);
+    }
+  }
+}

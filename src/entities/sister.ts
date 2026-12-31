@@ -1,0 +1,474 @@
+/** Look and animation of a sister. Every pose is procedural and blended, no clips to download. */
+import * as THREE from 'three';
+import { damp } from '../engine/math.ts';
+import { merge, plain, type Assets } from '../engine/assets.ts';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import type { Mover, Sis } from './control.ts';
+
+type J = 'hips' | 'torso' | 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'legL' | 'legR' | 'shinL' | 'shinR';
+const JOINTS: J[] = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'];
+type Pose = Record<J, [number, number, number]>;
+const pose = () => Object.fromEntries(JOINTS.map((j) => [j, [0, 0, 0]])) as unknown as Pose;
+const set = (v: [number, number, number], x: number, y: number, z: number) => {
+  v[0] = x;
+  v[1] = y;
+  v[2] = z;
+};
+/** a = adventure (concept art), e = summer, m = mountain */
+export type Outfit = 'a' | 'e' | 'm';
+export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny';
+
+export class SisterView {
+  readonly root = new THREE.Group();
+  /** squash and stretch */
+  private readonly body: THREE.Object3D;
+  readonly sis: Sis;
+  private readonly n = {} as Record<J, THREE.Object3D>;
+  private readonly rest = new Map<THREE.Object3D, THREE.Vector3>();
+  private readonly eyes: THREE.Object3D[] = [];
+  private readonly soft: { o: THREE.Object3D; side: number; x: number; z: number; vx: number; vz: number }[] = [];
+  private readonly hat: THREE.Object3D | null;
+  private readonly hatPos = new THREE.Vector3();
+  private readonly outfits = {} as Record<Outfit, THREE.BufferGeometry>;
+  private readonly simple = {} as Record<Outfit, THREE.BufferGeometry>;
+  private worn: Outfit = 'a';
+  private readonly pose: Pose;
+  /** pose wanted in this frame, reused */
+  private readonly next: Pose;
+  private phase = 0;
+  private blink = 2;
+  private squash = 0;
+  private squashV = 0;
+  private glide = 0;
+  private lvx = 0;
+  private lvz = 0;
+  private t = Math.random() * 9;
+  mood: Mood = 'normal';
+  readonly bubble: THREE.Mesh | null;
+  private bubbleK = 0;
+  /** forced bubble (rescue or catching up) */
+  carried = false;
+  /** in a kart: steering -1..1, and arms up */
+  steer = 0;
+  cheer = false;
+  private seat: { y: number; z: number } | null = null;
+  /** Rides on something: she becomes part of it until stand(). */
+  sit(on: THREE.Object3D, y: number, z: number) {
+    on.add(this.root);
+    this.seat = { y: y - this.rest.get(this.n.hips)!.y, z };
+    this.root.visible = true;
+    // the kart always covers part of her: no silhouette
+    this.shade.visible = false;
+  }
+  stand(scene: THREE.Object3D) {
+    if (!this.seat) return;
+    scene.add(this.root);
+    this.seat = null;
+    this.shade.visible = this.isGhost;
+    this.cheer = false;
+  }
+
+  constructor(assets: Assets, sis: Sis, mat: THREE.Material) {
+    this.sis = sis;
+    const src = assets.people.getObjectByName(sis)!;
+    this.body = src.clone(true);
+    this.root.add(this.body);
+    this.body.updateMatrixWorld(true);
+    const get = (n: string) => this.body.getObjectByName(`${sis}_${n}`)!;
+    for (const j of JOINTS) this.n[j] = get(j);
+    this.eyes = [get('eyeL'), get('eyeR')];
+    this.hat = sis === 'mir' ? get('hat') : null;
+    if (this.hat) this.hatPos.copy(this.hat.position);
+
+    for (const j of JOINTS) this.rest.set(this.n[j], this.n[j].position.clone());
+    for (const s of sis === 'mar' ? ['tailL', 'tailR', 'melena'] : ['hairB', 'cua']) this.soft.push({ o: get(s), side: s === 'tailL' ? 1 : s === 'tailR' ? -1 : 0, x: 0, z: 0, vx: 0, vz: 0 });
+    this.pose = pose();
+    this.next = pose();
+    this.skin(mat);
+    this.dress('a');
+
+    const g = new THREE.SphereGeometry(sis === 'mar' ? 0.86 : 1.02, 32, 20);
+    this.bubble = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+        vertexShader: `varying vec3 vN, vV; uniform float uT; void main(){
+          vec3 p = position * (1. + .025 * sin(position.y * 6. + uT * 7.));
+          vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `varying vec3 vN, vV; uniform float uK, uT; void main(){
+          vec3 n = normalize(vN); float f = pow(1. - max(dot(n, normalize(vV)), 0.), 2.2);
+          vec3 c = .62 + .38 * cos(6.28 * (f * 1.1 + n.y * .35 + uT * .12 + vec3(0., .33, .62)));
+          float hl = smoothstep(.93, .97, dot(n, normalize(vec3(-.45, .6, .65))));
+          gl_FragColor = vec4(mix(c, vec3(1.), hl), (f * .75 + .07 + hl * .8) * uK);
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    this.bubble.position.y = sis === 'mar' ? 0.56 : 0.72;
+    this.bubble.renderOrder = 6;
+    this.bubble.visible = false;
+    this.root.add(this.bubble);
+  }
+
+  /**
+   * Turns the articulated model (some thirty small meshes) into a single skinned one: each piece follows
+   * its joint, with a soft passage at elbows and knees, in one draw call instead of thirty.
+   * The three outfits share the vertices and differ only in the index.
+   */
+  private skin(mat: THREE.Material) {
+    const bones: THREE.Object3D[] = [this.body, ...JOINTS.map((j) => this.n[j]), ...this.eyes, ...this.soft.map((h) => h.o)];
+    if (this.hat) bones.push(this.hat);
+    const parts: { g: THREE.BufferGeometry; wear: string }[] = [];
+    const drop: THREE.Object3D[] = [];
+    this.body.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const id = `${o.name} ${o.parent?.name ?? ''}`;
+      const own = (['a', 'e', 'm'] as const).find((k) => id.includes(`__${k}`));
+      let up: THREE.Object3D = o;
+      while (!bones.includes(up)) up = up.parent!;
+      const g = plain(o, o.matrixWorld);
+      const n = g.getAttribute('position').count;
+      const at = new Uint8Array(n * 4);
+      const w = new Uint8Array(n * 4);
+      // elbows and knees: what is close to the joint follows both bones, so sleeves and legs bend without a cut
+      const name = up.name.slice(this.sis.length + 1);
+      const limb = /^(arm|fore|leg|shin)([LR])$/.exec(name);
+      const [a, b] = limb ? (limb[1] === 'arm' || limb[1] === 'fore' ? ['arm', 'fore'] : ['leg', 'shin']) : ['', ''];
+      const from = limb ? bones.indexOf(this.n[`${a}${limb[2]}` as J]) : bones.indexOf(up);
+      const to = limb ? bones.indexOf(this.n[`${b}${limb[2]}` as J]) : 0;
+      const joint = limb ? new THREE.Vector3().setFromMatrixPosition(this.n[`${b}${limb[2]}` as J].matrixWorld).y : -99;
+      const pos = g.getAttribute('position');
+      for (let i = 0; i < n; i++) {
+        const k = Math.round(255 * THREE.MathUtils.smoothstep(joint - pos.getY(i), -0.034, 0.034));
+        at[i * 4] = from;
+        at[i * 4 + 1] = to;
+        w[i * 4] = limb ? 255 - k : 255;
+        w[i * 4 + 1] = limb ? k : 0;
+      }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true));
+      parts.push({ g, wear: own ?? (/_(hair|tailL|tailR|hairB)__c/.test(id) ? 'em' : 'aem') });
+      drop.push(o);
+    });
+    // a mesh can also be a joint or hold one: empty it, keep the node
+    for (const o of drop) if (!bones.includes(o) && !o.children.length) o.removeFromParent();
+    for (const o of drop) (o as THREE.Mesh).geometry = new THREE.BufferGeometry();
+
+    const all = merge(parts.map((p) => p.g));
+    const idx = all.getIndex()!.array;
+    const at = all.getAttribute('position').array as Float32Array;
+    for (const k of ['a', 'e', 'm'] as const) {
+      const list: number[] = [];
+      let from = 0;
+      for (const p of parts) {
+        const n = p.g.getIndex()!.count;
+        if (p.wear.includes(k)) for (let i = from; i < from + n; i++) list.push(idx[i]!);
+        from += n;
+      }
+      const g = new THREE.BufferGeometry();
+      for (const [n, t] of Object.entries(all.attributes)) g.setAttribute(n, t);
+      // shadow and silhouette use a simpler body: same vertices, a second list of triangles behind the first
+      const [low] = MeshoptSimplifier.simplify(new Uint32Array(list), at, 3, Math.floor((list.length * 0.28) / 3) * 3, 0.012);
+      const full = list.length;
+      const index = new THREE.BufferAttribute(new Uint32Array(full + low.length), 1);
+      (index.array as Uint32Array).set(list);
+      (index.array as Uint32Array).set(low, full);
+      g.setIndex(index);
+      g.setDrawRange(0, full);
+      this.outfits[k] = g;
+      const s = new THREE.BufferGeometry();
+      for (const n of ['position', 'skinIndex', 'skinWeight']) s.setAttribute(n, all.getAttribute(n));
+      s.setIndex(index);
+      s.setDrawRange(full, low.length);
+      this.simple[k] = s;
+    }
+    const skeleton = new THREE.Skeleton(bones as THREE.Bone[]);
+    this.mesh = new THREE.SkinnedMesh(this.outfits.a, mat);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial();
+    let whole = 0;
+    this.mesh.onBeforeShadow = () => {
+      const s = this.simple[this.worn].drawRange;
+      whole = this.mesh.geometry.drawRange.count;
+      this.mesh.geometry.setDrawRange(s.start, s.count);
+    };
+    this.mesh.onAfterShadow = () => this.mesh.geometry.setDrawRange(0, whole);
+
+    // flat colour drawn only where something hides her, so that she is never lost behind a tree
+    this.shade = new THREE.SkinnedMesh(this.simple.a, new THREE.ShaderMaterial({
+      depthFunc: THREE.GreaterDepth,
+      depthWrite: false,
+      uniforms: { uC: { value: new THREE.Color(this.sis === 'mar' ? '#ff9cc4' : '#7cc9f2') } },
+      // compare depth as if she were 0.6 m closer: feet in the grass do not count as hidden
+      vertexShader: `#include <common>
+        #include <skinning_pars_vertex>
+        void main(){
+        #include <skinbase_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vec4 mv = modelViewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mv;
+        vec4 q = projectionMatrix * vec4(mv.xy, min(mv.z + .6, -.15), 1.); gl_Position.z = q.z / q.w * gl_Position.w; }`,
+      fragmentShader: 'uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.);\n#include <colorspace_fragment>\n}',
+    }));
+    this.mesh.renderOrder = 2;
+    this.shade.renderOrder = 1;
+    for (const m of [this.mesh, this.shade]) {
+      m.frustumCulled = false;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.6);
+      this.body.add(m);
+      m.bind(skeleton, this.body.matrixWorld);
+    }
+  }
+  private mesh!: THREE.SkinnedMesh;
+  private shade!: THREE.SkinnedMesh;
+  private isGhost = false;
+  set ghost(on: boolean) {
+    this.isGhost = on;
+    this.shade.visible = on && !this.seat;
+  }
+  /** Every outfit, also the ones not worn yet. */
+  get geometries() {
+    return [...Object.values(this.outfits), ...Object.values(this.simple)];
+  }
+
+  dress(o: Outfit) {
+    this.worn = o;
+    this.mesh.geometry = this.outfits[o];
+    this.shade.geometry = this.simple[o];
+  }
+
+  bump(power: number) {
+    this.squashV -= 5 + power * 7;
+  }
+  stretch() {
+    this.squashV += 5;
+  }
+
+  update(m: Mover, dt: number) {
+    const b = m.body;
+    const mar = this.sis === 'mar';
+    this.t += dt;
+    const t = this.t;
+    const root = this.root;
+    if (this.seat) {
+      root.position.set(0, this.seat.y, this.seat.z);
+      root.rotation.y = 0;
+    } else {
+      root.position.set(b.x, b.y, b.z);
+      root.rotation.y = m.yaw;
+    }
+
+    const sp = Math.min(1, m.speed / m.t.speed);
+    const stride = mar ? 1.5 : 2.05;
+    this.phase += (m.speed * dt * Math.PI * 2) / stride;
+    const s = Math.sin(this.phase);
+    const c = Math.cos(this.phase);
+    const p = this.next;
+    for (const j of JOINTS) set(p[j], 0, 0, 0);
+    let lift = 0;
+    let rate = 16;
+    const gliding = m.floating && !mar;
+
+    if (this.seat) {
+      const w = -this.steer;
+      set(p.legL, -1.42, 0, 0.13);
+      set(p.legR, -1.42, 0, -0.13);
+      p.shinL[0] = p.shinR[0] = 0.55;
+      set(p.torso, -0.04, 0, w * 0.16);
+      set(p.head, 0.02, w * 0.35, w * 0.08);
+      if (this.cheer || this.mood === 'festa') {
+        const q = Math.sin(t * 12) * 0.2;
+        set(p.armL, -2.7 + q, 0, 0.4);
+        set(p.armR, -2.7 - q, 0, -0.4);
+      } else {
+        set(p.armL, -1.05 - w * 0.22, 0, -0.1);
+        set(p.armR, -1.05 + w * 0.22, 0, 0.1);
+        p.foreL[0] = p.foreR[0] = -0.3;
+      }
+    } else if (m.pounding) {
+      // a turn in the air, knees to the chest, and down
+      p.hips[0] = 0;
+      set(p.armL, -0.5, 0, 0.9);
+      set(p.armR, -0.5, 0, -0.9);
+      p.legL[0] = p.legR[0] = -1.7;
+      p.shinL[0] = p.shinR[0] = 1.7;
+      p.torso[0] = 0.3;
+      rate = 30;
+    } else if (b.swimming) {
+      const k = 0.35 + sp * 0.65;
+      p.hips[0] = 0.25 + 0.75 * sp;
+      p.head[0] = -0.2 - 0.6 * sp;
+      const q = t * (4 + 4 * sp);
+      set(p.armL, -1.7 + Math.sin(q) * 1.1 * k, 0, 0.35);
+      set(p.armR, -1.7 - Math.sin(q) * 1.1 * k, 0, -0.35);
+      p.legL[0] = Math.sin(q * 1.6) * 0.45;
+      p.legR[0] = -Math.sin(q * 1.6) * 0.45;
+      p.shinL[0] = p.shinR[0] = 0.3;
+      lift = Math.sin(t * 2.2) * 0.04 - 0.05;
+    } else if (m.hook) {
+      p.hips[0] = 0.5;
+      set(p.armR, -2.7, 0, 0);
+      set(p.armL, 0.4, 0, 0.5);
+      p.legL[0] = 0.5;
+      p.legR[0] = 0.15;
+      p.shinL[0] = 0.8;
+      p.shinR[0] = 0.5;
+    } else if (!b.grounded || this.carried) {
+      if (this.carried || (m.floating && mar)) {
+        const w = Math.sin(t * 5);
+        p.hips[0] = 0.12;
+        set(p.armL, -0.5 + w * 0.12, 0, 1.5 + w * 0.14);
+        set(p.armR, -0.5 - w * 0.12, 0, -1.5 + w * 0.14);
+        set(p.legL, -0.75 + w * 0.22, 0, 0.12);
+        set(p.legR, -0.75 - w * 0.22, 0, -0.12);
+        p.shinL[0] = p.shinR[0] = 0.95;
+        p.head[0] = -0.1;
+      } else if (gliding) {
+        const w = Math.sin(t * 6) * 0.06;
+        p.hips[0] = 0.10 + sp * 0.22;
+        set(p.armL, -2.95, 0, 0.20 + w);
+        set(p.armR, -2.95, 0, -0.20 + w);
+        p.legL[0] = 0.25 + Math.sin(t * 3.4) * 0.2;
+        p.legR[0] = 0.25 - Math.sin(t * 3.4) * 0.2;
+        p.shinL[0] = p.shinR[0] = 0.45;
+        p.head[0] = -0.15;
+      } else if (b.vy > 0) {
+        p.torso[0] = 0.05;
+        set(p.armL, -2.5, 0, 0.45);
+        set(p.armR, -2.5, 0, -0.45);
+        p.foreL[0] = p.foreR[0] = -0.35;
+        p.legL[0] = -1.15;
+        p.shinL[0] = 1.35;
+        p.legR[0] = 0.15;
+        p.shinR[0] = 0.35;
+        if (m.jumps === 2 && b.vy > 2) p.hips[0] = 0.1;
+      } else {
+        const w = Math.sin(t * 16) * 0.18;
+        p.torso[0] = -0.06;
+        set(p.armL, -0.4, 0, 1.75 + w);
+        set(p.armR, -0.4, 0, -1.75 - w);
+        p.legL[0] = -0.45;
+        p.legR[0] = 0.1;
+        p.shinL[0] = 0.6;
+        p.shinR[0] = 0.4;
+        p.head[0] = 0.12;
+      }
+      rate = 13;
+    } else if (this.mood === 'festa') {
+      const q = t * 7;
+      const h = Math.abs(Math.sin(q));
+      lift = h * 0.22;
+      set(p.armL, -2.7 + Math.sin(q * 2) * 0.25, 0, 0.5);
+      set(p.armR, -2.7 - Math.sin(q * 2) * 0.25, 0, -0.5);
+      p.legL[0] = -0.3 * h;
+      p.shinL[0] = 0.7 * h;
+      p.legR[0] = 0.1 * h;
+      p.shinR[0] = 0.5 * h;
+      p.head[2] = Math.sin(q) * 0.14;
+      p.torso[1] = Math.sin(q) * 0.25;
+    } else if (sp > 0.06) {
+      const a = 0.35 + 0.75 * sp;
+      p.legL[0] = -s * a;
+      p.legR[0] = s * a;
+      p.shinL[0] = 0.12 + Math.max(0, c) * 1.5 * a;
+      p.shinR[0] = 0.12 + Math.max(0, -c) * 1.5 * a;
+      set(p.armL, s * a * 1.05, 0, 0.16 + 0.12 * sp);
+      set(p.armR, -s * a * 1.05, 0, -0.16 - 0.12 * sp);
+      p.foreL[0] = p.foreR[0] = -0.35 - 0.95 * sp;
+      set(p.torso, 0.05 + 0.15 * sp, s * 0.16 * a, 0);
+      p.hips[1] = -s * 0.12 * a;
+      set(p.head, -0.04 - 0.1 * sp, -s * 0.08, Math.sin(this.phase) * 0.03);
+      lift = Math.abs(c) * 0.055 * a - 0.02;
+      if (this.mood === 'empeny') {
+        p.torso[0] = 0.45;
+        set(p.armL, -1.75, 0, 0.1);
+        set(p.armR, -1.75, 0, -0.1);
+        p.foreL[0] = p.foreR[0] = -0.1;
+        p.head[0] = -0.35;
+      }
+      rate = 22;
+    } else {
+      const br = Math.sin(t * 2.1);
+      p.torso[0] = br * 0.018;
+      set(p.armL, br * 0.03, 0, 0.13);
+      set(p.armR, br * 0.03, 0, -0.13);
+      p.foreL[0] = p.foreR[0] = -0.18;
+      p.legL[2] = 0.045;
+      p.legR[2] = -0.045;
+      set(p.head, Math.sin(t * 0.7) * 0.04, Math.sin(t * 0.45) * 0.28, Math.sin(t * 0.9) * 0.035);
+      p.hips[2] = Math.sin(t * 1.05) * 0.02;
+      lift = br * 0.004;
+      if (this.mood === 'saluda') {
+        set(p.armR, -2.75, 0, -0.35 + Math.sin(t * 9) * 0.32);
+        set(p.foreR, -0.2, 0, Math.sin(t * 9) * 0.3);
+        p.head[1] = 0;
+        p.head[2] = 0.08;
+      }
+      rate = 10;
+    }
+
+    const k = damp(rate, dt);
+    for (const j of JOINTS) {
+      const q = this.pose[j];
+      const w = p[j];
+      for (let i = 0; i < 3; i++) q[i]! += (w[i]! - q[i]!) * k;
+      this.n[j].rotation.set(q[0], q[1], q[2]);
+    }
+    this.body.rotation.x = m.pounding && m.pounding < 0.24 ? (m.pounding / 0.24) * Math.PI * 2 : 0;
+    const hp = this.rest.get(this.n.hips)!;
+    this.n.hips.position.y += (hp.y + lift - this.n.hips.position.y) * damp(24, dt);
+
+    // squash and stretch spring
+    this.squashV += (-this.squash * 260 - this.squashV * 17) * dt;
+    this.squash = Math.max(-0.28, Math.min(0.22, this.squash + this.squashV * dt * 0.35));
+    this.body.scale.set(1 - this.squash * 0.5, 1 + this.squash, 1 - this.squash * 0.5);
+
+    // hair follows with a lag
+    const cy = Math.cos(m.yaw);
+    const sy = Math.sin(m.yaw);
+    const lx = b.vx * cy - b.vz * sy;
+    const lz = b.vx * sy + b.vz * cy;
+    const ax = (lx - this.lvx) / Math.max(dt, 1e-3);
+    const az = (lz - this.lvz) / Math.max(dt, 1e-3);
+    this.lvx = lx;
+    this.lvz = lz;
+    const vy = b.grounded ? 0 : b.vy;
+    this.soft.forEach((h) => {
+      const side = h.side;
+      const tx = Math.max(-0.2, Math.min(1.0, lz * 0.07 + az * 0.004 + (side ? 0 : Math.max(0, -vy) * 0.05)));
+      const tz = side * Math.max(-0.35, Math.min(1.25, -vy * 0.085)) - Math.max(-0.3, Math.min(0.3, ax * 0.004)) + (sp > 0.1 ? Math.sin(this.phase * 2) * 0.09 * side : 0);
+      h.vx += ((tx - h.x) * 120 - h.vx * 10) * dt;
+      h.vz += ((tz - h.z) * 120 - h.vz * 10) * dt;
+      h.x += h.vx * dt;
+      h.z += h.vz * dt;
+      h.o.rotation.set(h.x, 0, h.z);
+    });
+
+    // the straw hat becomes a glider
+    this.glide += ((gliding ? 1 : 0) - this.glide) * damp(11, dt);
+    if (this.hat) {
+      const g = this.glide;
+      this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
+      // with the adventure outfit the hat only comes out of the backpack to glide
+      this.hat.scale.setScalar(this.worn === 'a' ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
+      this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
+    }
+    const bub = this.bubble!;
+    const on = this.carried || (mar && m.floating);
+    this.bubbleK += ((on ? 1 : 0) - this.bubbleK) * damp(on ? 14 : 20, dt);
+    bub.visible = this.bubbleK > 0.03;
+    if (bub.visible) {
+      const u = (bub.material as THREE.ShaderMaterial).uniforms;
+      u.uK!.value = this.bubbleK;
+      u.uT!.value = t;
+      bub.scale.setScalar(0.7 + 0.3 * this.bubbleK);
+    }
+
+    this.blink -= dt;
+    if (this.blink < 0) this.blink = 1.8 + Math.random() * 3.4;
+    const shut = this.blink < 0.13 ? 0.1 : this.mood === 'festa' && Math.sin(t * 3) > 0.4 ? 0.3 : 1;
+    for (const e of this.eyes) e.scale.y += (shut - e.scale.y) * damp(40, dt);
+  }
+}
