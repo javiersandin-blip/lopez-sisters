@@ -4,11 +4,13 @@
 
 ## 1. Resum
 
-- **El joc és ara un híbrid de plataformes i karts.** Té 29 estrelles, 9 amics, tres circuits i 55 preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
+- **El joc és ara un híbrid de plataformes, karts i jocs petits.** Té 47 estrelles, 9 amics, 7 secrets, tres circuits i 55 preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
 - **Va més lleuger que abans, tot i tenir més coses.** De mitjana fa un 30 % menys de crides de dibuix i un 22 % menys de temps per imatge que la versió auditada.
 - **Els models s'han refet amb Blender** i les germanes ocupen menys que les d'abans.
 - **Recomanació de tecnologia: continuar amb la web.** Unreal no aporta a l'iPad el que el fa famós i obliga a passar per Xcode i per Apple.
 - **Falta provar-lo en un iPad de debò.** Tot el que hi ha aquí s'ha mesurat amb Chrome en un Mac M4, amb la mida i el tacte d'un iPad. Safari, un iPad i un comandament físic no s'han provat.
+
+> Les mesures dels apartats 4 i 5 són de la primera versió publicada. Les d'avui són a l'apartat 10.
 
 ## 2. Diagnosi i què s'ha fet
 
@@ -131,7 +133,7 @@ Els karts i els blocs han tornat a pujar una part de les crides i de la brossa. 
 
 **Proposades, per ordre:**
 
-1. **Fantasma de la millor volta**, perquè cadascuna competeixi amb si mateixa.
+1. ~~**Fantasma de la millor volta**.~~ Fet.
 2. **Vestidor**, per gastar les llumetes en barrets i colors de kart.
 3. **Preguntes que es juguen:** córrer cap a la resposta o encistellar-la, en lloc de tocar un botó.
 4. **Dues jugadores alhora** a pantalla partida, amb dos comandaments. És la més cara: dibuixa el món dues vegades.
@@ -168,4 +170,32 @@ Fonts: [Lumen al mòbil](https://dev.epicgames.com/documentation/en-us/unreal-en
 2. **Provar-lo a l'iPad** amb `?perf` al final de l'adreça i apuntar imatges per segon a la plaça i en una cursa.
 3. **Mirar com hi juguen** quinze minuts cadascuna, sense ajudar-les. On s'encallin és el que cal canviar primer.
 4. **Imatges d'arrencada** per a iPad.
-5. **Fantasma de la millor volta** i **vestidor**.
+5. **Vestidor**.
+
+## 10. Afegit el 31 de desembre de 2026
+
+- **Llocs:** la platja de Calonge, la casa de l'Ametlla, la casa de Llívia per dins i la neu d'Andorra, amb un mapa del món per viatjar-hi.
+- **Jocs:** esquí, trineu i boles de neu; paddle surf, barca i castells de sorra; cavall i poni; minigolf; fitxes de colors, memory, acudits i llibre de buscar.
+- **Gent i animals:** els papis, els tiets, el gatet, el gosset i el gos salsitxa. La roba canvia segons el lloc.
+- **Secrets:** set sorpreses que el mapa no diu, amb la silueta a l'àlbum.
+
+| Mesura d'avui | Valor |
+|---|---|
+| Crides de dibuix per zona, de mitjana | 119 a 196 |
+| Temps de processador per imatge | uns 2 ms (Mac M4) |
+| Geometria a la targeta gràfica | 47,5 MB |
+| Memòria brossa per imatge | 21 KB |
+| Proves automàtiques | 199, totes passen |
+
+## 11. Idees per triar
+
+Surten de mirar com treballen altres jocs. No n'hi ha cap de feta.
+
+| Idea | D'on ve |
+|---|---|
+| **Poders d'un sol nivell:** un objecte que canvia com et mous només en una prova curta | [Astro Bot](https://www.techradar.com/gaming/astro-bot-review) |
+| **Moltes idees petites:** proves d'un minut, i es queda la que fa riure | [L'equip d'Astro Bot](https://blog.playstation.com/2024/09/09/astro-bot-how-team-asobi-created-a-unified-vision-for-fun/) |
+| **Una plaça que creix:** cada amic trobat hi fa alguna cosa i ajuda a obrir racons | [La base d'Astro Bot](https://www.powerpyx.com/astro-bot-crash-site-hub-area-bots-puzzle-pieces-locations/) |
+| **Dibuixos amb pistes:** un quadre ensenya un lloc, i allà hi ha un tresor | [Mario Odyssey](https://www.mariowiki.com/Hint_Art) |
+| **Flors meravella:** en tocar-ne una, el lloc canvia del tot durant mig minut | [Mario Wonder](https://www.nintendo.com/sg/interview/aqmx/03.html) |
+| **Dues jugadores alhora** a la mateixa pantalla, sense que cap es quedi enrere | [Figment 2](https://gamedeveloper.com/design/deep-dive-how-one-design-decision-totally-reinvented-co-op-in-figment-2) |
