@@ -50,114 +50,6 @@ def eyes(m, c, dx, r, look=(0, -1, 0), z=0):
         m.ell(p + Vector((r * .2, -r * .74, r * .32)), (r * .22, r * .1, r * .22), WHITE, 8, 6)
 
 
-# =================================================================== CABANA
-@asset('cabana', 1.1, .62, rays=30)
-def cabana():
-    m, e = M(), M()
-    rnd = random.Random(2)
-    W1, W2, W3 = H('#D9822F', .55), H('#C56E25', .55), H('#E39A45', .55)
-    DK, RD = H('#8E4A1E', .6), H('#A5301F', .5)
-    ROOF = H('#3E444C', .6)
-    # deck
-    for i in range(13):
-        y = -4.3 + i * .36
-        m.box((0, y, .27), (9.4, .335, .12), mix(H('#B98F62', .8), H('#D0AB7E', .8), rnd.random()), .03)
-    m.box((0, -2.2, .11), (9.2, 4.4, .20), H('#7D5A3B', .85), .04)
-    # log walls (front y=-2.0, back y=3.4, x=+-4.1)
-    n = 12
-    hh = 2.95 / n
-    for i in range(n):
-        z = .35 + hh * (i + .5)
-        c = [W1, W2, W3][rnd.randrange(3)]
-        m.box((0, -2.0, z), (8.7, .26, hh * .97), c, .055)
-        c = [W1, W2, W3][rnd.randrange(3)]
-        m.box((0, 3.4, z), (8.7, .26, hh * .97), c, .055)
-        for s in (1, -1):
-            c = [W1, W2, W3][rnd.randrange(3)]
-            m.box((s * 4.1, .7, z), (.26, 5.9, hh * .97), c, .055)
-    # gables
-    for i in range(8):
-        z = 3.3 + hh * (i + .5)
-        w = 8.7 * (1 - (z - 3.2) / 2.35)
-        if w > .3:
-            for y in (-2.0, 3.4):
-                m.box((0, y, z), (w, .24, hh * .97), [W1, W2, W3][rnd.randrange(3)], .05)
-    # roof: ridge along Y
-    for s in (1, -1):
-        ang = math.atan2(2.35, 4.75)
-        L = 5.75
-        cx, cz = s * L / 2 * math.cos(ang), 5.72 - L / 2 * math.sin(ang)
-        m.box((cx, -.65, cz), (L, 9.3, .16), ROOF, .05, rot=(0, s * ang, 0))
-        m.box((cx, -.65, cz - .13), (L - .1, 9.1, .10), DK, .03, rot=(0, s * ang, 0))
-        for k in range(9):  # shingle rows
-            d = .35 + k * .62
-            m.box((s * d * math.cos(ang), -.65, 5.83 - d * math.sin(ang)), (.60, 9.34, .06), mix(H('#4A515A', .6), H('#353A42', .6), (k % 3) / 2), .02, rot=(0, s * (ang - .06), 0))
-        for y in (-5.25, 3.95):
-            m.box((cx, y, cz + .0), (L + .05, .14, .30), H('#2C3036', .5), .03, rot=(0, s * ang, 0))
-        for y in (-4.4, -3.1):  # rafters
-            m.box((cx, y, cz - .28), (L - .4, .16, .20), W2, .03, rot=(0, s * ang, 0))
-    m.box((0, -.65, 5.80), (.34, 9.36, .16), H('#2C3036', .5), .05)
-    # porch posts and stepped beams
-    for x in (-4.1, 0.6, 4.1):
-        m.box((x, -4.15, 1.75), (.24, .24, 2.85), W2, .04)
-        for k in range(4):
-            w = .95 - k * .20
-            m.box((x, -4.15, 3.02 - k * .19), (w, .30, .185), [W1, W3][k % 2], .04)
-    m.box((0, -4.15, 3.20), (9.2, .26, .24), W1, .05)
-    m.box((0, -4.15, 4.02), (6.6, .22, .22), W3, .05)
-    m.box((0, -4.15, 4.2), (.24, .22, 2.2), W2, .04)
-    for x in (-4.1, 4.1):
-        for k in range(3):
-            m.box((x, -3.1, 3.05 + k * .0), (.24, 2.3, .24), W1, .05)
-    # railing on both ends
-    for s in (1, -1):
-        for k in range(5):
-            m.box((s * 4.1, -3.15, .46 + k * .19), (.22, 2.1, .18), [W1, W2, W3][k % 3], .04)
-        for k in range(5):
-            m.box((s * 3.75, -4.15, .46 + k * .19), (.95, .22, .18), [W2, W3, W1][k % 3], .04)
-    # door
-    m.box((-.55, -2.16, 1.42), (1.30, .12, 2.24), RD, .03)
-    m.box((-.55, -2.20, 1.40), (1.02, .12, 2.06), H('#E0A553', .5), .03)
-    m.box((-.55, -2.25, 2.0), (.66, .06, .60), H('#4C2C14', .5), .02)
-    for x in (-.69, -.41):
-        for z in (1.88, 2.13):
-            e.box((x, -2.285, z), (.24, .02, .21), H('#FFD27A', .3), .005)
-    m.ell((-.16, -2.29, 1.38), .05, GOLD, 10, 8)
-    m.box((-.55, -2.24, .9), (.62, .05, .55), H('#C98A3C', .5), .02)
-    heart_ = heart(.12)
-    m.poly(heart_, .05, RD, (-.55, -2.28, .92), bevel=.01)
-    # windows with white curtains
-    for x in (-2.75, 2.2):
-        m.box((x, -2.14, 1.92), (1.75, .16, 1.42), RD, .035)
-        m.box((x, -2.18, 1.92), (1.44, .14, 1.12), H('#C98A3C', .5), .03)
-        e.box((x, -2.245, 1.92), (1.26, .02, .94), H('#FFCF78', .3), .005)
-        m.box((x, -2.26, 1.92), (.09, .05, 1.0), H('#C98A3C', .5), .015)
-        for s in (1, -1):
-            for q in range(4):
-                m.ell((x + s * (.17 + q * .13), -2.262, 1.62 + .02 * (q % 2)), (.075, .02, .20), WHITE, 10, 6)
-        m.box((x, -2.28, 1.18), (1.95, .24, .09), RD, .02)
-        m.box((x, -2.28, 2.68), (2.0, .26, .10), RD, .02)
-        for q in range(7):  # flowers on the sill
-            m.ell((x - .72 + q * .24, -2.34, 1.32 + .03 * (q % 2)), (.12, .10, .10), H('#4FA045', .7), 8, 6)
-            m.ell((x - .72 + q * .24, -2.41, 1.40 + .04 * (q % 2)), .065, [H('#FF5C7A', .5), H('#FFD23D', .5), H('#FFFFFF', .5)][q % 3], 8, 6)
-    # side windows
-    for s in (1, -1):
-        m.box((s * 4.25, .9, 1.92), (.12, 1.5, 1.3), RD, .03)
-        e.box((s * 4.33, .9, 1.92), (.02, 1.2, 1.0), H('#FFCF78', .3), .005)
-        m.box((s * 4.34, .9, 1.92), (.05, .08, 1.05), H('#C98A3C', .5), .01)
-    # chimney
-    m.box((2.6, 1.6, 5.2), (.85, .85, 2.0), H('#9C9691', .8), .08)
-    m.box((2.6, 1.6, 6.25), (1.05, 1.05, .18), H('#7E7873', .8), .05)
-    # porch lamp and stacked logs
-    e.ell((.75, -4.35, 2.75), (.12, .12, .15), H('#FFD98A', .3), 12, 9)
-    m.lathe([(.02, 0), (.15, .02), (.05, .12), (.02, .2)], H('#3A3A40', .4), (.75, -4.35, 2.88), 12)
-    for r_ in range(3):
-        for k in range(4 - r_):
-            y, z = -2.45 - (k + r_ * .5) * .24, .46 + r_ * .21
-            m.lathe([(.02, -.35), (.115, -.35), (.115, .35), (.02, .35)], lambda q: H('#E7C08A', .7) if abs(q.z) > .34 else H('#8A5A34', .8), (3.3, y, z), 10, rot=(0, math.pi / 2, 0))
-    return m, e
-
-
 # =================================================================== FURGONETA
 @asset('furgoneta', .8, .6)
 def furgoneta():
@@ -1282,6 +1174,12 @@ if not ONLY or 'karts' in ONLY:
     import karts
     A.update(karts.build())
 
+# cases.py: Llivia, l'Ametlla and Calonge. ONLY=cases builds them all
+CASES = ('cabana', 'cabana_tapa', 'cabana_porta', 'cabana_dins', 'casa', 'piscina', 'trampoli', 'ametller', 'bardissa', 'poble', 'torre')
+if not ONLY or 'cases' in ONLY or any(n in ONLY for n in CASES):
+    import cases
+    A.update(cases.build())
+
 # mascotes.py: kitten and puppy, in pieces. ONLY=mascotes shows them whole
 if not ONLY or 'mascotes' in ONLY:
     import mascotes
@@ -1291,7 +1189,7 @@ if not ONLY or 'mascotes' in ONLY:
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
-       'flor': .16, 'cabana': .12, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'globus': .3}
+       'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'globus': .3}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):

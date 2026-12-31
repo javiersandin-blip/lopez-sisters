@@ -331,10 +331,10 @@ export class Game {
     const stop = this.save.data.lloc !== 'placa' && this.layout.stops.find((q) => q.id === this.save.data.lloc);
     if (stop) {
       this.land(stop);
-      this.zone = stop.id;
-      this.sky.set(stop.id);
-      this.audio.setZone(stop.id);
-      this.wear(stop.id);
+      this.zone = stop.zone;
+      this.sky.set(stop.zone);
+      this.audio.setZone(stop.zone);
+      this.wear(stop.zone);
       this.ui.zone(stop.nom);
     }
     const b = this.me.body;
@@ -1259,7 +1259,7 @@ export class Game {
         this.zoneT = 0;
         this.sky.set(z);
         this.audio.setZone(z);
-        const nom = { placa: 'La plaça', platja: 'La platja', pirineu: 'El Pirineu', illes: 'Les illes de viatge' }[z];
+        const nom = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' }[z];
         this.ui.zone(nom);
         if (!this.picked) this.autoTrack();
         this.wear(z);

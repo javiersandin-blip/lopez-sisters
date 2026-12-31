@@ -73,7 +73,7 @@ def turn(ob, q):
         v.co = q @ v.co
 
 
-def face(sis, R, parent, brow, eye):
+def face(sis, R, parent, brow, eye, tint=None):
     """Eyes, brows and mouth are separate nodes so the game can blink and smile."""
     for s, tag in ((1, 'L'), (-1, 'R')):
         p, n = on_face(R, s * 23, 0)
@@ -93,7 +93,7 @@ def face(sis, R, parent, brow, eye):
         turn(to_object(e, f'{sis}_eye{tag}__c', n0), rot)
         b = M()
         pts = [on_face(R, s * ax, az, .006)[0] for ax, az in ((13, 24.2), (23, 25.6), (34, 20.8))]
-        b.tube([q - pts[1] for q in pts], [brow * .55, brow * .85, brow * .40], hexc('#4A2E20' if sis == 'mar' else '#5A3A26', .7), 8, 10)
+        b.tube([q - pts[1] for q in pts], [brow * .55, brow * .85, brow * .40], hexc(tint or ('#4A2E20' if sis == 'mar' else '#5A3A26'), .7), 8, 10)
         fix(b)
         bn = empty(f'{sis}_brow{tag}', parent, pts[1])
         to_object(b, f'{sis}_brow{tag}__c', bn)
@@ -108,7 +108,7 @@ def face(sis, R, parent, brow, eye):
     m.poly(teeth, .0195, hexc('#FFFDF8', .2), bevel=.002)
     m.v = [Vector((v.x, v.y + (v.x / W) ** 2 * W * .32, v.z)) for v in m.v]
     fix(m)
-    mn = empty(f'{sis}_mouth', parent, p + n * .001)
+    mn = empty(f'{sis}_mouth', parent, p + n * (.010 if sis == 'pap' else .001))
     turn(to_object(m, f'{sis}_mouth__c', mn), n.to_track_quat('-Y', 'Z').to_matrix())
 
 
@@ -698,8 +698,14 @@ def build(sis):
 
 
 reset()
-a = build('mar')
-b = build('mir')
+# ONLY=papis builds just the parents, to look at them while they are being modelled
+SOLS = os.environ.get('ONLY') == 'papis'
+import papis
+if not SOLS:
+    a = build('mar')
+    b = build('mir')
+papis.build('pap')
+papis.build('mam')
 export(OUT)
 tri = {}
 for ob in bpy.data.objects:
@@ -708,6 +714,8 @@ for ob in bpy.data.objects:
         tri[k] = tri.get(k, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
 print('TRI', tri)
 if SHOT:
+    papis.shots(SHOT)
+if SHOT and not SOLS:
     a.location.x = -.34
     b.location.x = .30
 

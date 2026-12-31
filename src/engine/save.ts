@@ -15,7 +15,7 @@ export interface SaveData {
   pops: number;
   /** treasures found with the kitten and with the puppy */
   mascotes: { gatet: number; gosset: number };
-  lloc: 'placa' | 'platja' | 'pirineu' | 'illes';
+  lloc: string;
   set: Settings;
 }
 const KEY = 'lopez-sisters';

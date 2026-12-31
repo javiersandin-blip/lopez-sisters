@@ -24,7 +24,7 @@ export interface Hooks {
 }
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
-const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'La platja', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
+const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
 const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
 const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
 const FORMA: Record<string, [string, string]> = {

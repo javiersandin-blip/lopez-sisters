@@ -21,6 +21,8 @@ export const PATHS: Path[] = [
   { pts: [[14, -78, 11], [14, -66, 10.6], [10, -56, 10]], w: 2.4, b: 4, kind: 'terra' },
   // plaza -> forest
   { pts: [[-10, 0, 4], [-24, -2, 4.4], [-40, -8, 5.4], [-54, -17, 6.5]], w: 2.2, b: 6, kind: 'terra' },
+  // plaza -> the house of l'Ametlla
+  { pts: [[-12, 8, 4], [-26, 12, 4.1], [-38, 15, 4.3], [-46, 15, 4.4]], w: 2.2, b: 6, kind: 'terra' },
   // plaza -> bridge to the islands
   { pts: [[12, 0, 4], [24, 0, 4], [36, 0, 4]], w: 2.8, b: 6, kind: 'pedra' },
 ];
@@ -41,6 +43,9 @@ export const PADS: Pad[] = [
   { x: -3, z: -80, r: 7.5, y: 20, b: 2.6 },
   { x: -14, z: -108, r: 7, y: 31, b: 2.6 },
   { x: -58, z: -20, r: 10, y: 6.5, b: 7 },
+  // the garden of l'Ametlla and the sea front of Calonge
+  { x: -58, z: 12, r: 14.5, y: 4.4, b: 6 },
+  { x: -36, z: 28, r: 11, y: 2.6, b: 5 },
 ];
 
 function base(x: number, z: number): number {
@@ -127,6 +132,6 @@ export function zoneAt(x: number, z: number): Zone {
   if (x > 44 && z > -48) return 'illes';
   if (z < -27) return 'pirineu';
   if (z > 24) return 'platja';
-  if (x < -26) return 'pirineu';
+  if (x < -26 && z < 0) return 'pirineu';
   return 'placa';
 }

@@ -118,6 +118,6 @@ test('identificadors unics i repartiment', () => {
   assert.equal(new Set(L.goals.map((g) => g.id)).size, L.goals.length);
   const n = (w: string) => L.goals.filter((g) => g.who === w).length;
   console.log(`   ${L.goals.length} estrelles: Martina ${n('mar')}, Mireia ${n('mir')}, totes dues ${n('tots')}; ${L.coins.length} llumetes; ${L.friends.length} amics`);
-  assert.equal(L.goals.length, 29);
+  assert.equal(L.goals.length, 32);
   assert.equal(L.friends.length, 9);
 });
