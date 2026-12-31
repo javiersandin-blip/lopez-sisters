@@ -108,7 +108,7 @@ def face(sis, R, parent, brow, eye, tint=None):
     m.poly(teeth, .0195, hexc('#FFFDF8', .2), bevel=.002)
     m.v = [Vector((v.x, v.y + (v.x / W) ** 2 * W * .32, v.z)) for v in m.v]
     fix(m)
-    mn = empty(f'{sis}_mouth', parent, p + n * (.010 if sis == 'pap' else .001))
+    mn = empty(f'{sis}_mouth', parent, p + n * (.010 if sis in ('pap', 'tio') else .001))
     turn(to_object(m, f'{sis}_mouth__c', mn), n.to_track_quat('-Y', 'Z').to_matrix())
 
 
@@ -700,14 +700,18 @@ def build(sis):
 
 
 reset()
-# ONLY=papis builds just the parents, to look at them while they are being modelled
-SOLS = os.environ.get('ONLY') == 'papis'
-import papis
+# ONLY=papis or ONLY=tiets builds just that couple, to look at them while they are being modelled
+SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets') else None
+import papis, tiets
 if not SOLS:
     a = build('mar')
     b = build('mir')
-papis.build('pap')
-papis.build('mam')
+if SOLS != 'tiets':
+    papis.build('pap')
+    papis.build('mam')
+if SOLS != 'papis':
+    tiets.build('tio')
+    tiets.build('tia')
 export(OUT)
 tri = {}
 for ob in bpy.data.objects:
@@ -716,7 +720,10 @@ for ob in bpy.data.objects:
         tri[k] = tri.get(k, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
 print('TRI', tri)
 if SHOT:
-    papis.shots(SHOT)
+    if SOLS != 'tiets':
+        papis.shots(SHOT, 'papis', {'pap': -.32, 'mam': .30})
+    if SOLS != 'papis':
+        papis.shots(SHOT, 'tiets', {'tio': -.32, 'tia': .30})
 if SHOT and not SOLS:
     a.location.x = -.34
     b.location.x = .30

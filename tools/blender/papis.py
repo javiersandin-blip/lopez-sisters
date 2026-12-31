@@ -259,8 +259,7 @@ def build(p):
     return root
 
 
-def shots(folder):
-    mine = {'pap': -.32, 'mam': .30}
+def shots(folder, nom, mine):
     for k, x in mine.items():
         bpy.data.objects[k].location.x = x
     others = [ob for ob in bpy.data.objects if ob.type == 'MESH' and ob.name[:3] not in mine]
@@ -270,11 +269,11 @@ def shots(folder):
         for ob in bpy.data.objects:
             if ob.name[:3] in mine and ob.name[-3:] in ('__e', '__m'):
                 ob.hide_render = not ob.name.endswith('__' + o)
-        render(f'{folder}/papis_{o}.png', (0, 0, .82), 5.6, (1000, 1100), az=14, el=6, lens=95)
+        render(f'{folder}/{nom}_{o}.png', (0, 0, .82), 5.6, (1000, 1100), az=14, el=6, lens=95)
         if o == 'e':
-            render(f'{folder}/papis_cara.png', (0, 0, 1.36), 3.0, (1300, 760), az=-10, el=2, lens=95)
+            render(f'{folder}/{nom}_cara.png', (0, 0, 1.36), 3.0, (1300, 760), az=-10, el=2, lens=95)
         else:
-            render(f'{folder}/papis_back.png', (0, 0, .82), 5.6, (900, 1000), az=155, el=10, lens=95)
+            render(f'{folder}/{nom}_back.png', (0, 0, .82), 5.6, (900, 1000), az=155, el=10, lens=95)
     for ob in others:
         ob.hide_render = False
     for ob in bpy.data.objects:
