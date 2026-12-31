@@ -26,7 +26,6 @@ export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boo
 
 const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'La platja', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
 const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
-const DE_QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
 const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
 const FORMA: Record<string, [string, string]> = {
   cercle: ['#f0484e', '<circle cx="50" cy="50" r="36"/>'],
@@ -445,7 +444,7 @@ export class UI {
     const card = (g: Goal) => {
       const m = st[g.id];
       const best = this.save.data.best[g.id];
-      return `<li class="${m ? `feta ${m}` : ''}">${ic('estrella')}<div><b>${g.nom}</b><span class="qui" style="--c:${COLOR[g.who]}">${DE_QUI[g.who]}</span>
+      return `<li class="${m ? `feta ${m}` : ''}">${ic('estrella')}<div><b>${g.nom}</b><span class="qui" style="--c:${COLOR[g.who]}">${QUI[g.who]}</span>
         <p>${m ? (best ? `Millor temps: ${temps(best)} segons` : 'Aconseguida!') : g.pista}</p></div>
         <button class="mini txt" data-g="${g.id}">${m ? 'Torna-hi' : 'Guia’m'}</button></li>`;
     };
