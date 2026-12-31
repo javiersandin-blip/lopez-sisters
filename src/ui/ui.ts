@@ -2,7 +2,7 @@
 import { shuffle, hyp } from '../engine/math.ts';
 import type { Input } from '../engine/input.ts';
 import type { Save, Settings } from '../engine/save.ts';
-import type { Audio, Veu } from '../audio/audio.ts';
+import type { Audio } from '../audio/audio.ts';
 import { INSIGNIES, REGALS } from '../entities/premis.ts';
 import type { Goal, Parada } from '../worlds/layout.ts';
 import type { Zone } from '../worlds/terrain.ts';
@@ -50,7 +50,6 @@ export class UI {
   private readonly root: HTMLElement;
   private readonly save: Save;
   private readonly audio: Audio;
-  private readonly veu: Veu;
   private readonly hud: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly toastEl: HTMLElement;
@@ -67,11 +66,10 @@ export class UI {
   private inGame = false;
   private navOn = false;
 
-  constructor(root: HTMLElement, save: Save, audio: Audio, veu: Veu) {
+  constructor(root: HTMLElement, save: Save, audio: Audio) {
     this.root = root;
     this.save = save;
     this.audio = audio;
-    this.veu = veu;
     root.innerHTML = `
       <div id="hud" hidden>
         <div class="comptes" aria-live="off">
@@ -379,7 +377,7 @@ export class UI {
        </div>`,
       null,
     );
-    this.on('#juga', () => { this.veu.unlock(); this.choose(); });
+    this.on('#juga', () => this.choose());
     this.on('#aj', () => this.settings(() => this.title()));
     this.on('#inst', () => this.install(() => this.title()));
   }
@@ -396,10 +394,8 @@ export class UI {
        <button class="torna" data-back>${ic('enrere')}Torna</button>`,
       () => this.title(),
     );
-    this.veu.diu('Amb qui vols començar? Amb la Martina o amb la Mireia?');
     this.on('.carta', (el) => {
       this.close();
-      this.veu.calla();
       this.hud.hidden = false;
       document.body.classList.remove('portada');
       this.hooks.start(el.dataset.s as Sis);
@@ -497,13 +493,11 @@ export class UI {
   settings(back: () => void) {
     const s = this.save.data.set;
     const sw = (k: keyof Settings, t: string, sub = '') => `<label class="fila"><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" role="switch" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
-    const veu = this.veu.available ? 'Llegeix les preguntes en veu alta' : 'Aquest dispositiu no té cap veu en català instal·lada';
     this.open(
       'ajustos',
       `<div class="full"><header><h2>Ajustos</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header><div class="cos">
         <label class="fila"><span><b>Volum</b></span><input type="range" min="0" max="1" step="0.05" value="${s.volum}" aria-label="Volum"></label>
         ${sw('musica', 'Música')}
-        ${sw('veu', 'Veu', veu)}
         <div class="fila"><span><b>Qualitat</b><small>S’aplica en tornar a obrir el joc</small></span><div class="seg" role="group" aria-label="Qualitat">${(['auto', 'alta', 'baixa'] as const).map((k) => `<button data-q="${k}" aria-pressed="${s.qualitat === k}">${{ auto: 'Automàtica', alta: 'Alta', baixa: 'Lleugera' }[k]}</button>`).join('')}</div></div>
         <div class="fila"><span><b>Controls</b><small>Automàtic canvia sol segons què facis servir</small></span><div class="seg" role="group" aria-label="Controls">${(['auto', 'touch', 'keys', 'pad'] as const).map((k) => `<button data-c="${k}" aria-pressed="${s.control === k}">${{ auto: 'Automàtic', touch: 'Tàctil', keys: 'Teclat', pad: 'Comandament' }[k]}</button>`).join('')}</div></div>
         ${sw('esquerrana', 'Botons a l’esquerra', 'Per a qui juga amb la mà esquerra')}
@@ -522,7 +516,7 @@ export class UI {
     range.onchange = () => this.audio.play('be');
     for (const c of this.panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
       c.onchange = () => {
-        const k = c.dataset.k as 'musica' | 'veu' | 'esquerrana' | 'tranquil' | 'estalvi' | 'fletxes';
+        const k = c.dataset.k as 'musica' | 'esquerrana' | 'tranquil' | 'estalvi' | 'fletxes';
         s[k] = c.checked;
         this.applySettings();
         this.hooks.setting(k);
@@ -571,7 +565,6 @@ export class UI {
         .join('')}</div></div>`,
       () => this.resume(),
     );
-    this.veu.diu(title);
     this.on('[data-p]', (el) => {
       this.resume();
       go(stops.find((s) => s.id === el.dataset.p)!);
@@ -609,7 +602,6 @@ export class UI {
     const qs = shuffle(c.bank).slice(0, c.n);
     let i = 0;
     const end = (ok: boolean) => {
-      this.veu.calla();
       this.close();
       c.done(ok);
     };
@@ -620,15 +612,10 @@ export class UI {
       this.open(
         `quiz ${c.sis} ${pic ? 'dibuixos' : ''}`,
         `<div class="full"><header><div class="punts" aria-label="Pregunta ${i + 1} de ${qs.length}">${qs.map((_, k) => `<i class="${k < i ? 'fet' : k === i ? 'ara' : ''}"></i>`).join('')}</div>
-          ${this.veu.available && this.veu.on ? `<button class="rodo" id="llegeix" aria-label="Torna-ho a llegir">${ic('altaveu')}</button>` : ''}
           <button class="rodo" data-back aria-label="Ara no">${ic('tanca')}</button></header>
           <h2>${p.q}</h2><div class="ops">${ops.map((x, k) => `<button data-o="${k}">${this.option(x.o)}</button>`).join('')}</div><p class="resp" role="status"></p></div>`,
         () => end(false),
       );
-      const text = (o: Opcio) => (typeof o === 'string' ? o : o.t);
-      const read = () => this.veu.diu(c.sis === 'mar' ? `${p.q} … ${ops.map((x) => text(x.o)).join(', … ')}?` : p.q);
-      read();
-      this.on('#llegeix', read);
       const resp = this.panel.querySelector('.resp') as HTMLElement;
       let busy = false;
       let misses = 0;
@@ -642,7 +629,6 @@ export class UI {
             this.confetti(b, c.sis);
             resp.textContent = p.be;
             this.audio.play('be');
-            this.veu.diu(p.be);
             setTimeout(() => {
               if (this.panel.hidden || !this.panel.contains(b)) return;
               i++;
@@ -655,9 +641,7 @@ export class UI {
             // Martina gets the answer pointed out sooner than Mireia
             const clue = ++misses >= (c.sis === 'mar' ? 1 : 2);
             if (clue) (this.panel.querySelectorAll('[data-o]')[ops.findIndex((x) => x.ok)] as HTMLElement).classList.add('pista');
-            const t = clue ? 'Gairebé! Mira la que es mou.' : 'Gairebé! Prova’n una altra.';
-            resp.textContent = t;
-            this.veu.diu(t);
+            resp.textContent = clue ? 'Gairebé! Mira la que es mou.' : 'Gairebé! Prova’n una altra.';
           }
         };
     };

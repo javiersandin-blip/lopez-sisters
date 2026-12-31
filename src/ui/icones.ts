@@ -24,7 +24,6 @@ export const ICONES = {
   tanca: s('<path d="M6 6l12 12M18 6L6 18"/>'),
   enrere: s('<path d="M14.500 5l-7 7 7 7"/>'),
   ajustos: s('<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>'),
-  altaveu: s('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400"/>'),
   compartir: s('<path d="M12 15V3M8 6.500L12 3l4 3.500"/><path d="M8 10H6v11h12V10h-2"/>'),
   mes: s('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'),
   casa: s('<path d="M4 11l8-7 8 7v9h-5.500v-5h-5v5H4z"/>'),

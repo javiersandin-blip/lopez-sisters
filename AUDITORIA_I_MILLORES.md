@@ -36,7 +36,7 @@
 
 | | Martina | Mireia |
 |---|---|---|
-| Ajuda | Sempre n'hi ha una mica: fletxes, preguntes llegides en veu alta, respostes amb dibuixos | Només si s'encalla |
+| Ajuda | Sempre n'hi ha una mica: fletxes i respostes amb dibuixos | Només si s'encalla |
 | Karts | Acceleren sols i carreguen el turbo als revolts | Derrapatge i turbo a mà |
 | Preguntes | Formes, colors, comptar i animals | Geografia, natura i càlcul |
 
@@ -135,7 +135,6 @@ Els karts i els blocs han tornat a pujar una part de les crides i de la brossa. 
 2. **Vestidor**, per gastar les llumetes en barrets i colors de kart.
 3. **Preguntes que es juguen:** córrer cap a la resposta o encistellar-la, en lloc de tocar un botó.
 4. **Dues jugadores alhora** a pantalla partida, amb dos comandaments. És la més cara: dibuixa el món dues vegades.
-5. **Veus pròpies:** la família grava les frases, i el joc les fa servir en lloc de la veu del sistema.
 
 ## 8. Web, Unreal, Unity o Godot
 

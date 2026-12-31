@@ -8,7 +8,7 @@ import { Fx } from '../engine/fx.ts';
 import type { Input } from '../engine/input.ts';
 import { Quality } from '../engine/quality.ts';
 import type { Save } from '../engine/save.ts';
-import type { Audio, Veu } from '../audio/audio.ts';
+import type { Audio } from '../audio/audio.ts';
 import { buildLayout, type Layout, type Parada, type Sorpresa } from '../worlds/layout.ts';
 import { updateMotions } from '../worlds/motion.ts';
 import { Sky } from '../worlds/sky.ts';
@@ -118,13 +118,12 @@ export class Game {
 
   constructor(
     canvas: HTMLCanvasElement,
-    readonly_: { assets: Assets; ui: UI; input: Input; audio: Audio; veu: Veu; save: Save },
+    readonly_: { assets: Assets; ui: UI; input: Input; audio: Audio; save: Save },
   ) {
     this.assets = readonly_.assets;
     this.ui = readonly_.ui;
     this.input = readonly_.input;
     this.audio = readonly_.audio;
-    this.veu = readonly_.veu;
     this.save = readonly_.save;
 
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -235,7 +234,6 @@ export class Game {
   readonly ui: UI;
   readonly input: Input;
   readonly audio: Audio;
-  readonly veu: Veu;
   readonly save: Save;
 
   get me() { return this.movers[this.active]; }
@@ -306,7 +304,6 @@ export class Game {
 
   say(text: string, ms = 2600) {
     this.ui.toast(text, ms);
-    this.veu.diu(text);
   }
 
   // ------------------------------------------------------------------ flow
@@ -428,7 +425,6 @@ export class Game {
     this.views.mar.mood = this.views.mir.mood = 'festa';
     this.fx.burst(b.x, b.y + 1.6, b.z, { n: 46, color: ['#ff7fb2', '#ffd83d', '#49c3dc', '#8d6be0', '#52c46a'], kind: 2, size: 0.17, speed: 4, up: 6, life: 1.7, gravity: 6 });
     this.ui.star(c.g.nom, medal, first, race);
-    this.veu.diu(first ? (medal === 'or' ? 'Medalla d’or! Una estrella nova!' : 'Molt bé! Una estrella nova!') : 'Molt bé!');
     this.autoTrack();
     this.refreshHud();
     this.check();
@@ -473,7 +469,6 @@ export class Game {
       this.save.write();
     }
     this.ui.big('Visca les Lopez Sisters!', `${this.save.nStars} estrelles i ${this.saved} amics`);
-    this.veu.diu('Visca les Lopez Sisters! Que comenci la festa!');
     this.refreshHud();
   }
 
@@ -1375,7 +1370,6 @@ export class Game {
       this.badgeT = 2.8;
       this.ui.badge(q.nom, q.color);
       this.audio.play('insignia');
-      this.veu.diu(`Insígnia nova: ${q.nom}!`);
     }
     this.updateArrows(dt, t);
   }

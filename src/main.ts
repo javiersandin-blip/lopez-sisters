@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './ui/styles.css';
-import { Audio, Veu } from './audio/audio.ts';
+import { Audio } from './audio/audio.ts';
 import { Assets } from './engine/assets.ts';
 import { Input } from './engine/input.ts';
 import { Save } from './engine/save.ts';
@@ -20,9 +20,7 @@ async function boot() {
   const audio = new Audio();
   audio.volume = save.data.set.volum;
   audio.musicOn = save.data.set.musica;
-  const veu = new Veu(audio);
-  veu.on = save.data.set.veu;
-  const ui = new UI($('#ui'), save, audio, veu);
+  const ui = new UI($('#ui'), save, audio);
   const input = new Input(canvas, ui.stick, { jump: ui.jump, action: ui.act, swap: ui.swap });
   input.enabled = false;
   input.lefty = save.data.set.esquerrana;
@@ -34,7 +32,7 @@ async function boot() {
   await assets.load(import.meta.env.BASE_URL, (k) => progress(k * 0.6));
   progress(0.65);
   await nextFrame();
-  const game = new Game(canvas, { assets, ui, input, audio, veu, save });
+  const game = new Game(canvas, { assets, ui, input, audio, save });
   progress(0.85);
   await nextFrame();
   ui.goals = game.layout.goals;
@@ -57,8 +55,6 @@ async function boot() {
       const v = save.data.set;
       audio.setVolume(v.volum);
       if (k === 'musica') audio.setMusic(v.musica);
-      veu.on = v.veu;
-      if (!v.veu) veu.calla();
       input.lefty = v.esquerrana;
       game.cam.calm = v.tranquil;
       if (k === 'control') input.force(fixed());
@@ -91,7 +87,6 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     audio.suspend(document.hidden);
     if (document.hidden) {
-      veu.calla();
       save.write();
       if (game.playing && !game.paused) ui.togglePause();
     } else void awake();

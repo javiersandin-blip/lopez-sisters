@@ -226,7 +226,6 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 .punts i { width: 18px; height: 18px; border-radius: 50%; background: #dccfb8; }
 .punts .fet { background: var(--be); }
 .punts .ara { background: var(--jo); }
-.quiz header .rodo + .rodo { margin-left: 0; }
 .ops { display: grid; gap: 12px; }
 .dibuixos .ops { grid-template-columns: repeat(3, 1fr); }
 #ui .ops button { min-height: 72px; padding: 12px 20px; border-radius: 26px; background: var(--crema2); font-size: 22px; border: 5px solid transparent; transition: transform 0.12s, opacity 0.2s, background 0.15s; }

@@ -1,5 +1,5 @@
 /** Progress stays on the device. Nothing is sent anywhere. */
-export interface Settings { volum: number; musica: boolean; veu: boolean; qualitat: 'auto' | 'alta' | 'baixa'; esquerrana: boolean; tranquil: boolean; estalvi: boolean; fletxes: boolean; control: 'auto' | 'touch' | 'keys' | 'pad' }
+export interface Settings { volum: number; musica: boolean; qualitat: 'auto' | 'alta' | 'baixa'; esquerrana: boolean; tranquil: boolean; estalvi: boolean; fletxes: boolean; control: 'auto' | 'touch' | 'keys' | 'pad' }
 export interface SaveData {
   v: 1;
   stars: Record<string, 'or' | 'plata' | 'bronze' | 'si'>;
@@ -19,7 +19,7 @@ export interface SaveData {
 const KEY = 'lopez-sisters';
 const fresh = (): SaveData => ({
   v: 1, stars: {}, friends: [], coins: 0, best: {}, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, lloc: 'placa',
-  set: { volum: 0.8, musica: true, veu: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
+  set: { volum: 0.8, musica: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
 });
 
 export class Save {

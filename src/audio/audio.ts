@@ -98,10 +98,6 @@ export class Audio {
     this.musicOn = on;
     if (this.ctx) this.music.gain.setTargetAtTime(on ? 0.2 : 0, this.ctx.currentTime, 0.2);
   }
-  /** Lower the music while the voice speaks. */
-  duck(on: boolean) {
-    if (this.ctx && this.musicOn) this.music.gain.setTargetAtTime(on ? 0.07 : 0.2, this.ctx.currentTime, 0.15);
-  }
   setZone(z: Zone) {
     if (z === this.zone) return;
     this.zone = z;
@@ -364,48 +360,3 @@ export class Audio {
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
   | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor';
-
-/** Reads texts aloud with the Catalan voice of the device (Montse on iPad). */
-export class Veu {
-  on = true;
-  private voice: SpeechSynthesisVoice | null = null;
-  private readonly audio: Audio;
-
-  constructor(audio: Audio) {
-    this.audio = audio;
-    if (!('speechSynthesis' in window)) return;
-    const find = () => {
-      const l = speechSynthesis.getVoices().filter((v) => /^ca([-_]|$)/i.test(v.lang));
-      this.voice = l.find((v) => /enhanced|premium|millorada/i.test(v.name)) ?? l[0] ?? null;
-    };
-    find();
-    speechSynthesis.addEventListener?.('voiceschanged', find);
-  }
-  get available() {
-    return !!this.voice;
-  }
-  /** iOS only lets speech start after a gesture has used it once. */
-  unlock() {
-    if (!this.voice) return;
-    const u = new SpeechSynthesisUtterance(' ');
-    u.volume = 0;
-    speechSynthesis.speak(u);
-  }
-  diu(text: string) {
-    if (!this.on || !this.voice) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = this.voice;
-    u.lang = this.voice.lang;
-    u.rate = 0.95;
-    u.pitch = 1.12;
-    u.volume = Math.min(1, this.audio.volume * 1.2);
-    u.onstart = () => this.audio.duck(true);
-    u.onend = u.onerror = () => this.audio.duck(false);
-    speechSynthesis.speak(u);
-  }
-  calla() {
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-    this.audio.duck(false);
-  }
-}
