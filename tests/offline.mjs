@@ -1,0 +1,37 @@
+// Checks the published build: manifest, icons, service worker and playing without connection.
+// npm run build && npm run preview, then node tests/offline.mjs [url]
+import { chromium } from 'playwright-core';
+const url = process.argv[2] ?? 'http://localhost:4173/';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale: 'ca-ES' });
+const p = await ctx.newPage();
+const errors = [];
+const foreign = new Set();
+p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+p.on('pageerror', (e) => errors.push(String(e)));
+ctx.on('request', (r) => { if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== new URL(url).origin) foreign.add(r.url()); });
+let bad = 0;
+const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n, x); };
+let t = Date.now();
+await p.goto(url);
+await p.waitForSelector('#juga', { timeout: 15000 });
+check('obre', true, `${Date.now() - t} ms`);
+const m = await p.evaluate(async () => { const l = document.querySelector('link[rel=manifest]').href; const j = await (await fetch(l)).json(); const ic = await Promise.all(j.icons.map(async (i) => (await fetch(new URL(i.src, l))).ok)); return { ...j, ic }; });
+check('manifest', m.name === 'Lopez Sisters' && m.lang === 'ca' && m.display === 'standalone' && m.orientation === 'landscape' && m.ic.every(Boolean));
+await p.evaluate(() => navigator.serviceWorker.ready);
+const n = await p.evaluate(async () => { const k = (await caches.keys()).filter((x) => x.startsWith('lopez')); return (await (await caches.open(k[0])).keys()).length; });
+check('fitxers desats', n > 8, n);
+await ctx.setOffline(true);
+t = Date.now();
+await p.reload();
+await p.waitForSelector('#juga', { timeout: 15000 });
+check("sense connexió: portada", true, `${Date.now() - t} ms`);
+await p.click('#juga');
+await p.click('.carta.mir');
+await p.waitForTimeout(1500);
+check('sense connexió: joc', await p.isVisible('#bPausa'));
+await ctx.setOffline(false);
+check('cap petició a altres llocs', foreign.size === 0, [...foreign].join(' '));
+check('consola neta', errors.length === 0, errors.join(' | '));
+await b.close();
+process.exit(bad ? 1 : 0);

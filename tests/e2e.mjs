@@ -1,0 +1,282 @@
+// Plays every star of the game inside Chrome with the real code: node tests/e2e.mjs [url of the dev server]
+// Third argument: names of stars separated by commas, to play only those, or 1/3, 2/3 and 3/3 to share the work.
+// Optional second argument: retos, preguntes or mon, to run only that part (they can run at the same time).
+// The clock is fast-forwarded and nothing is drawn, except in the quiz and menu checks.
+import { chromium } from 'playwright-core';
+const url = process.argv[2] ?? 'http://localhost:5173/?prova';
+const part = process.argv[3];
+const runs = (n) => !part || part === n;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale: 'ca-ES' });
+const p = await ctx.newPage();
+const errors = [];
+p.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)));
+p.on('pageerror', (e) => errors.push(e.stack?.slice(0, 600)));
+await p.goto(url);
+await p.waitForSelector('#juga', { timeout: 60000 });
+await p.click('#juga');
+await p.click('.carta.mar');
+await p.waitForTimeout(300);
+
+await p.evaluate(async () => {
+  const { Pilot } = await import('/src/entities/pilot.ts');
+  const { follow } = await import('/src/entities/kart.ts');
+  const g = joc;
+  const DT = 1 / 60;
+  const draw = g.renderer.render;
+  const bot = { target: null, act: false, power: false, pilot: new Pilot(), push: null };
+  g.control = () => {
+    Object.assign(g.cmd, { mx: 0, mz: 0, jump: false, hold: false });
+    if (bot.push) Object.assign(g.cmd, bot.push);
+    else if (bot.target) {
+      bot.pilot.drive(g.me, g.world, bot.target, DT, 0.2);
+      Object.assign(g.cmd, bot.pilot.cmd);
+    }
+    if (bot.act) { bot.act = false; if (g.act) g.act.run(); }
+    if (bot.power) { bot.power = false; g.ability(); }
+  };
+  const step = (n = 1) => { for (let i = 0; i < n; i++) g.frame(DT); };
+  const until = (f, s = 20) => { for (let i = 0; i < s * 60; i++) { if (f()) return true; step(); } return f(); };
+  const near = (q, r = 0.6) => Math.hypot(g.me.body.x - q.x, g.me.body.z - q.z) < r;
+  const go = (q, s = 12, r = 0.6) => { bot.target = q; const ok = until(() => near(q, r), s); return ok; };
+  const put = (q, yaw = 0) => {
+    bot.target = null;
+    g.finishFlights();
+    const y = g.world.support(q.x, q.z, q.y + 0.6).y;
+    g.me.place(q.x, y, q.z, yaw);
+    g.pal.place(q.x + 0.7, g.world.support(q.x + 0.7, q.z, q.y + 0.6).y, q.z, yaw);
+    g.crumbs = [];
+    step(20);
+  };
+  const has = (id) => !!g.save.data.stars[id];
+  const settle = () => until(() => !g.cine, 14);
+  const begin = (c) => { put(c.g.at); bot.act = true; step(3); };
+  const centre = (c) => { bot.target = c.g.at; until(() => near(c.g.at, 0.5), 5); };
+
+  const play = {
+    punt(c) {
+      if (c.g.who !== 'tots' && g.active !== c.g.who) g.swap(true);
+      const q = c.g.route.at(-1) ?? c.g.at;
+      put(q);
+      go(c.g.at, 6, 0.3);
+      return until(() => has(c.g.id), 3);
+    },
+    kart(c) {
+      if (g.karts.driving) return 'encara condueix';
+      put(c.g.at);
+      step(5);
+      if (g.act?.icon !== 'kart') return `no ofereix la carrera: ${g.act?.label}`;
+      c.begin();
+      // Mireia follows the road, Martina does not even touch the screen
+      const seen = new Set();
+      const ok = until(() => {
+        const k = c.cursa?.me;
+        if (!k) return true;
+        Object.assign(g.karts.cmd, { gas: 1, hop: false, hold: false, steer: g.active === 'mar' ? 0 : follow(k.kart, c.g.road, 0) });
+        if (k.item && k.roll <= 0) { seen.add(k.item); c.use(); }
+        return c.over;
+      }, 150);
+      if (!ok) return 'no acaba la carrera';
+      bot.kart = [...(bot.kart ?? []), `${c.g.id} ${c.cursa.t.toFixed(0)} s, posició ${c.cursa.me.place}, ${[...seen]}`];
+      settle();
+      // the way back is behind a fade that uses the real clock
+      c.back = 0;
+      c.leave();
+      step(10);
+      return has(c.g.id) && !g.karts.driving && g.me.body.grounded;
+    },
+    monedes(c) {
+      for (const k of [...g.coins].filter((k) => Math.hypot(k.p.x, k.p.z) < 12.5)) { if (!k.got) { bot.target = k.p; until(() => k.got, 9); } if (c.star) break; }
+      return go({ x: c.g.at.x, y: c.g.at.y - 1, z: c.g.at.z }, 9, 0.4), until(() => has(c.g.id), 3);
+    },
+    cursa(c) {
+      begin(c);
+      if (g.active !== c.g.who) return 'no canvia de germana';
+      const rt = c.g.route;
+      for (const q of rt) { bot.target = q; until(() => near(q, 0.8) || !c.running, 14); if (!c.running) break; }
+      until(() => !c.running, 6);
+      return has(c.g.id);
+    },
+    simon(c) {
+      begin(c);
+      for (let k = 0; k < 14 && !c.star; k++) {
+        centre(c);
+        until(() => c.show < 0 && c.running, 12);
+        const i = c.seq[c.pos];
+        const s = c.tiles[i].s, was = c.pos, rd = c.round;
+        bot.target = { x: s.x, y: s.y1, z: s.z };
+        until(() => c.pos !== was || c.round !== rd || c.star, 6);
+      }
+      bot.target = { x: c.g.at.x, y: c.g.at.y, z: c.g.at.z + c.g.r + 1.6 };
+      return until(() => has(c.g.id), 8);
+    },
+    formes(c) {
+      begin(c);
+      for (let k = 0; k < 8 && !c.star; k++) {
+        centre(c);
+        const w = c.want, s = c.tiles[w].s, l = c.left.length;
+        bot.target = { x: s.x, y: s.y1, z: s.z };
+        until(() => c.star || c.left.length !== l, 6);
+      }
+      centre(c);
+      return until(() => has(c.g.id), 6);
+    },
+    ordre(c) {
+      begin(c);
+      for (let k = 1; k <= 5; k++) { centre(c); const s = c.tiles[c.nums.indexOf(k)].s; bot.target = { x: s.x, y: s.y1, z: s.z }; until(() => c.n > k, 6); }
+      centre(c);
+      return until(() => has(c.g.id), 6);
+    },
+    llums(c) {
+      begin(c);
+      let best = null;
+      for (let m = 0; m < 32; m++) {
+        const on = [...c.on];
+        const list = [0, 1, 2, 3, 4].filter((i) => m & (1 << i));
+        for (const i of list) for (const k of [i, (i + 1) % 5, (i + 4) % 5]) on[k] = !on[k];
+        if (on.every(Boolean) && (!best || list.length < best.length)) best = list;
+      }
+      if (!best) return 'sense solució';
+      for (const i of best) { centre(c); const s = c.tiles[i].s; const o = c.on[i]; bot.target = { x: s.x, y: s.y1, z: s.z }; until(() => c.on[i] !== o, 6); }
+      centre(c);
+      return until(() => has(c.g.id), 6);
+    },
+    caixes(c) {
+      if (g.active !== 'mir') g.swap(true);
+      const [x0, z0, x1, z1] = c.g.box;
+      const k = c.g.crates[0];
+      put({ x: k.x - 1.4, y: k.y0, z: k.z });
+      const x = k.x;
+      bot.push = { mx: 1, mz: 0 };
+      step(60);
+      bot.push = null;
+      if (k.x < x + 0.5) return `la caixa no es mou (${(k.x - x).toFixed(2)})`;
+      // take both crates to the plates with real pushes, one axis at a time
+      const push = (cr, ax, to) => {
+        const d = Math.sign(to - cr[ax]);
+        if (Math.abs(to - cr[ax]) < 0.12) return true;
+        const at = { x: cr.x, y: cr.y0, z: cr.z };
+        at[ax] -= d * 1.15;
+        g.me.place(at.x, cr.y0, at.z, 0);
+        step(3);
+        bot.push = { mx: ax === 'x' ? d : 0, mz: ax === 'z' ? d : 0 };
+        until(() => (to - cr[ax]) * d < 0.04, 9);
+        bot.push = null;
+        step(2);
+        return Math.abs(to - cr[ax]) < 0.4;
+      };
+      const [a, b2] = c.g.crates, [p, q] = c.g.plates;
+      const near = Math.hypot(a.x - p.x, a.z - p.z) + Math.hypot(b2.x - q.x, b2.z - q.z) < Math.hypot(a.x - q.x, a.z - q.z) + Math.hypot(b2.x - p.x, b2.z - p.z);
+      for (const [cr, pl] of near ? [[a, p], [b2, q]] : [[a, q], [b2, p]]) for (const ax of ['x', 'z', 'x']) if (!push(cr, ax, pl[ax])) return `caixa encallada ${ax} ${cr.x.toFixed(1)},${cr.z.toFixed(1)} -> ${pl.x.toFixed(1)},${pl.z.toFixed(1)} box ${x0},${z0},${x1},${z1}`;
+      step(5);
+      put(c.g.at);
+      return until(() => has(c.g.id), 4);
+    },
+    flors(c) {
+      if (g.active !== 'mar') g.swap(true);
+      for (const f of c.g.flowers) { put({ x: f.x + 1.2, y: f.y, z: f.z }); step(50); bot.power = true; step(5); }
+      put(c.g.at);
+      return until(() => has(c.g.id), 4);
+    },
+    germanes(c) {
+      put({ x: c.g.at.x, y: c.g.at.y, z: c.g.at.z + 4 });
+      const q = c.g.plates[0];
+      bot.target = q;
+      if (!until(() => c.star, 16)) return `la germana no arriba: ${g.pal.body.x.toFixed(1)},${g.pal.body.z.toFixed(1)}`;
+      bot.target = c.g.at;
+      return until(() => has(c.g.id), 9);
+    },
+    arc(c) {
+      put({ x: c.g.at.x, y: c.g.at.y, z: c.g.at.z + 1.8 });
+      bot.act = true;
+      step(5);
+      return has(c.g.id);
+    },
+  };
+  window.robot = {
+    fast(on) { g.renderer.setAnimationLoop(null); g.renderer.render = on ? () => {} : draw; },
+    play(id) {
+      const c = g.challenges.find((q) => q.g.id === id);
+      const r = play[c.g.kind](c);
+      settle();
+      bot.target = null;
+      return r;
+    },
+    put, step, until, go, bot, settle,
+    friends() {
+      const out = [];
+      for (const f of g.pets) { if (f.saved) continue; put({ x: f.x + 1.2, y: f.y, z: f.z }); until(() => f.saved, 2); bot.target = f.saved ? null : { x: f.x, y: f.y, z: f.z }; if (!f.saved) until(() => f.saved, 4); if (!f.saved) out.push(f.id); }
+      bot.target = null;
+      return out;
+    },
+    /** walks a long path as each sister and measures how the companion keeps up */
+    company(pts, sis) {
+      if (g.active !== sis) g.swap(true);
+      put(pts[0]);
+      let max = 0, rides = 0, was = false, blocked = 0;
+      for (const q of pts) {
+        bot.target = q;
+        until(() => {
+          const d = Math.hypot(g.pal.body.x - g.me.body.x, g.pal.body.z - g.me.body.z);
+          max = Math.max(max, d);
+          const f = g.flights.some((x) => x.m === g.pal);
+          if (f && !was) rides++;
+          was = f;
+          return near(q, 0.8);
+        }, 12) || blocked++;
+      }
+      bot.target = null;
+      return { max: +max.toFixed(1), rides, blocked };
+    },
+  };
+  robot.fast(true);
+});
+
+let bad = 0;
+const check = (n, r) => { const ok = r === true; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `: ${JSON.stringify(r)}`}`); };
+const ids = await p.evaluate(() => joc.challenges.filter((c) => c.g.kind !== 'quiz' && c.g.kind !== 'arc').map((c) => c.g.id));
+// '2/3' plays the second third of the stars, so that three windows can share the work
+const pick = process.argv[4];
+const [turn, of] = /^\d+\/\d+$/.test(pick ?? '') ? pick.split('/').map(Number) : [0, 0];
+if (runs('retos')) for (const id of ids.filter((i, k) => !pick || (of ? k % of === turn - 1 : pick.split(',').includes(i)))) check(id, await p.evaluate((i) => robot.play(i), id));
+if (runs('retos')) for (const l of await p.evaluate(() => robot.bot.kart ?? [])) console.log('     ' + l);
+
+// quizzes: real clicks on the real interface
+await p.evaluate(() => { robot.fast(false); joc.renderer.setAnimationLoop(() => joc.frame(1 / 60)); });
+for (const id of ['quizPlatja', 'quizPirineu', 'quizIlles']) {
+  if (!runs('preguntes')) continue;
+  const mar = id !== 'quizPirineu';
+  await p.evaluate(([i, mar]) => {
+    robot.settle();
+    if ((joc.active === 'mar') !== mar) joc.swap(true);
+    const c = joc.challenges.find((q) => q.g.id === i);
+    robot.put({ x: c.g.at.x, y: c.g.at.y, z: c.g.at.z + 2 });
+    robot.bot.act = true;
+  }, [id, mar]);
+  await p.waitForSelector('.quiz .ops button');
+  for (let k = 0; k < 40 && (await p.$('.quiz .ops')); k++) {
+    const btn = await p.$('.quiz .ops button:not([disabled]):not(.be)');
+    if (btn && !(await p.$('.quiz .be'))) await btn.click({ timeout: 1000, force: true }).catch(() => {});
+    await p.waitForTimeout(350);
+  }
+  check(id, await p.evaluate((i) => !!joc.save.data.stars[i], id));
+  await p.waitForTimeout(100);
+}
+await p.evaluate(() => { robot.fast(true); robot.settle(); });
+
+if (runs('mon')) {
+  if (part) await p.evaluate(() => { for (const c of joc.challenges) if (c.g.kind !== 'arc') { joc.save.data.stars[c.g.id] = 'si'; c.markDone(); } });
+  check('arc', await p.evaluate(() => robot.play('arc')));
+  check('amics', await p.evaluate(() => { const l = robot.friends(); return l.length ? l : true; }));
+  for (const s of ['mar', 'mir']) {
+    const r = await p.evaluate(async (s) => { const { PATHS } = await import('/src/worlds/terrain.ts'); const out = []; for (const q of PATHS) out.push(robot.company(q.pts.map(([x, z]) => ({ x, y: joc.terrain.heightAt(x, z), z })), s)); return out; }, s);
+    console.log(`     companya de ${s}:`, JSON.stringify(r));
+    check(`companya ${s}`, r.every((q) => q.max < 17 && !q.blocked) || r);
+  }
+  check('caiguda i bombolla', await p.evaluate(() => { robot.put({ x: 57, y: 6, z: 2 }); const m = joc.me; m.body.x = 46; m.body.z = 30; m.body.y = 3; m.body.grounded = false; robot.step(90); return robot.until(() => !joc.flights.length && m.body.grounded, 6) && Math.hypot(m.body.x - 57, m.body.z - 2) < 3; }));
+  check('viatge', await p.evaluate(async () => { const s = joc.layout.stops[2]; joc.travel(s); await new Promise((r) => setTimeout(r, 700)); robot.step(5); return Math.hypot(joc.me.body.x - s.out.x, joc.me.body.z - s.out.z) < 2; }));
+  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === 29 && d.friends.length === 9) || d; }));
+}
+check('consola neta', errors.length ? errors : true);
+await b.close();
+process.exit(bad ? 1 : 0);
