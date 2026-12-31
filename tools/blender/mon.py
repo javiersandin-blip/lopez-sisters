@@ -1174,6 +1174,10 @@ if not ONLY or 'karts' in ONLY:
     import karts
     A.update(karts.build())
 
+# neu.py: everything for the snow of Andorra
+import neu
+neu.models(asset)
+
 # cases.py: Llivia, l'Ametlla and Calonge. ONLY=cases builds them all
 CASES = ('cabana', 'cabana_tapa', 'cabana_porta', 'cabana_dins', 'casa', 'piscina', 'trampoli', 'ametller', 'bardissa', 'poble', 'torre')
 if not ONLY or 'cases' in ONLY or any(n in ONLY for n in CASES):
