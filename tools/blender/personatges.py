@@ -1,6 +1,6 @@
 """Martina i Mireia: ninots articulats amb peces rigides (estil joguina).
 
-Three outfits: a = adventure (concept art), e = summer, m = mountain (both from the family photos).
+Five outfits: a = adventure (concept art), e = summer, m = mountain (both from the family photos), n = snow suit, b = swimsuit and life jacket.
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -650,6 +650,170 @@ def leg_mesh(mar, o, d, s=1):
     return u, f
 
 
+def colors_neu(mar):
+    """Snow suit: main, second, trim, trousers, gloves."""
+    if mar:
+        return hexc('#FF5FA2', .5), hexc('#FFF6FA', .55), hexc('#37C4C9', .45), hexc('#8E5BD0', .55), hexc('#37C4C9', .5)
+    return hexc('#2FA3E6', .5), hexc('#FFFFFF', .55), hexc('#FF8A3C', .45), hexc('#27406E', .6), hexc('#FF8A3C', .5)
+
+
+def torso_neu(mar, d):
+    """Padded ski jacket with a furry collar and a hood that rests on the back."""
+    T, w, dp = d['torso'], d['w'], d['dp']
+    mt = Matrix.Diagonal((1, dp / w, 1, 1))
+    c, c2, tr, _, _ = colors_neu(mar)
+    t = M()
+    H0 = -.055
+    prof = [(w * .8, H0 + .004), (w * 1.22, H0), (w * 1.30, H0 + .016)]
+    for i in range(1, 15):
+        z = H0 + .016 + (T - H0 - .05) * i / 14
+        k = 1.28 - .16 * (i / 14) ** 2 - .055 * (abs(math.cos(i / 14 * math.pi * 3)) ** 6)
+        prof.append((w * k, z))
+    prof += [(w * .92, T - .014), (w * .66, T + .006), (.07, T + .018), (.02, T + .018)]
+    band = (T * .52, T * .70)
+    t.join(M().lathe(cuts(prof, *band), lambda q: c2 if band[0] < q.z < band[1] else c, seg=36), mt)
+    t.join(M().lathe([(w * 1.0, H0 - .012), (w * 1.24, H0 - .010), (w * 1.25, H0 + .012), (w * 1.0, H0 + .014)], tr, seg=30), mt)
+    q = M()
+    for i in range(16):
+        a = TAU * i / 16
+        q.ell((math.sin(a) * w * .74, -math.cos(a) * dp * .82, T + .020 + .006 * math.sin(i * 2.4)), (.034, .032, .030), WHITE, 10, 7)
+    t.join(fuse(q, .0085, 700, 3))
+    t.ell((0, dp * 1.12, T - .012), (w * .82, .050, .062), c, 20, 12)
+    t.ell((0, dp * 1.12 + .012, T + .016), (w * .62, .036, .036), c2, 16, 8)
+    y = -dp * 1.27
+    t.box((0, y + .004, T * .40), (.012, .016, T * .84), tr, .004)
+    t.ell((0, y - .006, T * .80), (.009, .007, .016), GOLD, 8, 6)
+    for s in (1, -1):  # pockets
+        t.box((s * w * .56, y * .885, T * .24), (.055, .012, .012), tr, .004, rot=(0, s * .5, s * .32))
+    # ski pass hanging from the pocket
+    t.box((w * .62, y * .90, T * .10), (.034, .006, .046), hexc('#FFD83D', .4), .003, rot=(0, .1, .32))
+    return fix(t)
+
+
+def gorra_neu(mar, R):
+    """Knitted hat with a pompom and the ski goggles on it. Origin in the middle of the head."""
+    c, c2, tr, _, _ = colors_neu(mar)
+    a, b = (c, c2) if mar else (hexc('#FF8A3C', .6), c2)
+    m = M()
+    k = 1.17 if mar else 1.21
+    RX, RY, RZ = R
+    R = RX
+    z0 = R * .36
+    e = k * .955  # the band hugs the hair
+    prof = [(R * .9, z0 - .004), (R * e * .985, z0 - .012), (R * e * 1.02, z0 + .012), (R * e * 1.02, z0 + .044), (R * e * .985, z0 + .054)]
+    a0 = math.asin((z0 + .054) / (R * k * 1.05))
+    for i in range(1, 12):
+        u = a0 + (math.pi / 2 - a0) * i / 11
+        prof.append((max(.003, math.cos(u) * R * k * 1.02), math.sin(u) * R * k * 1.05))
+    st = (z0 + .054, z0 + .075, z0 + .096)
+    m.lathe(cuts(prof, *st), lambda q: b if (q.z < st[0] or st[1] < q.z < st[2]) else a, seg=44, wob=lambda u, z: 1 + .010 * math.cos(u * 30))
+    m.ell((0, 0, R * k * 1.05 + .030), (.050, .050, .047), b, 16, 12, deform=lambda v: v * (1 + .10 * math.sin(v.x * 19) * math.sin(v.y * 17 + v.z * 15)))
+    # goggles: strap, frame and mirror lens
+    zz = z0 + .036
+    m.torus((0, 0, zz), R * e * 1.035, .012, hexc('#2B2F42', .5), 40, 7)
+    for (w2, h2, th, col, off) in ((R * .72, .043, .024, WHITE, .0), (R * .64, .033, .030, tr, .010)):
+        vs, fs, n = [], [], 18
+        for i in range(n + 1):
+            u = -1 + 2 * i / n
+            ang = u * w2 / (R * e)
+            hh = h2 * max(.0, 1 - abs(u) ** 5) ** .5 * (1 - .28 * math.exp(-(u / .16) ** 2)) + .001
+            for (rr, zc) in ((R * e * 1.02, -hh), (R * e * 1.02 + th + off, -hh * .8), (R * e * 1.02 + th + off, hh * .8), (R * e * 1.02, hh)):
+                vs.append((math.sin(ang) * rr, -math.cos(ang) * rr, zz + .004 + zc))
+        for i in range(n):
+            for j in range(3):
+                p = i * 4 + j
+                fs.append([p, p + 4, p + 5, p + 1])
+        m.add(vs, fs, col)
+    m.v = [Vector((v.x, v.y * RY / RX, v.z * RZ / RX)) for v in m.v]
+    return fix(m)
+
+
+def arm_neu(mar, s, d):
+    u, f = M(), M()
+    U, L, r = d['up'], d['fo'], d['arm']
+    c, c2, tr, _, gl = colors_neu(mar)
+    end = -U - L * .80
+    zz = [.006 - (.006 - end) * i / 36 for i in range(37)]
+    prof = [(r * (1.52 - .22 * smooth(-U * .5, end, z) - .10 * abs(math.cos((z - .02) / .075 * math.pi)) ** 5) * smooth(.030, -.012, z) ** .5, z) for z in zz if z < .022]
+    b0, b1 = -U * .80, -U * .45
+    sl = M().lathe(cuts([(r * .8, end + .006)] + prof[::-1] + [(.004, .012)], b0, b1), lambda q: c2 if b0 < q.z < b1 else c, seg=20)
+    sl.v = [Vector((v.x - s * .020 * smooth(-.045, .012, v.z), v.y, v.z)) for v in sl.v]
+    u.join(fix(sl))
+    # gloves with a cuff
+    wrist = -U - L * .92
+    q = M()
+    q.ell((0, -.002, wrist - r * .95), (r * .84, r * 1.12, r * 1.22), gl, 16, 12)
+    q.tube([(0, -r * .60, wrist - r * .30), (-s * r * .12, -r * 1.32, wrist - r * .80), (-s * r * .25, -r * 1.36, wrist - r * 1.30)], [r * .50, r * .48, r * .40], gl, 10, 6)
+    u.join(fuse(q, .0085, 300, 2))
+    u.lathe([(r * .8, end - .016), (r * 1.20, end - .014), (r * 1.26, end + .010), (r * .9, end + .012)], tr, seg=18)
+    return u, f
+
+
+def leg_neu(mar, d, s):
+    """Padded trousers and ski boots."""
+    u, f = M(), M()
+    U, L, r = d['thigh'], d['shin'], d['leg']
+    c, c2, tr, pt, _ = colors_neu(mar)
+    end = -U - L * .72
+    prof = [(r * (1.36 - .10 * smooth(0, -U, z) + .14 * smooth(-U - L * .3, end, z) + .035 * math.sin(z * 120)), z) for z in [.012 + (end - .012) * i / 26 for i in range(27)]]
+    u.lathe([(r * .8, end)] + prof[::-1] + [(r * .9, .026), (.004, .032)], pt, seg=20)
+    for sg in (s,):
+        u.tube([(sg * r * 1.30, 0, -U * .12), (sg * r * 1.31, 0, -U * .6), (sg * r * 1.30, 0, -U * .95)], [.008, .008], c, 6, 8, flat=.4, up=(sg, 0, 0))
+    fz, fl = -L - .020, .078 if mar else .088
+    B = c if mar else hexc('#F4F7FA', .4)
+    shoe(f, fz, fl * 1.04, r * 1.42, B, tr, tr, .098)
+    sole(f, fz, fl * 1.06, hexc('#2B2F42', .6), tr, .052, .034)
+    for y, z in ((-.062, fz + .032), (-.036, fz + .050)):
+        f.tube([(-.040, y + .012, z - .020), (0, y - .002, z), (.040, y + .012, z - .020)], [.0075, .0075], tr, 6, 8, flat=.6)
+    return u, f
+
+
+def torso_mar(mar, d):
+    """Swimsuit under a life jacket."""
+    T, w, dp = d['torso'], d['w'], d['dp']
+    mt = Matrix.Diagonal((1, dp / w, 1, 1))
+    t = M()
+    suit = hexc('#37C4C9', .5) if mar else hexc('#7C5BD6', .5)
+    v0, v1, v2 = (hexc('#FFD02E', .5), hexc('#FF8A3C', .5), hexc('#FFFFFF', .4)) if mar else (hexc('#FF6B4A', .5), hexc('#FFD02E', .5), hexc('#FFFFFF', .4))
+    t.join(M().lathe([(w * .84, -.05), (w * .90, .0), (w * .88, .06), (w * .88, T - .05), (w * .74, T - .010), (w * .60, T - .002)], suit, seg=30), mt)
+    t.join(M().lathe([(w * .62, T - .006), (w * .46, T + .010), (.02, T + .018)], SKIN, seg=24), mt)
+    # jacket in three padded rings, open at the neck
+    z0, z1 = .012, T * .86
+    prof = [(w * .86, z0)]
+    for i in range(3):
+        a, b = z0 + (z1 - z0) * i / 3, z0 + (z1 - z0) * (i + 1) / 3
+        prof += [(w * 1.13, a + .006), (w * 1.26, (a + b) / 2), (w * 1.13, b - .006)]
+    prof += [(w * .84, z1 + .002)]
+    cz = z0 + (z1 - z0) * 2 / 3
+    t.join(M().lathe(cuts(prof, cz), lambda q: v0 if q.z > cz else v1, seg=34), mt)
+    for s in (1, -1):  # shoulders
+        t.tube([(s * .064, -dp * 1.05, T * .80), (s * .072, -dp * .55, T + .012), (s * .074, 0, T + .030), (s * .070, dp * .62, T + .006), (s * .062, dp * 1.05, T * .78)], [.026, .024, .023, .024, .026], v0, 12, 14, flat=.75)
+    y = -dp * 1.25
+    t.box((0, y + .006, (z0 + z1) / 2), (.010, .016, z1 - z0 - .010), hexc('#2B2F42', .5), .003)
+    for z in (z0 + (z1 - z0) / 3, cz):
+        t.join(M().torus((0, 0, z), w * 1.145, .0085, hexc('#2B2F42', .5), 34, 6), mt)
+        t.box((0, y - .002, z), (.044, .016, .026), v2, .005)
+        t.box((0, y - .010, z), (.020, .006, .012), hexc('#2B2F42', .5), .002)
+    # whistle
+    t.cap((.060, y * .93, T * .60), (.078, y * .89, T * .60), .008, .008, hexc('#E8434A', .3), 8)
+    return fix(t)
+
+
+def leg_mar(mar, d, s):
+    """Bare legs and bare feet."""
+    u, f = M(), M()
+    U, L, r = d['thigh'], d['shin'], d['leg']
+    u.join(limb([([(0, 0, .004), (0, 0, -U * .5), (0, -.003, -U), (0, .007, -U - L * .40), (0, .001, -U - L * .98)], [r * 1.10, r * 1.0, r * .84, r * .87, r * .60], SKIN)], 480))
+    fz, fl = -L - .020, .078 if mar else .088
+    b = M()
+    b.ell((0, -.030, fz - .014), (.032, fl * .80, .024), SKIN, 22, 14)
+    b.tube([(0, .012, fz - .008), (0, .010, fz + .040)], [.030, r * .60], SKIN, 14, 8)
+    for x, y, q in ((-.021, -.088, .0125), (-.007, -.094, .0095), (.005, -.091, .0088), (.016, -.085, .0082), (.025, -.077, .0078)):
+        b.cap((x * -s, y + .020, fz - .024), (x * -s, y * (.92 if mar else 1), fz - .025), q, q, SKIN, 8)
+    f.join(fuse(b, .0055, 420, 2))
+    return u, f
+
+
 def build(sis):
     d = D[sis]
     R, T, mar = d['R'], d['torso'], sis == 'mar'
@@ -681,18 +845,33 @@ def build(sis):
         t.join(bk)
         to_object(t, f'{sis}_torso__{o}', torso, angle=60)
         to_object(hp, f'{sis}_hips__{o}', hips, angle=60)
+    # n: snow suit for Andorra. b: swimsuit and life jacket for the sea
+    w, dp = d['w'], d['dp']
+    sy = dp / w
+    for o, t, col, k in (('n', torso_neu(mar, d), colors_neu(mar)[3], 1.16), ('b', torso_mar(mar, d), hexc('#37C4C9', .5) if mar else hexc('#7C5BD6', .5), 1.0)):
+        ao(t, .10, .55)
+        hp = fix(M().lathe([(.02, -.062 * k), (w * .62 * k, -.060 * k), (w * .95 * k, -.035), (w * 1.02 * k, .01), (w * .92 * k, .050), (.02, .05)], col, seg=30))
+        hp.v = [Vector((v.x, v.y * sy * 1.02, v.z)) for v in hp.v]
+        ao(hp, .08, .5)
+        to_object(t, f'{sis}_torso__{o}', torso, angle=60)
+        to_object(hp, f'{sis}_hips__{o}', hips, angle=60)
+    g = gorra_neu(mar, R)
+    ao(g, .08, .45)
+    to_object(g, f'{sis}_gorra__n', head, angle=70)
     for s, tag in ((1, 'L'), (-1, 'R')):
         A = empty(f'{sis}_arm{tag}', torso, (s * d['sh'], 0, T - .038))
         F = empty(f'{sis}_fore{tag}', A, (0, 0, -d['up']))
         G = empty(f'{sis}_leg{tag}', hips, (s * d['legx'], 0, -.025))
         K = empty(f'{sis}_shin{tag}', G, (0, 0, -d['thigh']))
-        for o in 'aem':
-            u, f = arm_mesh(mar, o, s, d)
-            ao(u, .06, .3), ao(f, .05, .35)
-            to_object(u, f'{sis}_arm{tag}__{o}', A, angle=60)
-            if f.v:
-                to_object(f, f'{sis}_fore{tag}__{o}', F, angle=60)
-            u, f = leg_mesh(mar, o, d, s)
+        for o in 'aemnb':
+            if o != 'b':  # with the life jacket, the bare arms of the summer clothes
+                u, f = arm_neu(mar, s, d) if o == 'n' else arm_mesh(mar, o, s, d)
+                w2 = 'eb' if o == 'e' else o
+                ao(u, .06, .3), ao(f, .05, .35)
+                to_object(u, f'{sis}_arm{tag}__{w2}', A, angle=60)
+                if f.v:
+                    to_object(f, f'{sis}_fore{tag}__{w2}', F, angle=60)
+            u, f = leg_neu(mar, d, s) if o == 'n' else leg_mar(mar, d, s) if o == 'b' else leg_mesh(mar, o, d, s)
             ao(u, .07, .35), ao(f, .06, .45)
             to_object(u, f'{sis}_leg{tag}__{o}', G, angle=60)
             to_object(f, f'{sis}_shin{tag}__{o}', K, angle=60)
@@ -700,16 +879,16 @@ def build(sis):
 
 
 reset()
-# ONLY=papis or ONLY=tiets builds just that couple, to look at them while they are being modelled
-SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets') else None
+# ONLY=papis, ONLY=tiets or ONLY=nenes builds just that couple, to look at them while they are being modelled
+SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets', 'nenes') else None
 import papis, tiets
-if not SOLS:
+if SOLS in (None, 'nenes'):
     a = build('mar')
     b = build('mir')
-if SOLS != 'tiets':
+if SOLS in (None, 'papis'):
     papis.build('pap')
     papis.build('mam')
-if SOLS != 'papis':
+if SOLS in (None, 'tiets'):
     tiets.build('tio')
     tiets.build('tia')
 export(OUT)
@@ -720,18 +899,23 @@ for ob in bpy.data.objects:
         tri[k] = tri.get(k, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
 print('TRI', tri)
 if SHOT:
-    if SOLS != 'tiets':
+    if SOLS in (None, 'papis'):
         papis.shots(SHOT, 'papis', {'pap': -.32, 'mam': .30})
-    if SOLS != 'papis':
+    if SOLS in (None, 'tiets'):
         papis.shots(SHOT, 'tiets', {'tio': -.32, 'tia': .30})
-if SHOT and not SOLS:
+if SHOT and SOLS in (None, 'nenes'):
+    for ob in bpy.data.objects:  # the grown-ups stand on the same spot
+        if ob.type == 'MESH' and ob.name[:3] in ('pap', 'mam', 'tio', 'tia'):
+            ob.hide_render = True
+            ob.name = ob.name.replace('__', '_')
     a.location.x = -.34
     b.location.x = .30
 
     def outfit(o):
         for ob in bpy.data.objects:
-            if ob.name[-3:] in ('__a', '__e', '__m'):
-                ob.hide_render = not ob.name.endswith('__' + o)
+            tag = ob.name.split('__')[-1]
+            if ob.type == 'MESH' and tag != 'c' and '__' in ob.name:
+                ob.hide_render = o not in tag
             if ob.name in ('mar_hair__c', 'mir_hair__c', 'mar_tailL__c', 'mar_tailR__c', 'mir_hairB__c', 'mir_hat__c'):
                 ob.hide_render = o == 'a'
     outfit('a')
@@ -744,3 +928,11 @@ if SHOT and not SOLS:
     render(SHOT + '/pers_back.png', (0, 0, .74), 5.2, (900, 900), az=160, el=12, lens=95)
     outfit('m')
     render(SHOT + '/pers_m.png', (0, 0, .74), 5.2, (900, 900), az=-24, el=7, lens=95)
+    for o in 'nb':
+        outfit(o)
+        if o == 'n':
+            for ob in bpy.data.objects:
+                if ob.name == 'mir_hat__c':
+                    ob.hide_render = True
+        render(SHOT + f'/pers_{o}.png', (0, 0, .74), 5.2, (900, 900), az=14, el=7, lens=95)
+        render(SHOT + f'/pers_{o}2.png', (0, 0, .74), 5.2, (900, 900), az=150, el=10, lens=95)

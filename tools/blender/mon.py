@@ -576,15 +576,18 @@ def llumflor():
 
 
 # =================================================================== PLATJA
-@asset('barca', .5, .55)
-def barca():
-    m = M()
+def casc(m, c1, c2, c3, bancs):
+    """Hull with benches, 4.6 m, for the sailing boat and the one they can drive."""
     n, k = 22, 9
 
+    def half(u):
+        return .92 * math.sin(math.pi * min(.98, max(.03, u * .86 + .10))) ** .55 * max(.0009, 1 - abs(2 * u - 1) ** 9) ** .5
+
     def sect(u, inner):
-        w = .92 * math.sin(math.pi * min(.98, max(.03, u * .86 + .10))) ** .55
+        w = half(u)
         z0 = -.10 + .42 * abs(u - .5) ** 2.4 * 4
         top = .52 + .46 * abs(u - .45) ** 2 * 3
+        z0 += (top - z0) * .55 * abs(2 * u - 1) ** 9
         out = []
         for j in range(k):
             t = j / (k - 1) * 2 - 1
@@ -612,12 +615,44 @@ def barca():
         for j in range(k - 1):
             a = i * k + j
             fs.append([a, a + 1, o + a + 1, o + a] if i == 0 else [a, o + a, o + a + 1, a + 1])
-    m.add(vs, fs, lambda q: H('#2F7FD0', .35) if q.z < .16 else (H('#FFFAF2', .35) if q.z < .46 else H('#E8434A', .4)))
-    for y in (-.9, .3, 1.35):
-        m.box((0, y, .40), (1.5, .28, .06), H('#C98A4B', .6), .02)
+    m.add(vs, fs, lambda q: c1 if q.z < .16 else (c2 if q.z < .46 else c3))
+    for y in bancs:  # benches as wide as the hull
+        m.box((0, y, .40), (1.74 * half((y + 2.3) / 4.6), .28, .06), H('#C98A4B', .6), .02)
+
+
+@asset('barca', .5, .55)
+def barca():
+    m = M()
+    casc(m, H('#2F7FD0', .35), H('#FFFAF2', .35), H('#E8434A', .4), (-.9, .3, 1.35))
     m.cap((0, -.6, .1), (0, -.6, 2.9), .05, .035, H('#C98A4B', .6), 10)
     m.add([(0, -.55, 2.8), (0, -.55, .75), (0, 1.5, .85), (.02, .3, 1.6), (.22, .35, 1.4)], [[0, 1, 4], [1, 2, 4], [2, 0, 4], [0, 2, 1]], H('#FFFAF2', .7))
     m.poly(star(.22, .10), .02, H('#FFB02E', .4), (.12, .05, 1.45), rot=(0, 0, math.pi / 2))
+    return m
+
+
+@asset('llanxa', .5, .55)
+def llanxa():
+    """Little motor boat for the two sisters: wheel, windscreen, motor and life rings."""
+    m = M()
+    casc(m, H('#E8434A', .35), H('#FFFAF2', .35), H('#37B8AE', .4), (-.55, .62))
+    W = H('#C98A4B', .6)
+    m.box((0, -1.22, .55), (1.30, .30, .34), W, .06)
+    m.box((0, -1.30, .84), (1.16, .05, .30), H('#BFE8FF', .12), .03, rot=(-.30, 0, 0))
+    m.torus((0, -1.02, .74), .17, .026, H('#2B2F42', .5), 20, 7, rot=(math.pi / 2 - .5, 0, 0))
+    m.ell((0, -1.03, .74), .045, GOLD, 10, 7)
+    # outboard motor
+    m.box((0, 2.22, .78), (.34, .40, .42), H('#2F86E0', .35), .11)
+    m.box((0, 2.26, .24), (.14, .20, .76), H('#4A5468', .4), .04)
+    m.cap((0, 2.06, .80), (0, 1.62, .92), .030, .036, H('#2B2F42', .5), 8)
+    for s in (1, -1):
+        for k, c in ((0, H('#FFFAF2', .4)),):
+            m.torus((s * .93, .62, .36), .19, .055, c, 20, 8, rot=(0, math.pi / 2, 0))
+            for q in range(4):
+                a = TAU * q / 4 + .4
+                m.ell((s * .935, .62 + math.cos(a) * .19, .36 + math.sin(a) * .19), (.066, .066, .066), RED, 8, 6)
+    # little flag
+    m.cap((.52, 1.75, .6), (.52, 1.75, 1.55), .016, .012, WHITE, 6)
+    m.poly([(0, 0), (.36, -.12), (0, -.24)], .018, H('#FFD02E', .4), (.52, 1.755, 1.54), rot=(0, 0, math.pi / 2))
     return m
 
 
@@ -1178,6 +1213,12 @@ if not ONLY or 'karts' in ONLY:
 import neu
 neu.models(asset)
 
+# coses.py: sea, sand castles, minigolf, books and hidden surprises. ONLY=coses builds just the unicorn's pieces
+import coses
+coses.models(asset)
+if not ONLY or 'coses' in ONLY:
+    A.update(coses.build())
+
 # cases.py: Llivia, l'Ametlla and Calonge. ONLY=cases builds them all
 CASES = ('cabana', 'cabana_tapa', 'cabana_porta', 'cabana_dins', 'casa', 'piscina', 'trampoli', 'ametller', 'bardissa', 'poble', 'torre')
 if not ONLY or 'cases' in ONLY or any(n in ONLY for n in CASES):
@@ -1198,7 +1239,7 @@ if not ONLY or 'mascotes' in ONLY:
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
-       'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'salt': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'globus': .3}
+       'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'salt': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'llanxa': .4, 'globus': .3}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):

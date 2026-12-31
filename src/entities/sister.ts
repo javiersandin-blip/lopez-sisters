@@ -16,7 +16,7 @@ const set = (v: [number, number, number], x: number, y: number, z: number) => {
   v[2] = z;
 };
 /** a = adventure (concept art), e = summer, m = mountain */
-export type Outfit = 'a' | 'e' | 'm';
+export type Outfit = 'a' | 'e' | 'm' | 'n' | 'b';
 export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny' | 'abraca' | 'compta' | 'mira' | 'riu';
 /** What the picture needs to know: a Mover, or one of the parents. */
 export interface Cos { readonly body: Body; readonly yaw: number; readonly speed: number; readonly t: { readonly speed: number }; readonly floating: boolean; readonly pounding: number; readonly hook: unknown; readonly jumps: number }
@@ -67,6 +67,10 @@ export class SisterView {
   }
   /** On skis: leaning, knees bent, the poles in her hands. */
   esqui: { pitch: number; lean: number; air: boolean; gir: number; v: number } | null = null;
+  /** Standing on a board with a paddle: the stroke, and the side from -1 to 1. */
+  rem: { fase: number; costat: number } | null = null;
+  /** Carrying something with both hands. */
+  porta = false;
   /** Throwing a snowball: from 1 to 0. */
   llanca = 0;
   /** What she holds: one copy in each hand. */
@@ -137,7 +141,7 @@ export class SisterView {
   /**
    * Turns the articulated model (some thirty small meshes) into a single skinned one: each piece follows
    * its joint, with a soft passage at elbows and knees, in one draw call instead of thirty.
-   * The three outfits share the vertices and differ only in the index.
+   * The outfits share the vertices and differ only in the index.
    */
   private skin(mat: THREE.Material) {
     const bones: THREE.Object3D[] = [this.body, ...JOINTS.map((j) => this.n[j]), ...this.eyes, ...this.soft.map((h) => h.o)];
@@ -147,7 +151,7 @@ export class SisterView {
     this.body.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const id = `${o.name} ${o.parent?.name ?? ''}`;
-      const own = (['a', 'e', 'm'] as const).find((k) => id.includes(`__${k}`));
+      const own = /__([aemnb]+)(?![a-z])/.exec(id)?.[1];
       let up: THREE.Object3D = o;
       while (!bones.includes(up)) up = up.parent!;
       const g = plain(o, o.matrixWorld);
@@ -171,7 +175,7 @@ export class SisterView {
       }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true));
-      parts.push({ g, wear: own ?? (/_(hair|tailL|tailR|hairB)__c/.test(id) ? 'em' : 'aem') });
+      parts.push({ g, wear: own ?? (/_(hair|tailL|tailR|hairB)__c/.test(id) ? 'emnb' : 'aemnb') });
       drop.push(o);
     });
     // a mesh can also be a joint or hold one: empty it, keep the node
@@ -182,7 +186,7 @@ export class SisterView {
     const idx = all.getIndex()!.array;
     const at = all.getAttribute('position').array as Float32Array;
     // the parents have two sets of clothes, not three
-    for (const k of this.gran ? (['e', 'm'] as const) : (['a', 'e', 'm'] as const)) {
+    for (const k of this.gran ? (['e', 'm'] as const) : (['a', 'e', 'm', 'n', 'b'] as const)) {
       const list: number[] = [];
       let from = 0;
       for (const p of parts) {
@@ -210,6 +214,10 @@ export class SisterView {
     if (this.gran) {
       this.outfits.a = this.outfits.e;
       this.simple.a = this.simple.e;
+      for (const k of ['n', 'b'] as const) {
+        this.outfits[k] = this.outfits[k === 'n' ? 'm' : 'e'];
+        this.simple[k] = this.simple[k === 'n' ? 'm' : 'e'];
+      }
     }
     const skeleton = new THREE.Skeleton(bones as THREE.Bone[]);
     this.mesh = new THREE.SkinnedMesh(this.outfits.a, mat);
@@ -322,6 +330,31 @@ export class SisterView {
         set(p.armR, -1.05 + w * 0.22, 0, 0.1);
         p.foreL[0] = p.foreR[0] = -0.3;
       }
+    } else if (this.rem) {
+      const { fase, costat: q } = this.rem;
+      const pull = Math.sin(fase);
+      p.legL[0] = p.legR[0] = -0.34;
+      p.shinL[0] = p.shinR[0] = 0.62;
+      p.legL[2] = 0.14;
+      p.legR[2] = -0.14;
+      if (this.cheer) {
+        set(p.armL, -2.75, 0, 0.42);
+        set(p.armR, -2.75, 0, -0.42);
+      } else {
+        // the hand of the side of the paddle goes low, the other one high
+        const lo = -0.82 + pull * 0.34;
+        const hi = -1.72 + pull * 0.2;
+        const k = (q + 1) / 2;
+        set(p.torso, 0.2 + pull * 0.09, -q * 0.24, -q * 0.05);
+        set(p.armL, hi + (lo - hi) * k, 0, 0.28 * k - 0.32 * (1 - k));
+        set(p.armR, lo + (hi - lo) * k, 0, -0.28 * (1 - k) + 0.32 * k);
+        p.foreL[0] = p.foreR[0] = -0.4;
+        set(p.head, -0.12, q * 0.16, 0);
+      }
+      const thigh = mar ? 0.17 : 0.272;
+      const shin = mar ? 0.155 : 0.253;
+      lift = thigh * (Math.cos(0.34) - 1) + shin * (Math.cos(0.28) - 1) + 0.01;
+      rate = 14;
     } else if (this.esqui) {
       const e = this.esqui;
       const low = e.air ? 0.75 : 0.45 + 0.25 * Math.min(1, e.v / 12);
@@ -517,6 +550,12 @@ export class SisterView {
       rate = 10;
     }
 
+    if (this.porta && !this.seat) {
+      set(p.armL, -0.95, 0, -0.12);
+      set(p.armR, -0.95, 0, 0.12);
+      p.foreL[0] = p.foreR[0] = -0.35;
+      p.torso[0] -= 0.06;
+    }
     if (this.llanca > 0) {
       // throwing: the right arm comes over the head
       const q = 1 - this.llanca;
@@ -567,8 +606,8 @@ export class SisterView {
     if (this.hat) {
       const g = this.glide;
       this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
-      // with the adventure outfit the hat only comes out of the backpack to glide
-      this.hat.scale.setScalar(this.worn === 'a' ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
+      // with the adventure outfit or the woolly hat, the straw one only comes out of the backpack to glide
+      this.hat.scale.setScalar(this.worn === 'a' || this.worn === 'n' ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
     }
     const bub = this.bubble;
