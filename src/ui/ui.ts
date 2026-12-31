@@ -455,6 +455,10 @@ export class UI {
          const ok = this.save.data.friends.includes(f.id);
          return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[f.id] ?? ''}" alt=""><figcaption>${ok ? f.nom : 'Per trobar'}</figcaption></figure>`;
        }).join('')}</div></section>
+       <section><h3>Visites <small>tresors trobats</small></h3><div class="amics">${([['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
+         const n = this.save.data.mascotes[k];
+         return `<figure class="${n ? 'ok' : ''}"><img src="${this.pics[`${k}_cap`] ?? ''}" alt=""><figcaption>${n ? `${nom} · ${n}` : 'Vindrà de visita'}</figcaption></figure>`;
+       }).join('')}</div></section>
        <section><h3>Insígnies <small>${this.save.data.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {
          const ok = this.save.data.insignies.includes(b.id);
          return `<figure class="${ok ? 'ok' : ''}" style="--c:${b.color}"><span>${ic('estrella')}</span><figcaption><b>${b.nom}</b>${b.com}</figcaption></figure>`;

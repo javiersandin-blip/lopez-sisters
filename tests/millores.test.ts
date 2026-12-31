@@ -121,7 +121,7 @@ test('fletxes: mai no fan tornar enrere', () => {
 });
 
 test('insígnies: cada una es guanya un sol cop', () => {
-  const d = { stars: { a: 'or' }, friends: ['x', 'y', 'z'], pops: 30, insignies: [] as string[] } as unknown as SaveData;
+  const d = { stars: { a: 'or' }, friends: ['x', 'y', 'z'], pops: 30, mascotes: { gatet: 0, gosset: 0 }, insignies: [] as string[] } as unknown as SaveData;
   assert.deepEqual(noves(d, L.goals).map((b) => b.id), ['primera', 'bombolles', 'amics', 'or']);
   assert.equal(noves(d, L.goals).length, 0);
 });

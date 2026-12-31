@@ -13,12 +13,14 @@ export interface SaveData {
   regals: string[];
   rastre: string;
   pops: number;
+  /** treasures found with the kitten and with the puppy */
+  mascotes: { gatet: number; gosset: number };
   lloc: 'placa' | 'platja' | 'pirineu' | 'illes';
   set: Settings;
 }
 const KEY = 'lopez-sisters';
 const fresh = (): SaveData => ({
-  v: 1, stars: {}, friends: [], coins: 0, best: {}, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, lloc: 'placa',
+  v: 1, stars: {}, friends: [], coins: 0, best: {}, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, mascotes: { gatet: 0, gosset: 0 }, lloc: 'placa',
   set: { volum: 0.8, musica: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
 });
 

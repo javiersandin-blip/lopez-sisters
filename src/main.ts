@@ -38,7 +38,7 @@ async function boot() {
   ui.goals = game.layout.goals;
   ui.friends = game.layout.friends;
   ui.pics = game.portraits([
-    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol']),
+    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'gatet_cap', 'gosset_cap']),
   ]);
   progress(0.92);
   await nextFrame();

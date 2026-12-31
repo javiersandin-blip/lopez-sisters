@@ -353,10 +353,16 @@ export class Audio {
       case 'claxon': this.tone(466, t, 0.13, 0.13, 'square', o); this.tone(587, t + 0.15, 0.2, 0.13, 'square', o); break;
       case 'picat': this.tone(120, t, 0.28, 0.55, 'sine', o, 42); this.hiss(t, 0.24, 0.24, 900, 160, 0.7, 'lowpass', o); break;
       case 'petard': this.hiss(t, 0.5, 0.2, 2400, 200, 0.5, 'lowpass'); this.tone(900, t, 0.25, 0.06, 'sine', o, 1900); break;
+      // the pets: a vowel that opens and closes, short barks and a purr
+      case 'miau': this.tone(620 + k * 90, t, 0.16, 0.13, 'triangle', o, 1020 + k * 120, 0.04); this.tone(1000 + k * 120, t + 0.13, 0.34, 0.15, 'triangle', o, 560, 0.03); this.tone(2000, t + 0.1, 0.25, 0.025, 'sine', o, 1300, 0.04); break;
+      case 'bup': for (const d of k ? [0, 0.17] : [0]) { this.tone(430, t + d, 0.11, 0.26, 'triangle', o, 190, 0.012); this.hiss(t + d, 0.09, 0.16, 1300, 500, 1.2, 'bandpass', o); } break;
+      case 'ronc': for (let i = 0; i < 16; i++) this.tone(74 + (i % 8 < 4 ? 0 : 9), t + i * 0.095, 0.085, 0.2, 'triangle', o, 62, 0.02); break;
+      case 'cava': this.hiss(t, 0.12, 0.16, 1500 + Math.random() * 500, 500, 0.8, 'bandpass', o); break;
+      case 'bota': this.tone(300, t, 0.1, 0.16, 'sine', o, 150); break;
       case 'motor': for (let i = 0; i < 9; i++) this.tone(80 + (i % 2) * 18, t + i * 0.09, 0.1, 0.22, 'triangle', o, 95); this.tone(392, t + 0.1, 0.16, 0.14, 'square', o); this.tone(494, t + 0.3, 0.2, 0.14, 'square', o); break;
     }
   }
 }
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
-  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor';
+  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota';

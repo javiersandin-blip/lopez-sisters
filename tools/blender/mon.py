@@ -1282,6 +1282,12 @@ if not ONLY or 'karts' in ONLY:
     import karts
     A.update(karts.build())
 
+# mascotes.py: kitten and puppy, in pieces. ONLY=mascotes shows them whole
+if not ONLY or 'mascotes' in ONLY:
+    import mascotes
+    peces, senceres = mascotes.build()
+    A.update(senceres if ONLY else peces)
+
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,

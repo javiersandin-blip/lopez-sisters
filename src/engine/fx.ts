@@ -12,8 +12,8 @@ export interface Burst {
   life?: number;
   gravity?: number;
   spread?: number;
-  /** 0 soft dot, 1 star, 2 confetti square */
-  kind?: 0 | 1 | 2;
+  /** 0 soft dot, 1 star, 2 confetti square, 3 heart (always upright) */
+  kind?: 0 | 1 | 2 | 3;
   flat?: boolean;
   alpha?: number;
 }
@@ -54,7 +54,11 @@ export class Fx {
           void main(){ vC = aCol; vK = aDat.yz; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = aDat.x * uScale / max(.5, -mv.z); }`,
         fragmentShader: `varying vec4 vC; varying vec2 vK;
           void main(){
-            vec2 p = gl_PointCoord * 2. - 1.; float c = cos(vK.y), s = sin(vK.y); p = mat2(c,-s,s,c) * p;
+            vec2 p = gl_PointCoord * 2. - 1.; 
+            if (vK.x > 2.5) { vec2 h = vec2(p.x, .12 - p.y) * 1.3; float q = dot(h, h) - 1.; if (q * q * q > h.x * h.x * h.y * h.y * h.y || vC.a < .02) discard; gl_FragColor = vC;
+              #include <colorspace_fragment>
+              return; }
+            float c = cos(vK.y), s = sin(vK.y); p = mat2(c,-s,s,c) * p;
             float a;
             if (vK.x < .5) a = smoothstep(1., vC.a < .5 ? 0. : .55, length(p));
             else if (vK.x < 1.5) { float an = atan(p.x, p.y); float r = length(p); float st = .64 + .20 * cos(an * 5.); a = smoothstep(st + .06, st - .06, r); }

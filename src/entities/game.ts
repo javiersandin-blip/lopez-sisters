@@ -22,6 +22,8 @@ import { makeChallenge, Cursa, Flors, Monedes, Rajoles, WHO_COLOR, type Action, 
 import { Mover, other, type Command, type MoveEvent, type Sis } from './control.ts';
 import { Ajuda } from './ajuda.ts';
 import { Bombolles } from './bombolles.ts';
+import { Mascota, RONDES, type Fet, type Permis } from './mascotes.ts';
+import { MascotaView } from './mascotaview.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
 import { Pilot, type Point } from './pilot.ts';
@@ -30,6 +32,7 @@ import { SisterView, type Outfit } from './sister.ts';
 interface Pet { id: string; nom: string; o: THREE.Group; x: number; y: number; z: number; yaw: number; saved: boolean; t: number; home: Point; bub: THREE.Mesh }
 interface Flight { m: Mover; v: SisterView; from: THREE.Vector3; to: Point; t: number; len: number; then: (() => void) | null }
 
+const running = (c: Challenge) => c.running;
 const FULL = new THREE.Color('#ffffff');
 const EMPTY = new THREE.Color('#8d8a94');
 const QUIET: Command = { mx: 0, mz: 0, jump: false, hold: false };
@@ -73,6 +76,9 @@ export class Game {
   readonly ajuda = new Ajuda();
   readonly nav: Nav;
   readonly soap = new Bombolles();
+  readonly mascota = new Mascota();
+  private readonly mascotaView: MascotaView;
+  private readonly mascotaBlob: THREE.Mesh;
   /** bytes of geometry on the GPU */
   readonly bytes: number;
   private way: Point[] = [];
@@ -190,6 +196,11 @@ export class Game {
       return p;
     });
 
+    this.mascotaView = new MascotaView(this.view);
+    this.scene.add(this.mascotaView.group);
+    this.mascotaBlob = this.fx.blob();
+    this.mascotaBlob.visible = false;
+    this.mascota.onFet = (f, x, y, z) => this.onMascota(f, x, y, z);
     this.soap.onPop = (x, y, z, r) => this.popped(x, y, z, r);
     this.scene.add(this.soap.mesh);
     // arrows on the ground, along the way to the star
@@ -504,6 +515,7 @@ export class Game {
     this.pal.place(s.out.x + Math.cos(face) * 1.1, y, s.out.z - Math.sin(face) * 1.1, face);
     this.cam.snap(s.out.x, y, s.out.z, face + Math.PI);
     this.soap.clear();
+    this.mascota.treu(false);
   }
 
   refreshHud() {
@@ -940,6 +952,7 @@ export class Game {
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
       if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded)
         for (const q of this.gifts) if (hyp(q.r.x - b.x, q.r.z - b.z) < 2.1 && Math.abs(q.y - b.y) < 2) this.act = this.offer(q);
+      this.updateMascota(dt, t);
       this.updateExtras(dt, t);
       this.updatePets(dt, t);
       const tip = this.tips[0];
@@ -1372,6 +1385,123 @@ export class Game {
       this.audio.play('insignia');
     }
     this.updateArrows(dt, t);
+  }
+  // ------------------------------------------------------------------ the kitten and the puppy
+  private updateMascota(dt: number, t: number) {
+    const p = this.mascota;
+    const m = this.me;
+    const b = m.body;
+    let permis: Permis = this.cine || this.flying(m) || m.hook ? 'pausa' : 'si';
+    if (this.race || this.karts.driving || this.challenges.some(running)) permis = 'no';
+    if (!p.aqui && p.wait < dt * 2) {
+      // the one that has come less; each visit the other one
+      const d = this.save.data.mascotes;
+      p.qui = this.lastPet ? (this.lastPet === 'gatet' ? 'gosset' : 'gatet') : d.gatet < d.gosset ? 'gatet' : 'gosset';
+      p.model = p.qui === 'gatet' ? 'gatet' : this.salsitxa ? 'salsitxa' : 'gosset';
+    }
+    p.update(dt, this.world, b, m.yaw, permis, this.soap);
+    this.mascotaView.update(p, dt, t);
+    const bl = this.mascotaBlob;
+    bl.visible = p.aqui;
+    if (!p.aqui) return;
+    const q = p.body;
+    const g = this.world.support(q.x, q.z, q.y + 0.3, 0.1);
+    bl.position.set(q.x, g.y + 0.025, q.z);
+    bl.scale.setScalar(0.3);
+    (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = q.y - g.y < 0.12 ? 0.22 : 0.4;
+    if (p.estat === 'caricia') {
+      this.pushing = true;
+      m.yaw = Math.atan2(q.x - b.x, q.z - b.z);
+      if (Math.random() < dt * 9) this.fx.burst(q.x, q.y + 0.75, q.z, { n: 1, color: ['#ff6fa8', '#ff9ac4'], kind: 3, size: 0.24, speed: 0.5, up: 1.5, life: 1.1, gravity: -0.4, spread: 0.22 });
+    }
+    // the light and the hook keep the button when they are needed
+    if (this.act || permis !== 'si' || (this.active === 'mir' && this.hookTarget() >= 0)) return;
+    const can = p.pot(b);
+    if (!can || this.challenges.some((c) => c instanceof Flors && !c.done && hyp(c.g.at.x - b.x, c.g.at.z - b.z) < 14)) return;
+    const cat = p.qui === 'gatet';
+    if (can === 'acaricia') this.act = { label: cat ? 'Acaricia el gatet' : 'Acaricia el gosset', icon: 'cor', run: this.petStroke };
+    else this.act = { label: cat ? 'Fes-li bombolles' : 'Tira-li la pilota', icon: cat ? 'bombolla' : 'pilota', run: this.petPlay };
+  }
+  private lastPet: Mascota['qui'] | null = null;
+  /** the next puppy is a dachshund: one visit yes, one visit no */
+  private salsitxa = Math.random() < 0.5;
+  private readonly petStroke = () => this.mascota.acaricia();
+  private readonly petPlay = () => this.mascota.juga(this.world, this.me.body, this.me.yaw, this.soap);
+  /** Small sparks as a present: they go straight to the counter. */
+  private tip(n: number, x: number, y: number, z: number) {
+    this.save.data.coins += n;
+    this.audio.play('llumeta', n);
+    this.fx.burst(x, y + 0.5, z, { n: n * 4, color: '#ffe27a', kind: 1, size: 0.24, speed: 2.2, up: 4, life: 0.9 });
+    this.refreshHud();
+  }
+  private onMascota(f: Fet, x: number, y: number, z: number) {
+    const p = this.mascota;
+    const cat = p.qui === 'gatet';
+    const pan = this.side(x, z);
+    const speak = (k: number, v = 1) => this.audio.play(cat ? 'miau' : 'bup', k, pan, v);
+    switch (f) {
+      case 'arriba':
+        this.lastPet = p.qui;
+        if (!cat) this.salsitxa = !this.salsitxa;
+        speak(1, 0.8);
+        this.say(cat ? 'Mira, ve un gatet!' : p.model === 'salsitxa' ? 'Mira, ve un gos salsitxa!' : 'Mira, ve un gosset!');
+        break;
+      case 'crida':
+        speak(0, 0.7);
+        this.fx.burst(x, y + 0.85, z, { n: 2, color: '#ffffff', kind: 1, size: 0.24, speed: 0.5, up: 1.3, gravity: 0, life: 0.8 });
+        if (!this.save.data.seen.includes('mascota')) {
+          this.save.data.seen.push('mascota');
+          this.say('Queda’t quieta al seu costat i acaricia’l', 3600);
+        }
+        break;
+      case 'caricia':
+        if (cat) this.audio.play('ronc', 0, pan);
+        else speak(1, 0.8);
+        break;
+      case 'amic':
+        this.audio.play('be');
+        this.say(cat ? 'Li agrades! Fes-li bombolles i les caçarà' : 'Li agrades! Tira-li la pilota i te la tornarà', 3400);
+        break;
+      case 'llança':
+        if (cat) {
+          this.audio.play('bombolla');
+          speak(1, 0.7);
+        } else {
+          this.audio.play('plana');
+          speak(1);
+        }
+        break;
+      case 'bot': this.audio.play('bota', 0, pan); break;
+      case 'salta': if (p.estat === 'bombolles') this.audio.play('plana', 0, pan, 0.5); break;
+      case 'torna':
+        speak(0);
+        this.tip(3, x, y, z);
+        break;
+      case 'ronda':
+        this.tip(3, x, y, z);
+        if (p.caught) this.say(p.caught === 1 ? 'El gatet ha caçat 1 bombolla!' : `El gatet ha caçat ${p.caught} bombolles!`);
+        break;
+      case 'cava':
+        this.audio.play('cava', 0, pan);
+        this.fx.burst(x + Math.sin(p.yaw) * 0.3, y + 0.05, z + Math.cos(p.yaw) * 0.3, { n: 5, color: ['#b98a55', '#8a6236', '#d9b07a'], size: 0.13, speed: 1.4, up: 2.8, life: 0.55, gravity: 9 });
+        break;
+      case 'tresor': {
+        const d = this.save.data;
+        d.mascotes[p.qui]++;
+        this.tip(10, x, y, z);
+        this.audio.play('regal', 0, pan);
+        this.fx.burst(x, y + 0.3, z, { n: 26, color: ['#ffd83d', '#ff7fb2', '#3fa7e8', '#ffffff'], kind: 2, size: 0.16, speed: 2.6, up: 6, life: 1.4, gravity: 7 });
+        this.say(cat ? 'El gatet ha trobat un tresor: 10 llumetes!' : 'El gosset ha desenterrat un tresor: 10 llumetes!', 3400);
+        this.save.write();
+        this.check();
+        break;
+      }
+      case 'adeu':
+        speak(1, 0.8);
+        if (p.rondes >= RONDES) this.say(cat ? 'Adeu, gatet! Tornarà aviat' : 'Adeu, gosset! Tornarà aviat');
+        break;
+      case 'puf': this.fx.burst(x, y + 0.3, z, { n: 12, color: '#ffffff', size: 0.3, speed: 1.2, up: 1, life: 0.5, gravity: 0, alpha: 0.7 }); break;
+    }
   }
   private updateArrows(dt: number, t: number) {
     const b = this.me.body;

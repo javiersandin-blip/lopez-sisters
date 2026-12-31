@@ -98,14 +98,31 @@ export class Bombolles {
   }
   /** A bunch of bubbles from one point. */
   party(x: number, y: number, z: number, n = 14) {
-    for (const b of this.list) {
-      if (b.on || n-- <= 0) continue;
+    // free ones first; if there are not enough, some that were already flying
+    for (const b of [...this.list.filter((q) => !q.on), ...this.list.filter((q) => q.on)]) {
+      if (n <= 0) return;
+      n--;
       Object.assign(b, { x: x + (Math.random() - 0.5) * 1.6, y: y + Math.random() * 0.8, z: z + (Math.random() - 0.5) * 1.6, r: 0.15 + Math.random() * 0.18, k: 0, vx: (Math.random() - 0.5) * 1.6, vz: (Math.random() - 0.5) * 1.6, vy: -0.05 + Math.random() * 0.1, p: Math.random() * 6, life: 9, on: true });
     }
   }
   private pop(b: B) {
     b.on = false;
     this.onPop?.(b.x, b.y, b.z, b.r);
+  }
+
+  /** The closest one that something small can reach from the ground, for the kitten. */
+  hunt(x: number, y: number, z: number, reach: number): B | null {
+    let best: B | null = null;
+    let bd = reach;
+    for (const b of this.list) {
+      if (!b.on || b.y > y + 2.1 || b.y < y - 0.3) continue;
+      const d = hyp(b.x - x, b.z - z);
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
   }
 
   /** Pops everything inside a circle around a point. */
