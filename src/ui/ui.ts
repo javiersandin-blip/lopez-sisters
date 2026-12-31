@@ -46,7 +46,7 @@ const tracat = (x: Float32Array, z: Float32Array) => {
 };
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
-const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
+const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge' };
 const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
 const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
 const FORMA: Record<string, [string, string]> = {
@@ -272,7 +272,7 @@ export class UI {
     (this.trackEl.firstElementChild as HTMLElement).style.transform = `rotate(${t.ang}rad)`;
     this.trackEl.lastElementChild!.textContent = `${Math.round(t.d)} m${t.up > 0 ? ' amunt' : t.up < 0 ? ' avall' : ''}`;
   }
-  timer(t: number | null, i = 0, n = 0) {
+  timer(t: number | null, i = 0, n = 0, que = 'anelles') {
     this.timerEl.hidden = t === null;
     if (t === null) {
       this.timerEl.innerHTML = '';
@@ -284,7 +284,7 @@ export class UI {
       this.timerEl.querySelector('button')!.onclick = () => { this.click(); this.hooks.cancelRace(); };
     }
     this.timerEl.children[0]!.textContent = temps(t);
-    this.timerEl.children[1]!.textContent = `${i} de ${n} anelles`;
+    this.timerEl.children[1]!.textContent = `${i} de ${n} ${que}`;
   }
   /** Buttons change with the kart: drift instead of jump, get off instead of swapping. */
   drive(k: '' | 'lliure' | 'cursa') {
@@ -468,7 +468,7 @@ export class UI {
 
   album(back: () => void) {
     const st = this.save.data.stars;
-    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'illes'];
+    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'illes'];
     const card = (g: Goal) => {
       const m = st[g.id];
       const best = this.save.data.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
@@ -784,4 +784,4 @@ export class UI {
     ask();
   }
 }
-const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
+const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };

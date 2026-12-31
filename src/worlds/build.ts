@@ -7,6 +7,7 @@ import { glowMaterial, paint, shared, terrainMaterial, toyMaterial } from '../en
 import { merge, type Assets } from '../engine/assets.ts';
 import type { PhysicsWorld, Solid } from '../engine/physics.ts';
 import type { Block, Layout, Prop } from './layout.ts';
+import { andorra } from './pistes.ts';
 import { nearestPath, type Terrain } from './terrain.ts';
 
 const SECTOR = 48;
@@ -110,6 +111,8 @@ export class WorldView {
     const rock = C('#a99f9c');
     const rock2 = C('#857d80');
     const snow = C('#f4f9ff');
+    const shade = C('#d3e4f6');
+    const path = C('#dbe4ee');
     const dirt = C('#d9ac74');
     const stone = C('#e3d4bd');
     const deep = C('#c9b98c');
@@ -142,9 +145,14 @@ export class WorldView {
         col.lerp(rock, smooth(0.12, 0.26, steep) * (1 - beach * 0.6));
         col.lerp(rock2, smooth(0.3, 0.55, steep) * f2);
         col.lerp(snow, smooth(20.5, 25.5, h + (f - 0.5) * 7) * smooth(0.5, 0.22, steep));
+        const neu = z < -36 && x > 40 ? andorra(x, z) : null;
+        if (neu) {
+          // groomed runs show the lines of the machine, the rest is deep snow with rocks where it is steep
+          col.lerp(tmp.copy(snow).lerp(shade, neu.pista * (0.35 + 0.3 * f2)), smooth(0.15, 0.6, neu.k) * smooth(0.42, 0.26, steep * (1 - neu.pista)) * smooth(0, 1.5, h));
+        }
         const p = nearestPath(x, z);
         const pk = 1 - smooth(p.w * 0.75, p.w * 1.25, p.d + (f2 - 0.5) * 0.9);
-        if (pk > 0 && h < 22) col.lerp(p.kind === 'sorra' ? tmp.copy(sand).lerp(dirt, 0.25) : p.kind === 'pedra' ? stone : dirt, pk * (p.kind === 'sorra' && beach > 0.8 ? 0.2 : 0.92));
+        if (pk > 0 && h < 22) col.lerp(p.kind === 'sorra' ? tmp.copy(sand).lerp(dirt, 0.25) : p.kind === 'pedra' ? stone : p.kind === 'neu' ? path : dirt, pk * (p.kind === 'sorra' && beach > 0.8 ? 0.2 : 0.92));
         col.lerp(wet, smooth(0.5, 0.05, h) * smooth(-1, 0, h) * 0.8);
         col.lerp(deep, smooth(0, -2.5, h));
         const pr = hyp(x, z);
@@ -477,6 +485,7 @@ export class WorldView {
       if (Math.abs(t.heightAt(x + 0.7, z) - h) + Math.abs(t.heightAt(x, z + 0.7) - h) > 0.7) continue;
       const p = nearestPath(x, z);
       if (p.d < p.w * 1.15) continue;
+      if (z < -36 && x > 40 && (andorra(x, z)?.k ?? 0) > 0.12) continue;
       if (noise(x * 0.1 + 5, z * 0.1) < 0.36) continue;
       if (w.query(x, z, 0.3).some((s) => hyp(s.x - x, s.z - z) < s.hw + 0.3 && s.y0 < h + 1)) continue;
       put(x, h, z, i % 9 === 0);

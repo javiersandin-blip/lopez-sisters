@@ -52,6 +52,9 @@ export class Nav {
     // the bridge to the islands, then every climb of the map
     chain([{ x: 35, y: 4, z: 0 }, { x: 44, y: 4.9, z: 0 }, { x: 53, y: 6, z: 0 }, { x: 57, y: 6, z: 0 }]);
     for (const g of L.goals) if ((g.kind !== 'cursa' || g.id === 'muntanya') && g.route.length) chain(g.route);
+    // up with the chairlift, much shorter than on foot
+    const { a: down, b: up } = L.telecadira;
+    this.link(add({ x: down.x, y: down.y, z: down.z - 2.4 }), add({ x: up.x, y: up.y, z: up.z + 3 }), 0.4);
     for (const g of L.goals) add({ x: g.at.x, y: this.floor(g.at), z: g.at.z });
     // neighbours with firm ground between them
     const n = this.nodes;

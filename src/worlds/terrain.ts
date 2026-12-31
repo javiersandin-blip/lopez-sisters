@@ -1,10 +1,11 @@
 import { clamp, fbm, lerp, noise, smooth, hyp } from '../engine/math.ts';
 import type { Ground } from '../engine/physics.ts';
+import { andorra } from './pistes.ts';
 
 /** Flat clearing: x, z, radius, height, blend width. */
 export interface Pad { x: number; z: number; r: number; y: number; b: number }
 /** Path: list of [x, z, y], half width, blend, and what it is made of. */
-export interface Path { pts: [number, number, number][]; w: number; b: number; kind: 'terra' | 'sorra' | 'pedra' }
+export interface Path { pts: [number, number, number][]; w: number; b: number; kind: 'terra' | 'sorra' | 'pedra' | 'neu' }
 
 export const PATHS: Path[] = [
   // plaza -> beach
@@ -23,6 +24,8 @@ export const PATHS: Path[] = [
   { pts: [[-10, 0, 4], [-24, -2, 4.4], [-40, -8, 5.4], [-54, -17, 6.5]], w: 2.2, b: 6, kind: 'terra' },
   // plaza -> the house of l'Ametlla
   { pts: [[-12, 8, 4], [-26, 12, 4.1], [-38, 15, 4.3], [-46, 15, 4.4]], w: 2.2, b: 6, kind: 'terra' },
+  // pool -> Andorra
+  { pts: [[53, -57.5, 12.9], [58, -53.5, 12.4], [66, -51, 12], [76, -50, 12], [86, -51, 12], [97, -52, 12], [106, -53.5, 12]], w: 2.2, b: 4, kind: 'neu' },
   // plaza -> bridge to the islands
   { pts: [[12, 0, 4], [24, 0, 4], [36, 0, 4]], w: 2.8, b: 6, kind: 'pedra' },
 ];
@@ -94,6 +97,13 @@ export function rawHeight(x: number, z: number): number {
     const d = hyp(x - c.x, z - c.z);
     if (d < c.r + c.b) h = lerp(h, c.y, 1 - smooth(c.r, c.r + c.b, d));
   }
+  const a = andorra(x, z);
+  if (a) {
+    // the old paths keep their place at the foot of the mountain
+    const own = Math.max(a.pista, smooth(p.w + 0.5, p.w + 5, p.d));
+    h = lerp(h, a.y, a.k * own);
+    h = lerp(h, -7, smooth(118.5, 126, Math.max(x, -z)));
+  }
   return h;
 }
 
@@ -127,9 +137,11 @@ export class Terrain implements Ground {
   }
 }
 
-export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes';
+export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes' | 'andorra';
 
 export function zoneAt(x: number, z: number): Zone {
+  const a = x > 30 && z < -42 ? andorra(x, z) : null;
+  if (a && (x > 76 || (a.k > 0.6 && (x > 62 || z < -84)))) return 'andorra';
   if (x > 44 && z > -48) return 'illes';
   if (z < -27) return 'pirineu';
   if (z > 24) return 'platja';

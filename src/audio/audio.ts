@@ -10,9 +10,10 @@ const SONGS: Record<Zone, Song> = {
   platja: { bpm: 104, chords: [[62, 66, 69], [67, 71, 74], [59, 62, 66], [69, 73, 76]], scale: [74, 76, 78, 81, 83, 86], lead: 'marimba', dens: 0.6, swing: 0.2 },
   pirineu: { bpm: 88, chords: [[55, 59, 62], [60, 64, 67], [52, 55, 59], [62, 66, 69]], scale: [67, 69, 71, 74, 76, 79], lead: 'flauta', dens: 0.4, swing: 0 },
   illes: { bpm: 98, chords: [[65, 69, 72], [64, 67, 71], [62, 65, 69], [60, 64, 67]], scale: [77, 79, 81, 84, 86, 88], lead: 'campana', dens: 0.5, swing: 0.08 },
+  andorra: { bpm: 116, chords: [[67, 71, 74], [64, 67, 71], [60, 64, 67], [62, 66, 69]], scale: [79, 81, 83, 86, 88, 91], lead: 'campana', dens: 0.62, swing: 0.16 },
 };
 
-const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55 };
+const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55, andorra: 0.6 };
 
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -102,7 +103,7 @@ export class Audio {
     if (z === this.zone) return;
     this.zone = z;
     if (!this.ctx) return;
-    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560 }[z];
+    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560, andorra: 460 }[z];
     this.ambF.frequency.setTargetAtTime(f, this.ctx.currentTime, 1.5);
     // change the echo in silence, then bring it back
     const t = this.ctx.currentTime;
@@ -113,7 +114,7 @@ export class Audio {
       this.verb.buffer = this.hall(z);
       this.wet.gain.setTargetAtTime(WET[z], this.ctx.currentTime, 0.4);
     }, 350);
-    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09 }[z], this.ctx.currentTime, 1.5);
+    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09, andorra: 0.08 }[z], this.ctx.currentTime, 1.5);
   }
 
   /** Impulse of a place: open air is short and dull, the mountains answer late and long. */
@@ -121,7 +122,7 @@ export class Audio {
     let b = this.halls.get(z);
     if (b) return b;
     const c = this.ctx!;
-    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4] }[z] as [number, number, number];
+    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4], andorra: [1.7, 0.07, 0.8] }[z] as [number, number, number];
     const n = Math.floor(len * c.sampleRate);
     b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {

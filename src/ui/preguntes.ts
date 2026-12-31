@@ -14,7 +14,7 @@ const col = (color: string, t: string): Opcio => ({ color, t });
 const f = (forma: 'cercle' | 'quadrat' | 'triangle' | 'estrella' | 'cor', t: string): Opcio => ({ forma, t });
 const n = (k: number, i: string, t: string): Opcio => ({ n: k, img: i, t });
 
-type Banc = Record<Exclude<Zone, 'placa'>, Pregunta[]>;
+type Banc = Record<Exclude<Zone, 'placa' | 'andorra'>, Pregunta[]>;
 
 /** Five-year-olds: read aloud, answered with pictures. */
 export const MARTINA: Banc = {

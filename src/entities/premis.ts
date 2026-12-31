@@ -15,6 +15,7 @@ export const INSIGNIES: Insignia[] = [
   { id: 'savia', nom: 'Gran sàvia', com: 'Respon els tres tòtems', color: '#8d6be0', ok: (d) => ['quizPlatja', 'quizPirineu', 'quizIlles'].every((k) => !!d.stars[k]) },
   { id: 'platja', nom: 'Reina de la platja', com: 'Totes les estrelles de la platja', color: '#ffb02e', ok: zona('platja') },
   { id: 'pirineu', nom: 'Muntanyenca', com: 'Totes les estrelles del Pirineu', color: '#3fa7e8', ok: zona('pirineu') },
+  { id: 'andorra', nom: 'Reina de la neu', com: 'Totes les estrelles d’Andorra', color: '#6fc3ee', ok: zona('andorra') },
   { id: 'illes', nom: 'Viatgera', com: 'Totes les estrelles de les illes', color: '#a78be8', ok: zona('illes') },
   { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: (d) => ['kartPlatja', 'kartPirineu', 'kartIlles'].every((k) => !!d.stars[k]) },
   { id: 'copa', nom: 'Campiona', com: 'Guanya una copa de karts', color: '#e0a100', ok: (d) => d.copes > 0 },

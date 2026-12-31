@@ -7,6 +7,8 @@ import { makeSolid, type PhysicsWorld, type Solid, type Surface } from '../engin
 import type { Sis } from '../entities/control.ts';
 import type { Point } from '../entities/pilot.ts';
 import { PISTES, Road, type PistaDef } from './roads.ts';
+import type { Estil } from '../entities/esqui.ts';
+import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
@@ -34,6 +36,12 @@ export type Goal = GoalBase &
     | { kind: 'germanes'; plates: [Point, Point] }
     | { kind: 'quiz'; yaw: number }
     | { kind: 'arc'; need: number }
+    /** down the snow */
+    | { kind: 'baixada'; estil: Estil; baixa: Pista; or: number; plata: number }
+    /** a snowman out of three balls that wait at these points */
+    | { kind: 'ninot'; r: number; boles: Point[] }
+    /** snowballs at the faces behind the walls */
+    | { kind: 'boles'; yaw: number; dianes: Point[] }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -58,11 +66,13 @@ export interface Layout {
   /** pool to paddle in: middle, half sizes and height of the water */
   piscina: Point & { hw: number; hd: number };
   /** open ground that trees must leave free */
-  clar: { x: number; z: number; r: number }[];
+  clar: { x: number; z: number; r?: number }[];
   /** places where the parents like to be found */
   papis: (Point & { yaw: number; dins: boolean })[];
   /** rails where the horse and the pony wait */
   quadres: (Point & { yaw: number })[];
+  /** chairlift: from the village to the top */
+  telecadira: { a: Point; b: Point; pilones: Point[] };
   hooks: Point[];
   bouncers: Solid[];
   /** surprise blocks: hit them from below or dive onto them */
@@ -76,7 +86,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], quadres: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -667,6 +677,68 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     });
   }
 
+  // =============================================================== ANDORRA
+  {
+    const g = (x: number, z: number) => P(x, H(x, z), z);
+    van('andorra', 'Andorra', 80, -46.6, Math.PI / 2, 12, 'andorra');
+    L.stops.at(-1)!.mira = { x: 92, z: -62 };
+    prop('refugi', 98.5, -46, -Math.PI / 2 - 0.35, 1, 12);
+    wall(98.5, -46, 11, 16.4, 2.7, 2.2, { yaw: -Math.PI / 2 - 0.35 });
+    // the chairlift and its pylons
+    const a = P(87.5, 12, -45.6);
+    const b = P(83, 45, -116.4);
+    const between = (t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+    prop('estacio', a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z), 1, a.y);
+    prop('estacio', b.x, b.z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI, 1, b.y);
+    L.telecadira = { a, b, pilones: [0.13, 0.33, 0.52, 0.71, 0.89].map((t) => { const q = between(t); return P(q.x, H(q.x, q.z), q.z); }) };
+    const f = Math.atan2(b.x - a.x, b.z - a.z);
+    for (const p of L.telecadira.pilones) {
+      prop('pilona', p.x, p.z, f, 1, p.y);
+      post(p.x, p.z, p.y - 1, p.y + 7, 0.45);
+    }
+    for (const [q, s] of [[a, -1], [b, 1]] as const) wall(q.x + Math.sin(f) * s, q.z + Math.cos(f) * s, q.y - 1, q.y + 3.3, 0.85, 0.25, { yaw: f, thin: true });
+    // a fence where the snow ends over the sea
+    for (let x = 77; x < 117.6; x += 1.27) {
+      prop('tanca', x, -43.3, 0, 0.62, H(x, -43.3) - 0.03);
+      wall(x, -43.3, H(x, -43.3) - 1, H(x, -43.3) + 2.2, 1.03, 0.12, { thin: true });
+    }
+    for (let z = -44; z > -64; z -= 1.27) {
+      prop('tanca', 118, z, Math.PI / 2, 0.62, H(118, z) - 0.03);
+      wall(118, z, H(118, z) - 1, H(118, z) + 2.2, 1.03, 0.12, { yaw: Math.PI / 2, thin: true });
+    }
+    const puja = (p: Pista, end: Point) => {
+      const l: Point[] = [];
+      for (let s = p.len - 6; s > 4; s -= 8) { const q = p.at(s); l.push(g(q.x, q.z)); }
+      return [...l, end];
+    };
+    const cim = [g(87.5, -115.3), g(88, -110.6), g(77.6, -112)] as const;
+    L.goals.push(
+      { id: 'esquiMar', kind: 'baixada', estil: 'esqui', baixa: ESQUI, nom: 'Els flocs de l’esquiadora', zone: 'andorra', who: 'mar', pista: 'Puja amb el telecadira i baixa esquiant', at: cim[0], or: 20, plata: 12, route: puja(ESQUI, cim[0]) },
+      { id: 'eslalom', kind: 'baixada', estil: 'esqui', baixa: ESQUI, nom: 'L’eslàlom d’Andorra', zone: 'andorra', who: 'mir', pista: 'Passa entre les portes tan de pressa com puguis', at: cim[1], or: 23.5, plata: 30, route: puja(ESQUI, cim[1]) },
+      { id: 'trineu', kind: 'baixada', estil: 'trineu', baixa: TRINEU, nom: 'La baixada en trineu', zone: 'andorra', who: 'tots', pista: 'Totes dues al trineu, muntanya avall', at: cim[2], or: 19, plata: 11, route: puja(TRINEU, cim[2]) },
+      { id: 'ninot', kind: 'ninot', r: 4.4, boles: [P(106.6, 12, -46.6), P(112.6, 12, -47), P(107.4, 12, -51.6)], nom: 'El ninot de neu', zone: 'andorra', who: 'mar', pista: 'Fes rodolar tres boles de neu fins al cercle', at: P(110, 12, -49), route: [] },
+      { id: 'boles', kind: 'boles', yaw: Math.PI, dianes: [-4.6, -2.3, 0, 2.3, 4.6].map((x, i) => P(109 + x, 12, -62 - (i % 2) * 0.9)), nom: 'La guerra de boles de neu', zone: 'andorra', who: 'tots', pista: 'Llança boles a les cares que treuen el cap', at: P(109, 12, -54.6), route: [] },
+    );
+    for (const x of [-4.4, 0, 4.4]) {
+      prop('mur_neu', 109 + x, -61, 0, 1, 12);
+      wall(109 + x, -61, 11, 13.1, 1.6, 0.3);
+    }
+    L.karts.push({ x: 75, y: H(75, -48.4), z: -48.4, yaw: -1.4 });
+    L.clar.push({ x: 109, z: -58, r: 8 }, { x: 98.5, z: -46, r: 5 }, { x: 92, z: -52, r: 9 }, { x: 83, z: -112.5, r: 6.5 }, a, b);
+    // forest along both runs, so that the way down can be seen from far
+    const r = rng(77);
+    for (const [k, p] of PISTES_NEU.entries())
+      for (let s = 9; s < p.len - 8; s += 5.6)
+        for (const side of [-1, 1]) {
+          const q = p.at(s + r() * 3, side * (p.half(s) + 2.6 + r() * 1.8));
+          const m = andorra(q.x, q.z);
+          if (!m || m.pista > 0.02 || L.clar.some((c) => hyp(c.x - q.x, c.z - q.z) < (c.r ?? 3) + 0.6) || w.query(q.x, q.z, 1.4).length || H(q.x, q.z) < 5) continue;
+          const size = 0.62 + r() * 0.4;
+          prop('pineu', q.x, q.z, r() * 6.28 + k, size);
+          post(q.x, q.z, H(q.x, q.z), H(q.x, q.z) + 4 * size, 0.26 * size);
+        }
+  }
+
   scatter(L, terrain, w, prop, post);
   return L;
 }
@@ -683,7 +755,7 @@ function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string,
   for (const f of L.friends) keep.push({ x: f.x, z: f.z, r: 2.2 });
   for (const s of L.stops) keep.push({ x: s.x, z: s.z, r: 5 });
   for (const k of L.karts) keep.push({ x: k.x, z: k.z, r: 4 });
-  keep.push(...L.clar);
+  for (const c of L.clar) keep.push({ x: c.x, z: c.z, r: c.r ?? 3 });
   for (const c of L.coins) keep.push({ x: c.x, z: c.z, r: 1.5 });
   const slope = (x: number, z: number) => hyp(terrain.heightAt(x + 1, z) - terrain.heightAt(x - 1, z), terrain.heightAt(x, z + 1) - terrain.heightAt(x, z - 1)) / 2;
   let placed = 0;
@@ -694,6 +766,7 @@ function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string,
     const zone = zoneAt(x, z);
     if (h < 2.4 || zone === 'illes' || hyp(x, z) < 17) continue;
     if (slope(x, z) > 0.75) continue;
+    if (x > 30 && z < -42 && (andorra(x, z)?.pista ?? 0) > 0.001) continue;
     const p = nearestPath(x, z);
     if (p.d < p.w + 1.8) continue;
     if (keep.some((k) => (k.x - x) ** 2 + (k.z - z) ** 2 < k.r * k.r)) continue;
@@ -703,7 +776,15 @@ function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string,
     const yaw = r() * 6.28;
     const s = 0.8 + r() * 0.5;
     placed++;
-    if (zone === 'pirineu') {
+    if (zone === 'andorra') {
+      if (pick < 0.8) {
+        prop('pineu', x, z, yaw, s);
+        post(x, z, h, h + 4 * s, 0.26 * s);
+      } else {
+        prop('roca2', x, z, yaw, s);
+        post(x, z, h - 1, h + 0.75 * s, 0.85 * s, false);
+      }
+    } else if (zone === 'pirineu') {
       if (pick < 0.62) {
         prop(h > 21 ? 'pineu' : 'pi', x, z, yaw, s * 1.05);
         post(x, z, h, h + 4 * s, 0.26 * s);

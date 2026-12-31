@@ -31,6 +31,7 @@ import { CavallView } from './cavallview.ts';
 import { Papis, TOCS, type FetPapis, type Papi } from './papis.ts';
 import { noves, REGALS, type Regal } from './premis.ts';
 import { Karts, Volta } from './volant.ts';
+import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
 import type { Opcions } from './kart.ts';
 import { Pilot, type Point } from './pilot.ts';
 import { SisterView, type Outfit } from './sister.ts';
@@ -72,7 +73,12 @@ export class Game {
   time = 0;
   playing = false;
   paused = true;
-  race: Cursa | Volta | null = null;
+  race: Cursa | Volta | Davallada | Boles | null = null;
+  readonly neu: Neu;
+  /** Something else moves her: a kart, the skis, the chairlift. */
+  get ocupada() {
+    return this.karts.driving || this.neu.ocupada;
+  }
   readonly karts: Karts;
   pushing = false;
   palTarget: Point | null = null;
@@ -124,7 +130,7 @@ export class Game {
   private readonly rope: THREE.Mesh;
   private cine = 0;
   private partyT = 0;
-  private zone: Zone = 'placa';
+  zone: Zone = 'placa';
   private zoneT = 0;
   private outfit: Record<Sis, Outfit> = { mar: 'a', mir: 'a' };
   private cool = 0;
@@ -250,7 +256,8 @@ export class Game {
     });
 
     this.karts = new Karts(this);
-    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : makeChallenge(this, g)));
+    this.neu = new Neu(this);
+    this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : makeChallenge(this, g)));
     for (const c of this.challenges) if (this.save.data.stars[c.g.id]) c.markDone();
     this.nav = new Nav(this.layout, this.terrain, this.world);
     this.blocs = this.layout.blocs.map((q) => ({ s: q.solid, que: q.que, full: true, k: 0 }));
@@ -405,7 +412,7 @@ export class Game {
   }
 
   swap(force = false) {
-    if (this.karts.driving) return;
+    if (this.ocupada) return;
     this.superT = 0;
     if (this.race && !force) {
       this.ui.toast('Primer acabem la cursa', 1400);
@@ -489,7 +496,7 @@ export class Game {
   private focus = { x: 0, z: 0 };
 
   quiz(c: Challenge) {
-    const z = c.g.zone as Exclude<Zone, 'placa'>;
+    const z = c.g.zone as Exclude<Zone, 'placa' | 'andorra'>;
     const mar = this.active === 'mar';
     this.setPaused(true);
     this.ui.quiz({
@@ -578,7 +585,7 @@ export class Game {
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
       id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
-      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : 'tauler',
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : 'tauler',
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
     return l;
@@ -620,6 +627,7 @@ export class Game {
     this.audio.play('motor');
     this.ui.fade(() => {
       this.karts.dismount();
+      this.neu.baixa();
       this.baixa(true);
       this.finishFlights();
       this.race?.abort();
@@ -784,7 +792,8 @@ export class Game {
       if (this.me.speed > 3 && Math.random() < dt * 30) this.fx.burst(b.x, b.y + 0.15, b.z, { n: 1, color: ['#ffd83d', '#ff7fb2', '#49c3dc'], kind: 1, size: 0.24, speed: 0.5, up: 0.8, life: 0.6 });
     }
   }
-  private surface(_x: number, y: number, z: number) {
+  private surface(x: number, y: number, z: number) {
+    if (zoneAt(x, z) === 'andorra') return 'neu';
     if (y > 22 && z < -60) return 'neu';
     if ((y < 2.4 && y > -1) || (z > 30 && y < 3)) return 'sorra';
     return 'herba';
@@ -835,7 +844,7 @@ export class Game {
     const m = this.pal;
     const a = this.me.body;
     const b = m.body;
-    if (this.karts.driving || this.flying(m)) return;
+    if (this.ocupada || this.flying(m)) return;
     const two = this.input.second;
     const d = hyp(a.x - b.x, a.z - b.z);
     const dy = Math.abs(a.y - b.y);
@@ -1042,7 +1051,7 @@ export class Game {
   private readonly onQuality = () => this.resize();
 
   private control() {
-    if (this.karts.control()) return;
+    if (this.karts.control() || this.neu.control()) return;
     const i = this.input;
     const w = this.toWorld(i.mx, i.my);
     this.cmd.mx = w.x;
@@ -1069,6 +1078,7 @@ export class Game {
     }
     const m = this.me;
     if (this.karts.driving) this.karts.step(dt);
+    else if (this.neu.ocupada) this.neu.step(dt);
     else if (!this.flying(m)) {
       m.help = this.ajuda.level(this.active);
       if (this.cine) m.update(this.world, QUIET, dt);
@@ -1099,7 +1109,7 @@ export class Game {
       let near = 1e9;
       for (const c of this.challenges) {
         c.update(dt);
-        if (this.cine || !b.grounded || this.karts.driving) continue;
+        if (this.cine || !b.grounded || this.ocupada) continue;
         const d = hyp(c.g.at.x - b.x, c.g.at.z - b.z);
         const a = d < near ? c.action() : null;
         if (a) {
@@ -1107,11 +1117,11 @@ export class Game {
           this.act = a;
         }
       }
-      if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded) this.act = this.karts.action();
-      if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded)
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.karts.action() ?? this.neu.action();
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const s of this.layout.stops)
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
-      if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded)
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const q of this.gifts) if (hyp(q.r.x - b.x, q.r.z - b.z) < 2.1 && Math.abs(q.y - b.y) < 2) this.act = this.offer(q);
       if (this.act && this.cavalls.muntat && !this.act.munta) {
         const { run } = this.act;
@@ -1135,6 +1145,7 @@ export class Game {
       this.cavallViews[s].update(q, this.cavalls.muntat, hyp(q.x - b.x, q.z - b.z), dt, t);
     }
     this.karts.present(dt, t);
+    this.neu.present(dt, t);
     this.updateBlocs(dt, t);
     this.cool -= dt;
 
@@ -1158,7 +1169,7 @@ export class Game {
       const g = this.world.support(q.x, q.z, q.y + 0.3, 0.1);
       const h = q.y - g.y;
       const bl = this.blobs[s];
-      bl.visible = !q.swimming && h < 16 && !this.karts.driving;
+      bl.visible = !q.swimming && h < 16 && !this.karts.driving && !this.neu.asseguda;
       const top = g.water ? 0.03 : g.y;
       bl.position.set(q.x, top + 0.025, q.z);
       const k = clamp(1 - h / 16);
@@ -1172,7 +1183,7 @@ export class Game {
       this.rope.lookAt(hk.x, hk.y, hk.z);
       this.rope.scale.z = this.rope.position.distanceTo(V.set(hk.x, hk.y, hk.z));
     }
-    const ht = this.playing && !this.karts.driving ? this.hookTarget() : -1;
+    const ht = this.playing && !this.ocupada ? this.hookTarget() : -1;
     this.hooks.forEach((g, i) => {
       g.rotation.y = t * 0.8 + i;
       const s = i === ht ? 1.35 + Math.sin(t * 8) * 0.12 : 1;
@@ -1208,7 +1219,7 @@ export class Game {
         const fk = damp(4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : this.neu.ocupada ? this.neu.dist : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1226,8 +1237,8 @@ export class Game {
       e.vz = b.vz;
       // Martina hardly ever moves the camera: it turns behind her sooner
       const kart = this.karts.mine;
-      e.follow = kart ? 5.5 : this.active === 'mar' ? 1.9 : 1.15;
-      c.rush = kart && !this.cine ? clamp((Math.abs(kart.v) / kart.max - 0.6) * 1.2) * 0.5 + (kart.boost > 0 ? 0.5 : 0) : 0;
+      e.follow = kart ? 5.5 : this.neu.ocupada ? this.neu.segueix : this.active === 'mar' ? 1.9 : 1.15;
+      c.rush = kart && !this.cine ? clamp((Math.abs(kart.v) / kart.max - 0.6) * 1.2) * 0.5 + (kart.boost > 0 ? 0.5 : 0) : this.neu.pressa;
       c.update(dt, this.world, e, lx, ly, t);
       this.views[this.active].root.visible = c.cam.position.distanceTo(V.set(b.x, b.y + b.h * 0.7, b.z)) > 0.75;
       const q = this.pal.body;
@@ -1262,6 +1273,10 @@ export class Game {
 
   private hud() {
     const b = this.me.body;
+    if (this.neu.ocupada) {
+      this.neu.hud();
+      return;
+    }
     if (this.karts.driving) {
       this.kartHud();
       return;
@@ -1431,7 +1446,7 @@ export class Game {
   private updateZone(dt: number) {
     const b = this.me.body;
     // a long circuit crosses other places: the sky stays the one of the race
-    const z = this.karts.race ? this.karts.race.g.zone : zoneAt(b.x, b.z);
+    const z = this.karts.race ? this.karts.race.g.zone : this.neu.ocupada ? 'andorra' : zoneAt(b.x, b.z);
     this.updateLlocs(dt);
     if (z !== this.zone) {
       this.zoneT += dt;
@@ -1440,7 +1455,7 @@ export class Game {
         this.zoneT = 0;
         this.sky.set(z);
         this.audio.setZone(z);
-        const nom = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' }[z];
+        const nom = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge' }[z];
         this.ui.zone(this.lloc || nom);
         if (!this.picked) this.autoTrack();
         this.wear(z);
@@ -1457,15 +1472,15 @@ export class Game {
   private updateLlocs(dt: number) {
     const b = this.me.body;
     const m = this.dins < 0 ? 0 : 0.35;
-    this.dins = this.karts.driving ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
+    this.dins = this.ocupada ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
     const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : '';
     if (nom !== this.lloc) {
       this.lloc = nom;
-      if (nom && !this.race && !this.karts.driving) this.ui.zone(nom);
+      if (nom && !this.race && !this.ocupada) this.ui.zone(nom);
     }
     const g = this.layout.gelats;
     this.gelT -= dt;
-    if (!this.act && !this.cine && !this.race && !this.karts.driving && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
+    if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
     const p = this.layout.piscina;
     this.moll = b.y < p.y && b.y > p.y - 0.6 && Math.abs(b.x - p.x) < p.hw && Math.abs(b.z - p.z) < p.hd;
   }
@@ -1489,7 +1504,7 @@ export class Game {
     }
   };
   private wear(z: Zone) {
-    const o: Outfit = z === 'pirineu' ? 'm' : z === 'platja' ? 'e' : 'a';
+    const o: Outfit = z === 'pirineu' || z === 'andorra' ? 'm' : z === 'platja' ? 'e' : 'a';
     for (const s of ['mar', 'mir'] as const)
       if (this.outfit[s] !== o) {
         this.outfit[s] = o;
@@ -1612,7 +1627,7 @@ export class Game {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook ? 'pausa' : 'si';
-    if (this.race || this.karts.driving || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
     else if (this.papis.aqui && !p.aqui) permis = 'pausa';
     if (!p.aqui && p.wait < dt * 2) {
       // the one that has come less; each visit the other one
@@ -1731,7 +1746,7 @@ export class Game {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook || this.pushing ? 'pausa' : 'si';
-    if (this.race || this.karts.driving || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
     else if (this.mascota.aqui && !p.aqui) permis = 'pausa';
     if (!p.aqui) p.qui = (['pap', 'mam', 'tots'] as const)[this.seguent]!;
     p.update(dt, this.world, b, m.yaw, permis, m.t.speed * m.boost);
@@ -1751,7 +1766,7 @@ export class Game {
       v.root.visible = bl.visible = p.aqui && (q === p.a || q === p.b);
       if (!v.root.visible) continue;
       v.mood = q.gest;
-      const o: Outfit = this.zone === 'pirineu' ? 'm' : 'e';
+      const o: Outfit = this.zone === 'pirineu' || this.zone === 'andorra' ? 'm' : 'e';
       if (this.papiRoba !== o) {
         this.papiRoba = o;
         this.papiViews.pap.dress(o);
@@ -1898,7 +1913,7 @@ export class Game {
       } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
       return;
     }
-    if (this.act || this.cine || this.race || this.karts.driving || !b.grounded || b.swimming || this.flying(this.me)) return;
+    if (this.act || this.cine || this.race || this.ocupada || !b.grounded || b.swimming || this.flying(this.me)) return;
     if (this.cavalls.prop('mar', b) || this.cavalls.prop('mir', b)) this.act = { label: this.active === 'mar' ? 'Munta el poni' : 'Munta el cavall', icon: 'cavall', munta: true, run: this.pujar };
   }
   private updateArrows(dt: number, t: number) {
@@ -1906,7 +1921,7 @@ export class Game {
     this.stillT = this.me.speed > 0.6 ? 0 : this.stillT + dt;
     const c = this.challenges.find((q) => q.g.id === this.tracked);
     const to = c && (!c.done || this.guided) ? c.g : null;
-    if (!to || this.race || this.karts.driving || this.cine || c!.running) {
+    if (!to || this.race || this.ocupada || this.cine || c!.running) {
       this.arrows.count = 0;
       this.way.length = 0;
       this.wayTo = '';

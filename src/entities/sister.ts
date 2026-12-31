@@ -65,6 +65,20 @@ export class SisterView {
     // the kart always covers part of her: no silhouette
     this.shade.visible = false;
   }
+  /** On skis: leaning, knees bent, the poles in her hands. */
+  esqui: { pitch: number; lean: number; air: boolean; gir: number; v: number } | null = null;
+  /** Throwing a snowball: from 1 to 0. */
+  llanca = 0;
+  /** What she holds: one copy in each hand. */
+  holds(make: () => THREE.Object3D, scale = 1): THREE.Object3D[] {
+    return (['foreL', 'foreR'] as const).map((j) => {
+      const o = make();
+      o.position.set(0, this.sis === 'mar' ? -0.13 : -0.185, 0);
+      o.scale.setScalar(scale);
+      this.n[j].add(o);
+      return o;
+    });
+  }
   stand(scene: THREE.Object3D) {
     if (!this.seat) return;
     scene.add(this.root);
@@ -267,10 +281,13 @@ export class SisterView {
     const root = this.root;
     if (this.seat) {
       root.position.set(0, this.seat.y, this.seat.z);
-      root.rotation.y = 0;
+      root.rotation.set(0, 0, 0);
+    } else if (this.esqui) {
+      root.position.set(b.x, b.y, b.z);
+      root.rotation.set(this.esqui.pitch, m.yaw + this.esqui.gir * Math.PI * 2, this.esqui.lean, 'YXZ');
     } else {
       root.position.set(b.x, b.y, b.z);
-      root.rotation.y = m.yaw;
+      root.rotation.set(0, m.yaw, 0);
     }
 
     const sp = Math.min(1, m.speed / m.t.speed);
@@ -305,6 +322,30 @@ export class SisterView {
         set(p.armR, -1.05 + w * 0.22, 0, 0.1);
         p.foreL[0] = p.foreR[0] = -0.3;
       }
+    } else if (this.esqui) {
+      const e = this.esqui;
+      const low = e.air ? 0.75 : 0.45 + 0.25 * Math.min(1, e.v / 12);
+      p.legL[0] = p.legR[0] = -low * 1.15;
+      p.shinL[0] = p.shinR[0] = low * 1.75;
+      p.legL[2] = 0.03;
+      p.legR[2] = -0.03;
+      set(p.torso, 0.2 + low * 0.75, -e.lean * 0.3, -e.lean * 0.5);
+      set(p.head, -0.25 - low * 0.3, 0, -e.lean * 0.4);
+      if (this.cheer) {
+        const q = Math.sin(t * 12) * 0.2;
+        set(p.armL, -2.7 + q, 0, 0.4);
+        set(p.armR, -2.7 - q, 0, -0.4);
+      } else {
+        const w = e.air ? 0.5 : 0;
+        set(p.armL, -0.75, 0, 0.42 + w - e.lean * 0.4);
+        set(p.armR, -0.75, 0, -0.42 - w - e.lean * 0.4);
+        p.foreL[0] = p.foreR[0] = -0.55;
+      }
+      // the knees bend, the feet stay on the skis
+      const thigh = mar ? 0.17 : 0.272;
+      const shin = mar ? 0.155 : 0.253;
+      lift = thigh * (Math.cos(low * 1.15) - 1) + shin * (Math.cos(low * 0.6) - 1) + 0.03;
+      rate = 14;
     } else if (m.pounding) {
       // a turn in the air, knees to the chest, and down
       p.hips[0] = 0;
@@ -476,6 +517,14 @@ export class SisterView {
       rate = 10;
     }
 
+    if (this.llanca > 0) {
+      // throwing: the right arm comes over the head
+      const q = 1 - this.llanca;
+      set(p.armR, -2.9 + q * 2.6, 0, -0.2);
+      p.foreR[0] = -0.9 + q * 0.8;
+      p.torso[1] = 0.35 - q * 0.6;
+      rate = 34;
+    }
     const k = damp(rate, dt);
     for (const j of JOINTS) {
       const q = this.pose[j];

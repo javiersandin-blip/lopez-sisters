@@ -10,6 +10,7 @@ const MOODS: Record<Zone, Mood> = {
   platja: { top: '#1b7fe4', mid: '#74cdf4', low: '#e6f8f6', sun: '#fff0cc', sunK: 3.7, sky: '#d4f1ff', ground: '#e8cf9a', hemi: 0.76, near: 75, far: 270 },
   pirineu: { top: '#3a76cc', mid: '#a4c6ea', low: '#fbe6cd', sun: '#ffdfb0', sunK: 3.4, sky: '#cddcf6', ground: '#a8a07a', hemi: 0.68, near: 48, far: 215 },
   illes: { top: '#4d5fd8', mid: '#a9b4f5', low: '#ffd9e6', sun: '#ffe6c8', sunK: 3.3, sky: '#dcd6ff', ground: '#8fb8d8', hemi: 0.79, near: 70, far: 260 },
+  andorra: { top: '#2f74d2', mid: '#93c4ef', low: '#e9f3fd', sun: '#fff3df', sunK: 2.9, sky: '#c4dcfa', ground: '#b9cbe4', hemi: 0.62, near: 60, far: 240 },
 };
 
 export const SUN_DIR = new THREE.Vector3(0.46, 0.80, 0.52).normalize();
