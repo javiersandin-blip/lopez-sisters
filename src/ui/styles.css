@@ -294,3 +294,25 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
   .festa { display: none; }
   .quiz .ops .pista { animation: none; box-shadow: 0 0 0 7px var(--sol); }
 }
+
+/* the map of the world */
+.mon .full { width: auto; max-width: 100%; flex-direction: row; gap: 22px; padding: 14px; }
+.mon-dibuix { --h: min(calc(100dvh - var(--t) - var(--b) - 28px), calc((100vw - var(--l) - var(--r) - 290px) * var(--k))); position: relative; flex: none; height: var(--h); width: calc(var(--h) / var(--k)); border-radius: 24px; overflow: hidden; background: #2680c0; }
+.mon-dibuix > img { width: 100%; height: 100%; display: block; }
+.mon aside { width: 214px; align-self: stretch; padding: 8px 8px 8px 0; }
+.mon aside h2 { font-size: 27px; white-space: nowrap; }
+.mon aside p { color: var(--tinta2); font-weight: 600; line-height: 1.3; margin-bottom: 14px; }
+.mon .lleg { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 8px !important; }
+.mon .est { width: 17px; height: 17px; color: #fff; filter: drop-shadow(0 0 1.5px #1c2a4a) drop-shadow(0 0 1px #1c2a4a); }
+.mon .est.feta { color: #ffc933; }
+.mon-dibuix .est { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+#ui .marca { position: absolute; transform: translate(-50%, -34px); display: grid; justify-items: center; font-size: 15px; background: none; padding: 0; transition: transform 0.12s; }
+#ui .marca:active { transform: translate(-50%, -34px) scale(0.92); }
+.marca img { width: 68px; height: 68px; padding: 5px; border-radius: 50%; background: var(--crema); border: 4px solid var(--sol); box-shadow: 0 3px 0 rgb(28 42 74 / 0.35); object-fit: contain; }
+.marca b { margin-top: -7px; padding: 2px 10px; border-radius: 12px; background: var(--tinta); color: #fff; white-space: nowrap; }
+.marca.petit { font-size: 13px !important; }
+.marca.petit img { width: 54px; height: 54px; border-color: #a9b6d6; }
+.mon .jo { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+.mon .jo img { width: 44px; height: 44px; border-radius: 50%; background: #ffd3e3; border: 4px solid #fff; box-shadow: 0 0 0 4px var(--mar), 0 4px 10px rgb(28 42 74 / 0.5); animation: jo 1.3s ease-in-out infinite alternate; }
+@keyframes jo { to { transform: translateY(-7px); } }
+@media (max-height: 560px) { .marca img { width: 48px; height: 48px; } .marca.petit img { width: 40px; height: 40px; } #ui .marca { font-size: 12px; } .marca.petit b { display: none; } .mon aside { width: 170px; } }

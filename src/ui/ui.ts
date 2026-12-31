@@ -21,7 +21,11 @@ export interface Hooks {
   reset(): void;
   trail(id: string): void;
   races(): void;
+  map(): void;
 }
+/** Place on the map, in per cent of the picture. */
+export interface Marca { id: string; nom: string; x: number; y: number; petit?: boolean }
+export interface Mapa { img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis }; estrelles: { x: number; y: number; feta: boolean }[] }
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
 const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', illes: 'Les illes de viatge' };
@@ -81,6 +85,7 @@ export class UI {
         <div class="crono" hidden></div>
         <svg class="mapa" hidden aria-hidden="true"></svg>
         <div class="dalt">
+          <button class="rodo" id="bMapa" aria-label="Mapa del món">${ic('mapa')}</button>
           <button class="rodo" id="bAlbum" aria-label="Àlbum d’estrelles">${ic('album')}</button>
           <button class="rodo" id="bPausa" aria-label="Pausa">${ic('pausa')}</button>
         </div>
@@ -109,6 +114,10 @@ export class UI {
     this.act = q('.accio');
     this.swap = q('.canvia');
     q('#bPausa').onclick = () => this.togglePause();
+    q('#bMapa').onclick = () => this.openMap();
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey) this.openMap();
+    });
     q('#bAlbum').onclick = () => {
       this.click();
       this.hooks.pause(true);
@@ -419,6 +428,7 @@ export class UI {
       'pausa',
       `<div class="full"><h2>Pausa</h2><div class="menu">
         <button class="pr" data-back data-focus>${ic('joc')}Continua</button>
+        <button class="sec" id="mo">${ic('mapa')}Mapa del món</button>
         <button class="sec" id="al">${ic('album')}Àlbum d’estrelles</button>
         <button class="sec" id="ka">${ic('kart')}Carreres de karts</button>
         <button class="sec" id="co">${ic('teclat')}Com es juga</button>
@@ -428,6 +438,7 @@ export class UI {
       () => this.resume(),
     );
     this.on('#al', () => this.album(() => this.pause()));
+    this.on('#mo', () => this.hooks.map());
     this.on('#ka', () => this.hooks.races());
     this.on('#co', () => this.controls(() => this.pause()));
     this.on('#aj', () => this.settings(() => this.pause()));
@@ -560,6 +571,34 @@ export class UI {
     );
   }
 
+  private openMap() {
+    if (!this.inGame) return;
+    if (this.panel.classList.contains('mon') && this.menuOpen) return this.resume();
+    if (this.menuOpen) return;
+    this.click();
+    this.hooks.map();
+  }
+  /** The whole world from above: a tap on a place and there we go. */
+  mon(m: Mapa, go: (id: string) => void) {
+    this.hooks.pause(true);
+    const pos = (q: { x: number; y: number }) => `left:${q.x.toFixed(2)}%;top:${q.y.toFixed(2)}%`;
+    this.open(
+      'mon',
+      `<div class="full"><div class="mon-dibuix" style="--k:${m.ratio.toFixed(4)}"><img src="${m.img}" alt="">
+        ${m.estrelles.map((s) => `<i class="ic est ${s.feta ? 'feta' : ''}" style="${pos(s)}">${ICONES.estrella}</i>`).join('')}
+        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b></button>`).join('')}
+        <span class="jo" style="${pos(m.jo)}"><img src="${this.pics[m.jo.sis] ?? ''}" alt="Ets aquí"></span></div>
+        <aside><header><h2>On anem?</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
+        <p>Toca un lloc del mapa i hi anem de seguida.</p>
+        <p class="lleg"><i class="ic est feta">${ICONES.estrella}</i>Estrella aconseguida</p><p class="lleg"><i class="ic est">${ICONES.estrella}</i>Encara per trobar</p></aside></div>`,
+      () => this.resume(),
+    );
+    this.on('[data-p]', (el) => {
+      this.resume();
+      go(el.dataset.p!);
+    });
+  }
+
   travel(stops: readonly Parada[], here: string, go: (s: Parada) => void, title = 'On anem?') {
     this.hooks.pause(true);
     this.open(
@@ -652,4 +691,4 @@ export class UI {
     ask();
   }
 }
-const PARADA: Record<string, string> = { placa: 'font', platja: 'parasol', pirineu: 'cabana', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
+const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
