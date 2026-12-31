@@ -164,7 +164,7 @@ Fonts: [Lumen al mòbil](https://dev.epicgames.com/documentation/en-us/unreal-en
 
 ## 9. Passos següents
 
-1. **Publicar-lo** a GitHub Pages, amb el compte personal.
+1. ~~**Publicar-lo** a GitHub Pages.~~ Fet el 31/12/2026: <https://javiersandin-blip.github.io/lopez-sisters/>
 2. **Provar-lo a l'iPad** amb `?perf` al final de l'adreça i apuntar imatges per segon a la plaça i en una cursa.
 3. **Mirar com hi juguen** quinze minuts cadascuna, sense ajudar-les. On s'encallin és el que cal canviar primer.
 4. **Imatges d'arrencada** per a iPad.

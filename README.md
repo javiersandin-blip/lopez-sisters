@@ -5,7 +5,7 @@ recorren una platja mediterrània, el Pirineu i unes illes de viatge resolent re
 
 ## Jugar a l’iPad
 
-1. Obre l’adreça del joc amb **Safari**.
+1. Obre <https://javiersandin-blip.github.io/lopez-sisters/> amb **Safari**.
 2. Toca **Compartir** (el quadrat amb la fletxa cap amunt).
 3. Tria **Afegir a la pantalla d’inici** i confirma amb **Afegeix**.
 4. Obre el joc des de la icona nova, amb l’iPad en horitzontal.
