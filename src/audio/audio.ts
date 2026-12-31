@@ -1,0 +1,411 @@
+/** Everything is synthesised: effects, music and ambience. No audio files to download. */
+import type { Zone } from '../worlds/terrain.ts';
+
+type Voice = 'marimba' | 'campana' | 'flauta' | 'baix';
+const NOTE = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+interface Song { bpm: number; chords: number[][]; scale: number[]; lead: Voice; dens: number; swing: number }
+const SONGS: Record<Zone, Song> = {
+  placa: { bpm: 112, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]], scale: [72, 74, 76, 79, 81, 84], lead: 'marimba', dens: 0.55, swing: 0.12 },
+  platja: { bpm: 104, chords: [[62, 66, 69], [67, 71, 74], [59, 62, 66], [69, 73, 76]], scale: [74, 76, 78, 81, 83, 86], lead: 'marimba', dens: 0.6, swing: 0.2 },
+  pirineu: { bpm: 88, chords: [[55, 59, 62], [60, 64, 67], [52, 55, 59], [62, 66, 69]], scale: [67, 69, 71, 74, 76, 79], lead: 'flauta', dens: 0.4, swing: 0 },
+  illes: { bpm: 98, chords: [[65, 69, 72], [64, 67, 71], [62, 65, 69], [60, 64, 67]], scale: [77, 79, 81, 84, 86, 88], lead: 'campana', dens: 0.5, swing: 0.08 },
+};
+
+const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55 };
+
+export class Audio {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private sfx!: GainNode;
+  private music!: GainNode;
+  private amb!: GainNode;
+  private noise!: AudioBuffer;
+  private ambF!: BiquadFilterNode;
+  /** echo of each place: made up, not recorded */
+  private verb!: ConvolverNode;
+  private wet!: GainNode;
+  private readonly halls = new Map<Zone, AudioBuffer>();
+  private readonly loops = new Map<string, { g: GainNode; p: StereoPannerNode; at: number }>();
+  private zone: Zone = 'placa';
+  private step = 0;
+  private when = 0;
+  private lastLead = 3;
+  private chirp = 3;
+  fast = false;
+  volume = 0.8;
+  musicOn = true;
+
+  /** Must be called from a user gesture. */
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') void this.ctx.resume();
+      return;
+    }
+    // play even when the iPad is in silent mode
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = 'playback';
+    const c = (this.ctx = new AudioContext());
+    this.master = c.createGain();
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    this.master.connect(comp).connect(c.destination);
+    const bus = (v: number) => {
+      const g = c.createGain();
+      g.gain.value = v;
+      g.connect(this.master);
+      return g;
+    };
+    this.sfx = bus(0.55);
+    this.verb = c.createConvolver();
+    this.wet = c.createGain();
+    this.wet.gain.value = WET[this.zone];
+    this.sfx.connect(this.verb).connect(this.wet).connect(this.master);
+    this.verb.buffer = this.hall(this.zone);
+    this.music = bus(this.musicOn ? 0.2 : 0);
+    this.amb = bus(0.1);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    this.ambF = c.createBiquadFilter();
+    this.ambF.type = 'lowpass';
+    this.ambF.frequency.value = 500;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lg = c.createGain();
+    lg.gain.value = 0.045;
+    lfo.connect(lg).connect(this.amb.gain);
+    lfo.start();
+    src.connect(this.ambF).connect(this.amb);
+    src.start();
+    this.when = c.currentTime + 0.1;
+    this.setVolume(this.volume);
+  }
+
+  suspend(off: boolean) {
+    if (!this.ctx) return;
+    if (off) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+  setVolume(v: number) {
+    this.volume = v;
+    if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+  setMusic(on: boolean) {
+    this.musicOn = on;
+    if (this.ctx) this.music.gain.setTargetAtTime(on ? 0.2 : 0, this.ctx.currentTime, 0.2);
+  }
+  /** Lower the music while the voice speaks. */
+  duck(on: boolean) {
+    if (this.ctx && this.musicOn) this.music.gain.setTargetAtTime(on ? 0.07 : 0.2, this.ctx.currentTime, 0.15);
+  }
+  setZone(z: Zone) {
+    if (z === this.zone) return;
+    this.zone = z;
+    if (!this.ctx) return;
+    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560 }[z];
+    this.ambF.frequency.setTargetAtTime(f, this.ctx.currentTime, 1.5);
+    // change the echo in silence, then bring it back
+    const t = this.ctx.currentTime;
+    this.wet.gain.cancelScheduledValues(t);
+    this.wet.gain.setTargetAtTime(0, t, 0.08);
+    setTimeout(() => {
+      if (!this.ctx || this.zone !== z) return;
+      this.verb.buffer = this.hall(z);
+      this.wet.gain.setTargetAtTime(WET[z], this.ctx.currentTime, 0.4);
+    }, 350);
+    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09 }[z], this.ctx.currentTime, 1.5);
+  }
+
+  /** Impulse of a place: open air is short and dull, the mountains answer late and long. */
+  private hall(z: Zone): AudioBuffer {
+    let b = this.halls.get(z);
+    if (b) return b;
+    const c = this.ctx!;
+    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4] }[z] as [number, number, number];
+    const n = Math.floor(len * c.sampleRate);
+    b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      let low = 0;
+      for (let i = Math.floor(pre * c.sampleRate); i < n; i++) {
+        low += (Math.random() * 2 - 1 - low) * (1 - soft);
+        d[i] = low * Math.pow(1 - i / n, 3.2);
+      }
+    }
+    this.halls.set(z, b);
+    return b;
+  }
+
+  /** Continuous sound that comes from somewhere: water, waves. vol 0..1, pan -1..1. */
+  place(id: 'aigua' | 'font' | 'mar', vol: number, pan: number) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    let l = this.loops.get(id);
+    if (!l) {
+      if (vol < 0.01) return;
+      const s = c.createBufferSource();
+      s.buffer = this.noise;
+      s.loop = true;
+      s.playbackRate.value = { aigua: 0.7, font: 1.3, mar: 0.45 }[id];
+      const f = c.createBiquadFilter();
+      f.type = id === 'font' ? 'bandpass' : 'lowpass';
+      f.frequency.value = { aigua: 1500, font: 2600, mar: 620 }[id];
+      f.Q.value = 0.6;
+      const g = c.createGain();
+      g.gain.value = 0;
+      const p = c.createStereoPanner();
+      const slow = c.createGain();
+      if (id === 'mar') {
+        // waves come and go
+        const o = c.createOscillator();
+        o.frequency.value = 0.16;
+        const k = c.createGain();
+        k.gain.value = 0.45;
+        slow.gain.value = 0.55;
+        o.connect(k).connect(slow.gain);
+        o.start();
+      }
+      s.connect(f).connect(slow).connect(g).connect(p).connect(this.master);
+      s.start(0, Math.random());
+      l = { g, p, at: -1 };
+      this.loops.set(id, l);
+    }
+    if (Math.abs(vol - l.at) > 0.004) {
+      l.at = vol;
+      l.g.gain.setTargetAtTime(vol * 0.3, c.currentTime, 0.25);
+    }
+    l.p.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, pan)), c.currentTime, 0.12);
+  }
+
+  /** Motor of the kart: 0..1 speed, negative to switch it off. */
+  engine(v: number) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    if (!this.motor) {
+      if (v < 0) return;
+      const o = c.createOscillator();
+      o.type = 'triangle';
+      const o2 = c.createOscillator();
+      o2.type = 'sawtooth';
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 420;
+      const g = c.createGain();
+      g.gain.value = 0;
+      const k = c.createGain();
+      k.gain.value = 0.25;
+      o.connect(f);
+      o2.connect(k).connect(f);
+      f.connect(g).connect(this.sfx);
+      o.start();
+      o2.start();
+      this.motor = { o, o2, f, g };
+    }
+    const m = this.motor;
+    const t = c.currentTime;
+    m.g.gain.setTargetAtTime(v < 0 ? 0 : 0.05 + Math.min(1, v) * 0.05, t, 0.1);
+    if (v < 0) return;
+    m.o.frequency.setTargetAtTime(62 + v * 92, t, 0.08);
+    m.o2.frequency.setTargetAtTime(31 + v * 46, t, 0.08);
+    m.f.frequency.setTargetAtTime(300 + v * 700, t, 0.1);
+  }
+  private motor: { o: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null;
+
+  // ---------------------------------------------------------------- synth
+  private tone(f: number, t: number, len: number, vol: number, type: OscillatorType, out: AudioNode, to?: number, attack = 0.005) {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  }
+  private hiss(t: number, len: number, vol: number, f0: number, f1: number, q = 1, type: BiquadFilterType = 'bandpass', out: AudioNode = this.sfx) {
+    const c = this.ctx!;
+    const s = c.createBufferSource();
+    s.buffer = this.noise;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = c.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f).connect(g).connect(out);
+    s.start(t, Math.random());
+    s.stop(t + len);
+  }
+  private inst(v: Voice, n: number, t: number, vol: number, out: AudioNode, len = 0.5) {
+    const f = NOTE(n);
+    if (v === 'marimba') {
+      this.tone(f, t, len, vol, 'sine', out);
+      this.tone(f * 3.93, t, 0.09, vol * 0.35, 'sine', out);
+    } else if (v === 'campana') {
+      this.tone(f, t, len * 2.2, vol * 0.7, 'sine', out);
+      this.tone(f * 2.76, t, len, vol * 0.22, 'sine', out);
+    } else if (v === 'flauta') {
+      this.tone(f, t, len * 1.7, vol * 0.6, 'triangle', out, undefined, 0.05);
+      this.tone(f * 2, t, len * 1.2, vol * 0.1, 'sine', out, undefined, 0.05);
+    } else this.tone(f, t, len, vol, 'triangle', out);
+  }
+
+  // ---------------------------------------------------------------- music
+  update(dt: number) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    const s = SONGS[this.zone];
+    const beat = 60 / (s.bpm * (this.fast ? 1.22 : 1)) / 2;
+    if (this.when < c.currentTime - 0.3) this.when = c.currentTime + 0.05;
+    while (this.when < c.currentTime + 0.18) {
+      if (this.musicOn) this.bar(s, this.step, this.when + (this.step % 2 ? beat * s.swing : 0), beat);
+      this.step = (this.step + 1) % 64;
+      this.when += beat;
+    }
+    this.chirp -= dt;
+    if (this.chirp < 0) {
+      this.chirp = 3 + Math.random() * 7;
+      if (this.zone === 'pirineu' || this.zone === 'placa') {
+        const n = 2 + Math.floor(Math.random() * 3);
+        const f = 2300 + Math.random() * 1300;
+        for (let i = 0; i < n; i++) this.tone(f, c.currentTime + i * 0.12, 0.08, 0.035, 'sine', this.sfx, f * 1.3);
+      } else if (this.zone === 'platja') for (let i = 0; i < 3; i++) this.tone(1250, c.currentTime + i * 0.24, 0.2, 0.025, 'triangle', this.sfx, 850);
+    }
+  }
+
+  private bar(s: Song, i: number, t: number, beat: number) {
+    const ch = s.chords[Math.floor(i / 8) % 4]!;
+    const k = i % 8;
+    if (k === 0 || k === 5) this.inst('baix', ch[0]! - 24, t, 0.6, this.music, beat * 2.4);
+    if (k === 3) this.inst('baix', ch[2]! - 24, t, 0.4, this.music, beat * 1.4);
+    if (k % 2 === 0) this.inst('marimba', ch[(k / 2) % 3]!, t, 0.26, this.music, 0.35);
+    if (k % 2 === 1) this.hiss(t, 0.04, 0.16, 6500, 7200, 1, 'highpass', this.music);
+    if (k === 2 || k === 6) this.hiss(t, 0.09, 0.22, 1900, 1200, 0.8, 'bandpass', this.music);
+    if (k === 0) this.tone(120, t, 0.14, 0.7, 'sine', this.music, 48);
+    // wandering melody that repeats every four bars
+    const seed = Math.sin((i % 32) * 12.9898 + (i >= 32 && i % 32 > 23 ? 4 : 0) + s.bpm) * 43758.5453;
+    const r = seed - Math.floor(seed);
+    if (r < s.dens && !(k === 7)) {
+      const move = Math.floor(((r / s.dens) * 5) % 5) - 2;
+      this.lastLead = Math.max(0, Math.min(5, this.lastLead + (move || 1)));
+      if (this.lastLead === 5) this.lastLead = 3;
+      this.inst(s.lead, s.scale[this.lastLead]!, t, 0.42, this.music, 0.5);
+    }
+  }
+
+  // ---------------------------------------------------------------- effects
+  play(n: Sfx, k = 0, pan = 0, vol = 1) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    const t = c.currentTime;
+    let o: AudioNode = this.sfx;
+    if (pan || vol !== 1) {
+      const p = c.createStereoPanner();
+      p.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+      const g = c.createGain();
+      g.gain.value = vol;
+      p.connect(g).connect(this.sfx);
+      o = p;
+      // let go of the nodes when the sound is over
+      setTimeout(() => g.disconnect(), 3000);
+    }
+    const seq = (notes: number[], gap: number, v: Voice, vol = 0.4, len = 0.4) => notes.forEach((m, i) => this.inst(v, m, t + i * gap, vol, o, len));
+    switch (n) {
+      case 'salt': this.tone(k ? 300 : 380, t, 0.2, 0.22, 'sine', o, k ? 620 : 800); break;
+      case 'doble': this.tone(480, t, 0.22, 0.22, 'sine', o, 1150); this.hiss(t, 0.18, 0.08, 1500, 5000); break;
+      case 'terra': this.tone(150, t, 0.1, 0.25 * k + 0.05, 'sine', o, 60); this.hiss(t, 0.08, 0.14 * k, 700, 250); break;
+      case 'pas': this.hiss(t, 0.05, 0.055, 900 + Math.random() * 500, 420); break;
+      case 'pasFusta': this.tone(210 + Math.random() * 50, t, 0.05, 0.08, 'triangle', o, 120); break;
+      case 'pasSorra': this.hiss(t, 0.09, 0.05, 2600, 1100, 0.6); break;
+      case 'bombolla': this.tone(420, t, 0.3, 0.14, 'sine', o, 760); this.tone(640, t + 0.06, 0.25, 0.08, 'sine', o, 980); break;
+      case 'plana': this.hiss(t, 0.35, 0.12, 500, 1700, 0.7); break;
+      case 'esquitx': this.hiss(t, 0.35, 0.3, 1300, 380, 0.6); this.tone(500, t, 0.18, 0.08, 'sine', o, 160); break;
+      case 'bolet': this.tone(170, t, 0.35, 0.35, 'sine', o, 760); this.tone(340, t, 0.3, 0.1, 'triangle', o, 1200); break;
+      case 'pop': this.tone(700 + k * 500, t, 0.07, 0.22, 'sine', o, 1700 + k * 900); this.hiss(t, 0.04, 0.12, 4200, 7000, 1, 'bandpass', o); break;
+      case 'crida': this.tone(760, t, 0.13, 0.2, 'triangle', o, 1080); this.tone(900, t + 0.19, 0.2, 0.2, 'triangle', o, 620); break;
+      case 'insignia': seq([67, 72, 76, 79, 84], 0.07, 'marimba', 0.42); seq([91, 96], 0.14, 'campana', 0.24, 0.7); break;
+      case 'regal': seq([60, 67, 72, 76, 79, 84, 88], 0.06, 'campana', 0.34, 0.6); this.hiss(t, 0.5, 0.08, 2500, 9000, 1, 'bandpass', o); break;
+      case 'llumeta': seq([84 + (k % 8), 91 + (k % 8)], 0.05, 'campana', 0.24, 0.2); break;
+      case 'estrella': seq([72, 76, 79, 84, 88, 91], 0.085, 'campana', 0.42, 0.6); seq([60, 64, 67, 72], 0.12, 'marimba', 0.32); break;
+      case 'amic': seq([76, 79, 83, 88], 0.08, 'marimba', 0.4); this.tone(900, t + 0.35, 0.15, 0.12, 'sine', o, 1500); break;
+      case 'be': seq([79, 84], 0.09, 'marimba', 0.42); break;
+      case 'gairebe': seq([69, 65], 0.13, 'flauta', 0.28, 0.25); break;
+      case 'canvi': this.tone(520, t, 0.12, 0.18, 'triangle', o, 900); this.tone(780, t + 0.08, 0.16, 0.16, 'triangle', o, 1300); break;
+      case 'anella': seq([76 + (k % 12), 83 + (k % 12)], 0.06, 'marimba', 0.42); break;
+      case 'compte': this.inst('marimba', k ? 84 : 72, t, 0.6, o, 0.5); break;
+      case 'nota': this.inst('campana', [67, 71, 74, 79, 83][k % 5]!, t, 0.55, o, 0.5); break;
+      case 'click': this.tone(660, t, 0.07, 0.14, 'triangle', o, 880); break;
+      case 'ganxo': this.hiss(t, 0.22, 0.16, 900, 4200, 2); this.tone(220, t, 0.2, 0.14, 'sawtooth', o, 900); break;
+      case 'llum': seq([79, 86, 91], 0.05, 'campana', 0.32, 0.5); this.hiss(t, 0.5, 0.05, 3000, 8000); break;
+      case 'empeny': this.hiss(t, 0.14, 0.12, 320, 240, 0.8); break;
+      case 'festa': seq([60, 64, 67, 72, 76, 79, 84, 79, 84, 88], 0.12, 'marimba', 0.5); seq([84, 88, 91, 96], 0.3, 'campana', 0.35, 0.8); break;
+      case 'derrapa': this.hiss(t, 0.32, 0.12, 1900, 2600, 3, 'bandpass', o); break;
+      case 'turbo': this.hiss(t, 0.7, 0.24, 500, 4200, 0.8, 'bandpass', o); this.tone(260, t, 0.5, 0.16, 'sawtooth', o, k ? 1100 : 820); seq([79, 84, 88], 0.05, 'marimba', 0.3); break;
+      case 'caixa': seq([72, 79, 76, 83, 79, 86], 0.075, 'marimba', 0.36, 0.2); break;
+      case 'bloc': this.tone(190, t, 0.09, 0.3, 'triangle', o, 120); seq([76, 83, 88], 0.06, 'campana', 0.32, 0.3); break;
+      case 'xoc': this.tone(140, t, 0.13, 0.28 * k, 'sine', o, 60); this.hiss(t, 0.1, 0.12 * k, 700, 300, 1, 'bandpass', o); break;
+      case 'claxon': this.tone(466, t, 0.13, 0.13, 'square', o); this.tone(587, t + 0.15, 0.2, 0.13, 'square', o); break;
+      case 'picat': this.tone(120, t, 0.28, 0.55, 'sine', o, 42); this.hiss(t, 0.24, 0.24, 900, 160, 0.7, 'lowpass', o); break;
+      case 'petard': this.hiss(t, 0.5, 0.2, 2400, 200, 0.5, 'lowpass'); this.tone(900, t, 0.25, 0.06, 'sine', o, 1900); break;
+      case 'motor': for (let i = 0; i < 9; i++) this.tone(80 + (i % 2) * 18, t + i * 0.09, 0.1, 0.22, 'triangle', o, 95); this.tone(392, t + 0.1, 0.16, 0.14, 'square', o); this.tone(494, t + 0.3, 0.2, 0.14, 'square', o); break;
+    }
+  }
+}
+export type Sfx =
+  | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
+  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor';
+
+/** Reads texts aloud with the Catalan voice of the device (Montse on iPad). */
+export class Veu {
+  on = true;
+  private voice: SpeechSynthesisVoice | null = null;
+  private readonly audio: Audio;
+
+  constructor(audio: Audio) {
+    this.audio = audio;
+    if (!('speechSynthesis' in window)) return;
+    const find = () => {
+      const l = speechSynthesis.getVoices().filter((v) => /^ca([-_]|$)/i.test(v.lang));
+      this.voice = l.find((v) => /enhanced|premium|millorada/i.test(v.name)) ?? l[0] ?? null;
+    };
+    find();
+    speechSynthesis.addEventListener?.('voiceschanged', find);
+  }
+  get available() {
+    return !!this.voice;
+  }
+  /** iOS only lets speech start after a gesture has used it once. */
+  unlock() {
+    if (!this.voice) return;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  }
+  diu(text: string) {
+    if (!this.on || !this.voice) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = this.voice;
+    u.lang = this.voice.lang;
+    u.rate = 0.95;
+    u.pitch = 1.12;
+    u.volume = Math.min(1, this.audio.volume * 1.2);
+    u.onstart = () => this.audio.duck(true);
+    u.onend = u.onerror = () => this.audio.duck(false);
+    speechSynthesis.speak(u);
+  }
+  calla() {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    this.audio.duck(false);
+  }
+}

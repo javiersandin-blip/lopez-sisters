@@ -1,0 +1,54 @@
+/** Progress stays on the device. Nothing is sent anywhere. */
+export interface Settings { volum: number; musica: boolean; veu: boolean; qualitat: 'auto' | 'alta' | 'baixa'; esquerrana: boolean; tranquil: boolean; estalvi: boolean; fletxes: boolean; control: 'auto' | 'touch' | 'keys' | 'pad' }
+export interface SaveData {
+  v: 1;
+  stars: Record<string, 'or' | 'plata' | 'bronze' | 'si'>;
+  friends: string[];
+  coins: number;
+  best: Record<string, number>;
+  sis: 'mar' | 'mir';
+  seen: string[];
+  /** badges won, presents opened, trail in use, soap bubbles popped and last place visited */
+  insignies: string[];
+  regals: string[];
+  rastre: string;
+  pops: number;
+  lloc: 'placa' | 'platja' | 'pirineu' | 'illes';
+  set: Settings;
+}
+const KEY = 'lopez-sisters';
+const fresh = (): SaveData => ({
+  v: 1, stars: {}, friends: [], coins: 0, best: {}, sis: 'mar', seen: [], insignies: [], regals: [], rastre: '', pops: 0, lloc: 'placa',
+  set: { volum: 0.8, musica: true, veu: true, qualitat: 'auto', esquerrana: false, tranquil: false, estalvi: false, fletxes: true, control: 'auto' },
+});
+
+export class Save {
+  data: SaveData = fresh();
+  constructor() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const d = JSON.parse(raw) as Partial<SaveData>;
+        const f = fresh();
+        if (d.v === 1) this.data = { ...f, ...d, set: { ...f.set, ...d.set } };
+      }
+    } catch {
+      /* private mode or damaged data: start again */
+    }
+  }
+  write() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.data));
+    } catch {
+      /* storage full or blocked: keep playing */
+    }
+  }
+  /** Erase progress, keep settings. */
+  reset() {
+    this.data = { ...fresh(), set: this.data.set };
+    this.write();
+  }
+  get nStars() {
+    return Object.keys(this.data.stars).length;
+  }
+}
