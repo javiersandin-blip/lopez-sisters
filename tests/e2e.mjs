@@ -373,6 +373,7 @@ if (runs('preguntes')) for (const [id, sis] of [['memory', 'mar'], ['memory', 'm
     if (joc.active !== sis) joc.swap(true);
     delete joc.save.data.stars[i];
     const c = joc.challenges.find((q) => q.g.id === i);
+    c.sync();
     robot.put(c.g.at);
     robot.bot.act = true;
   }, [id, sis]);
@@ -439,7 +440,7 @@ if (runs('mon')) {
     for (const id of ['balena', 'aneguet']) { robot.put(a.at); robot.step(20); g.act.run(); robot.step(5); const q = SECRETS.find((s) => s.id === id); g.mar.nau.posa(q.x * 0.8, q.z - 8, 0); robot.step(300); g.mar.baixa?.(); robot.settle(); robot.step(30); }
     return g.save.data.secrets.length === SECRETS.length || g.save.data.secrets;
   }));
-  if (part) await p.evaluate(() => { for (const c of joc.challenges) if (c.g.kind !== 'arc') { joc.save.data.stars[c.g.id] = 'si'; c.markDone(); } });
+  if (part) await p.evaluate(() => { for (const c of joc.challenges) if (c.g.kind !== 'arc') { for (const s of ['mar', 'mir']) joc.save.de(s).stars[c.g.id] = 'si'; c.markDone(); } });
   check('arc', await p.evaluate(() => robot.play('arc')));
   check('amics', await p.evaluate(() => { const l = robot.friends(); return l.length ? l : true; }));
   for (const s of ['mar', 'mir']) {
@@ -604,7 +605,78 @@ if (runs('mon')) {
   check('copa de karts', (new Set(copa).size === 3 && copa.every((q) => q.startsWith('kart')) && await p.evaluate(() => !joc.race && !joc.karts.copa && !joc.paused && Object.keys(joc.save.data.best).filter((q) => q.startsWith('volta:')).length === 3)) || copa);
   check('dreceres als jocs', (jocs.every((q) => q[1]) && await p.evaluate((l) => joc.layout.goals.every((g) => l.includes(g.id)), llista)) || jocs);
   await p.evaluate(() => robot.fast(true));
-  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters')); return (Object.keys(d.stars).length === joc.layout.goals.length && d.friends.length === 9) || d; }));
+  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters-2')); return (new Set([...Object.keys(d.nenes.mar.stars), ...Object.keys(d.nenes.mir.stars)]).size === joc.layout.goals.length && d.comu.friends.length === 9) || d; }));
+}
+
+// each sister has her own game; the dressing room; copies. It opens the page again, so it is always the last
+if (runs('partida')) {
+  check('progrés separat', await p.evaluate(() => {
+    const g = joc;
+    const hud = () => document.querySelector('#nE').textContent + document.querySelector('#nEt').textContent;
+    const n = (s) => Object.keys(g.save.de(s).stars).length;
+    if (g.active !== 'mar') g.swap(true);
+    const punt = g.challenges.find((c) => c.g.kind === 'punt' && c.g.who === 'tots');
+    const porta = g.challenges.find((c) => c.g.kind === 'germanes');
+    const guanya = (c) => { robot.put(c.g.at); robot.step(40); };
+    guanya(punt);
+    if (!punt.done || n('mar') !== 1 || n('mir') !== 0) return ['guanya la Martina', punt.done, n('mar'), n('mir')];
+    const a = hud();
+    g.swap(true); robot.step(5);
+    if (punt.done || !punt.star.visible || hud()[0] !== '0') return ['la Mireia la torna a tenir per fer', punt.done, hud()];
+    robot.step(120);
+    if (punt.done) return 'no se l’ha guanyada: només era al costat';
+    robot.put({ x: 0, y: 4, z: 8 }); robot.step(10); guanya(punt);
+    if (n('mir') !== 1 || g.save.nStars !== 1) return ['guanya la Mireia', n('mir'), g.save.nStars];
+    g.award(porta, 'si');
+    if (n('mar') !== 2 || n('mir') !== 2) return ['la porta és de totes dues', n('mar'), n('mir')];
+    g.swap(true); g.swap(true);
+    return (a[0] === '1' && punt.done && porta.done) || [a, punt.done, porta.done];
+  }));
+  await p.evaluate(() => { robot.settle(); robot.fast(false); joc.renderer.setAnimationLoop(() => joc.frame(1 / 60)); if (joc.active !== 'mir') joc.swap(true); joc.save.guanya(200); joc.refreshHud(); });
+  const coins = await p.evaluate(() => joc.save.data.coins);
+  await p.click('#bVest');
+  await p.click('[data-v="corona"]');
+  const abans = await p.$eval('.mirall img', (i) => i.src);
+  await p.click('#vf');
+  await p.click('[data-v="banya"]');
+  const secret = await p.$eval('#vf', (b) => b.disabled);
+  await p.click('.vest [data-back]');
+  check('vestidor', await p.evaluate(([coins, secret, abans]) => {
+    const d = joc.save.data;
+    const r = [d.coins === coins - 100, d.total >= coins, d.posat.cap === 'corona', joc.save.de('mar').posat.cap === '', secret, abans.length > 5000, !joc.paused, document.querySelector('#nL').textContent === String(d.coins)];
+    return r.every(Boolean) || r;
+  }, [coins, secret, abans]));
+  const estat = () => p.evaluate(() => ({ mar: Object.keys(joc.save.de('mar').stars).length, mir: Object.keys(joc.save.de('mir').stars).length, cap: joc.save.de('mir').posat.cap }));
+  const ple = JSON.stringify(await estat());
+  const ajustos = async () => { await p.click('#bPausa'); await p.click('#aj'); };
+  const torna = async () => { await p.waitForLoadState('load'); await p.waitForSelector('#juga', { timeout: 60000 }); };
+  await ajustos();
+  // a tablet shares the file, a computer downloads it
+  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (q) => { window.compartit = [q.files[0].name, await q.files[0].text()]; }; });
+  await p.click('#desa');
+  await p.waitForTimeout(200);
+  check('còpia compartida', await p.evaluate(() => !matchMedia('(pointer: coarse)').matches || (/^lopez-sisters-.*txt$/.test(window.compartit?.[0]) && JSON.parse(window.compartit[1]).v === 2)));
+  await p.evaluate(() => { navigator.canShare = () => false; });
+  const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click('#desa')]);
+  const fitxer = await d.path();
+  await p.click('#esb');
+  await Promise.all([p.waitForEvent('framenavigated'), p.click('#ok')]);
+  await torna();
+  const buit = await estat();
+  await p.click('#aj');
+  const obre = async (f) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), p.click('#obre')]); await c.setFiles(f); };
+  await obre({ name: 'foto.txt', mimeType: 'text/plain', buffer: Buffer.from('això no és una partida') });
+  await p.waitForFunction(() => /no és una còpia/.test(document.querySelector('.avis').textContent));
+  await obre(fitxer);
+  await p.waitForSelector('#ok');
+  await Promise.all([p.waitForEvent('framenavigated'), p.click('#ok')]);
+  await torna();
+  check('còpia de la partida', (buit.mar === 0 && buit.mir === 0 && JSON.stringify(await estat()) === ple) || [ple, buit, await estat()]);
+  // half a file, as if the battery had died while writing
+  await p.evaluate(() => { joc.save.write = () => {}; localStorage.setItem('lopez-sisters-2', localStorage.getItem('lopez-sisters-2').slice(0, 300)); });
+  await p.reload();
+  await torna();
+  check('partida malmesa', (JSON.stringify(await estat()) === ple && /recuperat/.test(await p.$eval('.avis', (e) => e.textContent))) || await estat());
 }
 check('consola neta', errors.length ? errors : true);
 await b.close();

@@ -1,10 +1,15 @@
 /** Badges and the presents of the cabin. Data and rules only, so that they can be tested. */
 import type { SaveData } from '../engine/save.ts';
 import { SECRETS } from './secretsdades.ts';
+import type { Sis } from './control.ts';
 import type { Goal } from '../worlds/layout.ts';
 
 export interface Insignia { id: string; nom: string; com: string; color: string; ok: (d: SaveData, g: readonly Goal[]) => boolean }
-const zona = (z: string) => (d: SaveData, g: readonly Goal[]) => g.every((q) => q.zone !== z || !!d.stars[q.id]);
+/** Stars that this sister can win: hers and the ones of both. */
+export const seves = (g: readonly Goal[], s: Sis) => g.filter((q) => q.who === 'tots' || q.who === s);
+const zona = (z: string) => (d: SaveData, g: readonly Goal[]) => seves(g, d.sis).every((q) => q.zone !== z || !!d.stars[q.id]);
+/** All of these, leaving out the ones that are only for her sister. */
+const totes = (...ids: string[]) => (d: SaveData, g: readonly Goal[]) => seves(g, d.sis).every((q) => !ids.includes(q.id) || !!d.stars[q.id]) && ids.some((k) => d.stars[k]);
 const ors = (d: SaveData) => Object.values(d.stars).filter((m) => m === 'or').length;
 
 export const INSIGNIES: Insignia[] = [
@@ -13,20 +18,20 @@ export const INSIGNIES: Insignia[] = [
   { id: 'bombolles', nom: 'Caçabombolles', com: 'Peta 30 bombolles de sabó', color: '#49c3dc', ok: (d) => d.pops >= 30 },
   { id: 'amics', nom: 'Amiga dels animals', com: 'Troba tres amics', color: '#52c46a', ok: (d) => d.friends.length >= 3 },
   { id: 'or', nom: 'Llampec', com: 'Guanya una medalla d’or', color: '#ff9a2e', ok: (d) => ors(d) >= 1 },
-  { id: 'savia', nom: 'Gran sàvia', com: 'Respon els tres tòtems', color: '#8d6be0', ok: (d) => ['quizPlatja', 'quizPirineu', 'quizIlles'].every((k) => !!d.stars[k]) },
-  { id: 'platja', nom: 'Reina de la platja', com: 'Totes les estrelles de la platja', color: '#ffb02e', ok: zona('platja') },
-  { id: 'pirineu', nom: 'Muntanyenca', com: 'Totes les estrelles del Pirineu', color: '#3fa7e8', ok: zona('pirineu') },
-  { id: 'andorra', nom: 'Reina de la neu', com: 'Totes les estrelles d’Andorra', color: '#6fc3ee', ok: zona('andorra') },
-  { id: 'illes', nom: 'Viatgera', com: 'Totes les estrelles de les illes', color: '#a78be8', ok: zona('illes') },
-  { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: (d) => ['kartPlatja', 'kartPirineu', 'kartIlles'].every((k) => !!d.stars[k]) },
+  { id: 'savia', nom: 'Gran sàvia', com: 'Respon els tres tòtems', color: '#8d6be0', ok: totes('quizPlatja', 'quizPirineu', 'quizIlles') },
+  { id: 'platja', nom: 'Reina de la platja', com: 'Totes les teves estrelles de la platja', color: '#ffb02e', ok: zona('platja') },
+  { id: 'pirineu', nom: 'Muntanyenca', com: 'Totes les teves estrelles del Pirineu', color: '#3fa7e8', ok: zona('pirineu') },
+  { id: 'andorra', nom: 'Reina de la neu', com: 'Totes les teves estrelles d’Andorra', color: '#6fc3ee', ok: zona('andorra') },
+  { id: 'illes', nom: 'Viatgera', com: 'Totes les teves estrelles de les illes', color: '#a78be8', ok: zona('illes') },
+  { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: totes('kartPlatja', 'kartPirineu', 'kartIlles') },
   { id: 'copa', nom: 'Campiona', com: 'Guanya una copa de karts', color: '#e0a100', ok: (d) => d.copes > 0 },
   { id: 'peluts', nom: 'Amiga peluda', com: 'Troba un tresor amb el gatet i un amb el gosset', color: '#e9a95a', ok: (d) => d.mascotes.gatet > 0 && d.mascotes.gosset > 0 },
   { id: 'familia', nom: 'En família', com: 'Juga amb el papa i amb la mama', color: '#ff8f6b', ok: (d) => d.papis.pap > 0 && d.papis.mam > 0 },
   { id: 'tiets', nom: 'Amb els tiets', com: 'Juga amb el tiet i amb la tieta', color: '#c9573a', ok: (d) => d.papis.tio > 0 && d.papis.tia > 0 },
   { id: 'genet', nom: 'Bona genet', com: 'Acaba el concurs de salts', color: '#a8683a', ok: (d) => !!d.stars.salts },
-  { id: 'marinera', nom: 'Marinera', com: 'Tots els jocs al mar de Calonge', color: '#2bb3c9', ok: (d) => ['aneguets', 'rem', 'dofins'].every((k) => !!d.stars[k]) },
+  { id: 'marinera', nom: 'Marinera', com: 'Tots els teus jocs al mar de Calonge', color: '#2bb3c9', ok: totes('aneguets', 'rem', 'dofins') },
   { id: 'golf', nom: 'Bon cop', com: 'Acaba el minigolf del mar', color: '#52c46a', ok: (d) => !!d.stars.minigolf },
-  { id: 'taula', nom: 'Reina dels jocs', com: 'Fitxes, memory, acudits i llibre de buscar', color: '#ff7a4a', ok: (d) => ['fitxes', 'memory', 'acudits', 'busca'].every((k) => !!d.stars[k]) },
+  { id: 'taula', nom: 'Reina dels jocs', com: 'Fitxes, memory, acudits i llibre de buscar', color: '#ff7a4a', ok: totes('fitxes', 'memory', 'acudits', 'busca') },
   { id: 'curiosa', nom: 'Curiosa', com: 'Descobreix tres secrets', color: '#b06be0', ok: (d) => d.secrets.length >= 3 },
   { id: 'exploradora', nom: 'Gran exploradora', com: 'Descobreix tots els secrets', color: '#ff4fa0', ok: (d) => d.secrets.length >= SECRETS.length },
   { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
@@ -40,7 +45,7 @@ export function noves(d: SaveData, g: readonly Goal[]): Insignia[] {
 }
 
 export interface Regal { id: 'estrelles' | 'bombolles' | 'colors' | 'focs'; nom: string; diu: string; need: number; color: string; x: number; z: number; rastre: boolean }
-/** Presents in front of the cabin. Sparks open them, they are never spent. */
+/** Presents in front of the cabin. All the sparks ever picked up count, also the ones already spent. */
 export const REGALS: Regal[] = [
   { id: 'estrelles', nom: 'Rastre d’estrelles', diu: 'Ara deixes un rastre d’estrelles quan corres!', need: 30, color: '#ffc933', x: -42.4, z: -54.4, rastre: true },
   { id: 'bombolles', nom: 'Màquina de bombolles', diu: 'Ara hi ha moltes més bombolles de sabó!', need: 80, color: '#49c3dc', x: -40.4, z: -54.1, rastre: false },

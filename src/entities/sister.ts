@@ -33,6 +33,11 @@ export class SisterView {
   private readonly eyes: THREE.Object3D[] = [];
   private readonly soft: { o: THREE.Object3D; side: number; x: number; z: number; vx: number; vz: number }[] = [];
   private readonly hat: THREE.Object3D | null;
+  /** woolly hat of the snow suit */
+  private readonly gorra: THREE.Object3D | null;
+  /** clothes of the dressing room: what is on, and its model */
+  private readonly roba: Record<'cap' | 'cara' | 'esquena', { k: string; o: THREE.Object3D | null }> = { cap: { k: '', o: null }, cara: { k: '', o: null }, esquena: { k: '', o: null } };
+  private vol = 0;
   private readonly hatPos = new THREE.Vector3();
   private readonly outfits = {} as Record<Outfit, THREE.BufferGeometry>;
   private readonly simple = {} as Record<Outfit, THREE.BufferGeometry>;
@@ -105,6 +110,7 @@ export class SisterView {
     this.eyes = [get('eyeL'), get('eyeR')];
     this.hat = sis === 'mir' ? get('hat') : null;
     if (this.hat) this.hatPos.copy(this.hat.position);
+    this.gorra = this.body.getObjectByName(`${sis}_gorra__n`) ?? null;
 
     for (const j of JOINTS) this.rest.set(this.n[j], this.n[j].position.clone());
     for (const s of sis === 'mar' ? ['tailL', 'tailR', 'melena'] : sis === 'mir' ? ['hairB', 'cua'] : sis === 'mam' ? ['melena'] : []) this.soft.push({ o: get(s), side: s === 'tailL' ? 1 : s === 'tailR' ? -1 : 0, x: 0, z: 0, vx: 0, vz: 0 });
@@ -148,6 +154,7 @@ export class SisterView {
   private skin(mat: THREE.Material) {
     const bones: THREE.Object3D[] = [this.body, ...JOINTS.map((j) => this.n[j]), ...this.eyes, ...this.soft.map((h) => h.o)];
     if (this.hat) bones.push(this.hat);
+    if (this.gorra) bones.push(this.gorra);
     const parts: { g: THREE.BufferGeometry; wear: string }[] = [];
     const drop: THREE.Object3D[] = [];
     this.body.traverse((o) => {
@@ -272,8 +279,35 @@ export class SisterView {
 
   dress(o: Outfit) {
     this.worn = o;
+    this.ajusta();
     this.mesh.geometry = this.outfits[o];
     this.shade.geometry = this.simple[o];
+  }
+
+  /** Hats, glasses, cape and wings over whatever she wears. The model is asked for only when it changes. */
+  guarneix(q: { cap: string; cara: string; esquena: string }, make: (k: string) => THREE.Object3D) {
+    for (const l of ['cap', 'cara', 'esquena'] as const) {
+      const r = this.roba[l];
+      if (r.k === q[l]) continue;
+      r.o?.removeFromParent();
+      r.k = q[l];
+      r.o = r.k ? make(r.k) : null;
+      if (!r.o) continue;
+      (l === 'esquena' ? this.n.torso : this.n.head).add(r.o);
+    }
+    this.ajusta();
+  }
+  /** Cape and wings go over the backpack, and close to the back when there is none. */
+  private ajusta() {
+    const { k, o } = this.roba.esquena;
+    if (!o) return;
+    const mar = this.sis === 'mar';
+    const motxilla = this.worn === 'a' || this.worn === 'm';
+    // with her hair down the wings go lower and lean back
+    const baix = (mar ? this.worn === 'a' : !motxilla) && k !== 'capa';
+    o.position.set(0, (mar ? 0.225 : 0.315) - (baix ? 0.085 : 0), (mar ? -0.012 : 0) - (baix ? 0.04 : 0));
+    o.rotation.x = k === 'capa' ? 0 : baix ? -0.3 : -0.12;
+    o.scale.set(mar ? 0.8 : 1, mar ? 0.8 : 1, motxilla ? (mar ? 0.96 : 1) : 0.58);
   }
 
   bump(power: number) {
@@ -625,8 +659,21 @@ export class SisterView {
       const g = this.glide;
       this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
       // with the adventure outfit or the woolly hat, the straw one only comes out of the backpack to glide
-      this.hat.scale.setScalar(this.worn === 'a' || this.worn === 'n' ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
+      this.hat.scale.setScalar(this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
+    }
+    this.gorra?.scale.setScalar(this.roba.cap.o ? 0.001 : 1);
+    const darrere = this.roba.esquena;
+    if (darrere.o) {
+      const air = b.grounded ? 0 : 1;
+      if (darrere.k === 'capa') {
+        // the faster she goes, the more it flies
+        this.vol += ((this.seat ? 0.1 : sp * 0.55 + air * 0.25) - this.vol) * damp(7, dt);
+        darrere.o.rotation.x = this.vol + Math.sin(t * 7) * 0.05 * (sp + air);
+      } else {
+        this.vol += dt * (3 + (sp + air) * 9);
+        darrere.o.scale.x = (mar ? 0.8 : 1) * (0.86 + Math.sin(this.vol) * 0.14);
+      }
     }
     const bub = this.bubble;
     if (bub) {

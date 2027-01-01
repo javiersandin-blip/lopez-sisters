@@ -4,6 +4,7 @@ import { shuffle, hyp } from '../engine/math.ts';
 import type { Solid } from '../engine/physics.ts';
 import { Fx } from '../engine/fx.ts';
 import { paint } from '../engine/materials.ts';
+import type { Sis } from './control.ts';
 import type { Goal } from '../worlds/layout.ts';
 import type { Point } from './pilot.ts';
 import type { Game } from './game.ts';
@@ -18,7 +19,9 @@ export abstract class Challenge<G extends Goal = Goal> {
   protected readonly game: Game;
   readonly group = new THREE.Group();
   readonly beam: THREE.Mesh;
-  private star: THREE.Object3D | null = null;
+  protected star: THREE.Object3D | null = null;
+  /** false just after changing sister: being next to her sister's star is not winning it */
+  private venint = true;
   private starAt = new THREE.Vector3();
   private starT = 0;
   done = false;
@@ -54,6 +57,7 @@ export abstract class Challenge<G extends Goal = Goal> {
     this.star.position.set(at.x, at.y, at.z);
     this.starAt.set(at.x, at.y, at.z);
     this.starT = 0;
+    this.venint = true;
     this.group.add(this.star);
     if (this.game.playing) {
       this.game.fx.burst(at.x, at.y, at.z, { n: 18, color: ['#ffe27a', '#ffffff'], kind: 1, size: 0.22, speed: 3, up: 3 });
@@ -65,6 +69,25 @@ export abstract class Challenge<G extends Goal = Goal> {
     this.beam.visible = false;
     if (this.star) this.star.visible = false;
   }
+  /** Not won yet by the one who plays now: everything ready again. */
+  protected undone() {
+    this.done = false;
+    if (this.star) this.group.remove(this.star);
+    this.star = null;
+  }
+  /** Who the star is for: for the games of both, each one wins her own. */
+  get qui(): Sis {
+    return this.g.who === 'tots' ? this.game.active : this.g.who;
+  }
+  sync() {
+    const si = !!this.game.save.de(this.qui).stars[this.g.id];
+    if (si === this.done) return;
+    if (si) this.markDone();
+    else {
+      this.undone();
+      this.venint = false;
+    }
+  }
   update(dt: number) {
     if (this.star && !this.done) {
       this.starT += dt;
@@ -73,7 +96,9 @@ export abstract class Challenge<G extends Goal = Goal> {
       s.rotation.y = Math.sin(this.starT * 1.3) * 0.9 + this.game.cam.yaw;
       s.scale.setScalar(Math.min(1, this.starT * 3));
       const b = this.game.me.body;
-      if (hyp(b.x - this.starAt.x, b.z - this.starAt.z) < 1.25 && b.y < this.starAt.y + 0.9 && b.y + b.h > this.starAt.y - 0.9) this.game.award(this, 'si');
+      const d = hyp(b.x - this.starAt.x, b.z - this.starAt.z);
+      if (d > 2.5) this.venint = true;
+      if (this.venint && d < 1.25 && b.y < this.starAt.y + 0.9 && b.y + b.h > this.starAt.y - 0.9) this.game.award(this, 'si');
     }
     if (!this.done) {
       const d = hyp(this.game.me.body.x - this.g.at.x, this.game.me.body.z - this.g.at.z);
@@ -93,10 +118,18 @@ class Punt extends Challenge<Of<'punt'>> {
     super(game, g);
     this.drop(g.at);
   }
+  protected override undone() {
+    this.done = false;
+    this.star!.visible = true;
+  }
 }
 
 class Monedes extends Challenge<Of<'monedes'>> {
   got = 0;
+  protected override undone() {
+    super.undone();
+    this.got = 0;
+  }
   coin() {
     if (this.done) return;
     this.got++;
@@ -730,6 +763,13 @@ export class Flors extends Challenge<Of<'flors'>> {
       (f.o.children[1] as THREE.Mesh).visible = true;
     }
   }
+  protected override undone() {
+    super.undone();
+    for (const f of this.items) {
+      f.on = false;
+      (f.o.children[1] as THREE.Mesh).visible = false;
+    }
+  }
   override tick(dt: number) {
     for (const f of this.items) {
       f.k += ((f.on ? 1 : 0) - f.k) * Math.min(1, dt * 6);
@@ -769,6 +809,12 @@ class Germanes extends Challenge<Of<'germanes'>> {
   override markDone() {
     super.markDone();
     this.cage.visible = this.star0.visible = false;
+  }
+  protected override undone() {
+    super.undone();
+    this.k = 0;
+    this.cage.position.y = this.g.at.y;
+    this.cage.visible = this.star0.visible = true;
   }
   override tick(dt: number) {
     const { game, g } = this;

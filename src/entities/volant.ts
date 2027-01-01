@@ -490,7 +490,7 @@ export class Volta extends Challenge<GK> {
     }
     const { copa } = g.karts;
     if (copa) for (const q of c.list) copa.punts[q.who] = (copa.punts[q.who] ?? 0) + PUNTS[q.place]!;
-    d.coins += c.coin;
+    g.save.guanya(c.coin);
     g.ui.map(null, null, WHO_COLOR);
     g.audio.fast = false;
     if (this.o.mode === 'crono') {

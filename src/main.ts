@@ -6,6 +6,7 @@ import { Input } from './engine/input.ts';
 import { Save } from './engine/save.ts';
 import { RETRATS } from './entities/lamina.ts';
 import { Game } from './entities/game.ts';
+import { model, PECES } from './entities/botiga.ts';
 import { UI } from './ui/ui.ts';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -39,7 +40,7 @@ async function boot() {
   ui.goals = game.layout.goals;
   ui.friends = game.layout.friends;
   ui.pics = game.portraits([
-    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap', 'uni_cap', 'tio', 'balena', ...RETRATS]),
+    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap', 'uni_cap', 'tio', 'balena', ...RETRATS, ...PECES.filter((p) => p.lloc !== 'rastre').map(model)]),
   ]);
   progress(0.92);
   await nextFrame();
@@ -49,7 +50,7 @@ async function boot() {
     start: (s) => game.start(s),
     pause: (p) => game.setPaused(p),
     home: () => location.reload(),
-    track: (id) => game.guide(id),
+    track: (id, sis) => game.guide(id, sis),
     cancelRace: () => game.race?.abort(),
     setting: (k) => {
       save.write();
@@ -61,13 +62,21 @@ async function boot() {
       if (k === 'control') input.force(fixed());
       if (k === 'estalvi') game.quality.saving = v.estalvi;
     },
-    trail: (id) => game.trail(id),
+    emprova: (p) => game.emprova(p),
+    vesteix: () => {
+      save.write();
+      game.guarneix();
+      game.refreshHud();
+      Object.assign(ui.pics, game.retrats());
+      ui.cares();
+    },
     races: () => game.openRaces(),
     map: () => game.openMap(),
     reset: () => {
       save.reset();
       location.reload();
     },
+    reload: () => location.reload(),
   };
   input.force(fixed());
   ui.sister(save.data.sis);
@@ -127,6 +136,8 @@ async function boot() {
   progress(1);
   game.renderer.setAnimationLoop(loop);
   ui.title();
+  save.onFalla = () => ui.toast('No es pot desar la partida: falta espai al dispositiu', 6000);
+  if (save.recuperada) ui.toast('La partida estava malmesa. Hem recuperat l’última còpia', 5000);
   load.classList.add('fora');
   setTimeout(() => load.remove(), 500);
 

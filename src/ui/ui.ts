@@ -3,7 +3,10 @@ import { shuffle, hyp } from '../engine/math.ts';
 import type { Input } from '../engine/input.ts';
 import type { Save, Settings } from '../engine/save.ts';
 import type { Audio } from '../audio/audio.ts';
-import { INSIGNIES, REGALS } from '../entities/premis.ts';
+import { INSIGNIES, REGALS, seves } from '../entities/premis.ts';
+import { PECES, posa } from '../entities/botiga.ts';
+import { desaCopia, diu, obreCopia } from './copies.ts';
+import { vestidor, type VestidorHooks } from './vestidor.ts';
 import { MODELS, type Model, type Opcions } from '../entities/kart.ts';
 import type { Goal, Parada } from '../worlds/layout.ts';
 import { GRUPS, type Grup } from '../worlds/arribada.ts';
@@ -14,15 +17,16 @@ import type { Opcio, Pregunta } from './preguntes.ts';
 
 type Sis = 'mar' | 'mir';
 type Medal = 'or' | 'plata' | 'bronze' | 'si';
-export interface Hooks {
+export interface Hooks extends VestidorHooks {
   start(s: Sis): void;
   pause(on: boolean): void;
   home(): void;
-  track(id: string): void;
+  track(id: string, sis: Sis): void;
   cancelRace(): void;
   setting(k: keyof Settings): void;
   reset(): void;
-  trail(id: string): void;
+  /** start again with the game that has just been opened */
+  reload(): void;
   races(): void;
   map(): void;
 }
@@ -97,7 +101,7 @@ export class UI {
       <div id="hud" hidden>
         <div class="comptes" aria-live="off">
           <span class="pill" title="Estrelles">${ic('estrella')}<b id="nE">0</b><small id="nEt"></small></span>
-          <span class="pill" title="Llumetes">${ic('llumeta')}<b id="nL">0</b></span>
+          <button class="pill" id="bVest" aria-label="Llumetes: obre el vestidor">${ic('llumeta')}<b id="nL">0</b></button>
           <span class="pill" title="Amics">${ic('amic')}<b id="nA">0</b><small id="nAt"></small></span>
         </div>
         <div class="guia" hidden></div>
@@ -137,6 +141,11 @@ export class UI {
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey) this.openMap();
     });
+    q('#bVest').onclick = () => {
+      this.click();
+      this.hooks.pause(true);
+      this.vestidor(() => this.resume());
+    };
     q('#bAlbum').onclick = () => {
       this.click();
       this.hooks.pause(true);
@@ -243,11 +252,15 @@ export class UI {
     this.root.querySelector('#nEt')!.textContent = `/${nStars}`;
     this.root.querySelector('#nAt')!.textContent = `/${nFriends}`;
   }
+  /** The face on the button that changes sister. */
+  cares() {
+    const o = this.save.data.sis === 'mar' ? 'mir' : 'mar';
+    if (this.pics[o]) this.swap.querySelector('img')!.src = this.pics[o]!;
+  }
   sister(s: Sis) {
     document.body.dataset.sis = s;
     const o = s === 'mar' ? 'mir' : 'mar';
-    const im = this.swap.querySelector('img')!;
-    if (this.pics[o]) im.src = this.pics[o]!;
+    this.cares();
     this.swap.setAttribute('aria-label', `Canvia a la ${QUI[o]}`);
     if (this.inGame) this.toast(`Ara ets la ${QUI[s]}`, 1300);
   }
@@ -416,7 +429,7 @@ export class UI {
     this.inGame = false;
     this.hud.hidden = true;
     document.body.classList.add('portada');
-    const cont = this.save.nStars > 0 || this.save.data.coins > 0;
+    const cont = this.save.comencada;
     const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone;
     this.open(
       'titol',
@@ -434,14 +447,20 @@ export class UI {
   }
 
   choose() {
+    // once there is something to tell, the card tells what each one has done
+    const fets = (s: Sis, res: string) => {
+      const d = this.save.de(s);
+      const n = Object.keys(d.stars).length;
+      return n || d.total ? `<span class="fets">${ic('estrella')}<b>${n}</b>${ic('llumeta')}<b>${d.coins}</b></span>` : `<span>${res}</span>`;
+    };
     this.open(
       'tria',
       `<h2>Amb qui vols començar?</h2>
        <div class="cartes">
-         <button class="carta mar" data-s="mar"><img src="${this.pics.marCos ?? ''}" alt=""><b>Martina</b><span>Flota amb la bombolla i atrapa llumetes amb la seva llum.</span></button>
-         <button class="carta mir" data-s="mir"><img src="${this.pics.mirCos ?? ''}" alt=""><b>Mireia</b><span>Fa doble salt, plana amb el barret i llança el ganxo.</span></button>
+         <button class="carta mar" data-s="mar"><img src="${this.pics.marCos ?? ''}" alt=""><b>Martina</b>${fets('mar', 'Flota amb la bombolla i atrapa llumetes amb la seva llum.')}</button>
+         <button class="carta mir" data-s="mir"><img src="${this.pics.mirCos ?? ''}" alt=""><b>Mireia</b>${fets('mir', 'Fa doble salt, plana amb el barret i llança el ganxo.')}</button>
        </div>
-       <p class="nota">Pots canviar de germana quan vulguis. L’altra sempre t’acompanya.</p>
+       <p class="nota">Cada germana té les seves estrelles i llumetes. Pots canviar quan vulguis.</p>
        <button class="torna" data-back>${ic('enrere')}Torna</button>`,
       () => this.title(),
     );
@@ -472,6 +491,7 @@ export class UI {
         <button class="pr" data-back data-focus>${ic('joc')}Continua</button>
         <button class="sec" id="mo">${ic('mapa')}Mapa del món</button>
         <button class="sec" id="al">${ic('album')}Àlbum d’estrelles</button>
+        <button class="sec" id="ve">${ic('vestit')}Vestidor</button>
         <button class="sec" id="ka">${ic('kart')}Carreres de karts</button>
         <button class="sec" id="co">${ic('teclat')}Com es juga</button>
         <button class="sec" id="aj">${ic('ajustos')}Ajustos</button>
@@ -480,6 +500,7 @@ export class UI {
       () => this.resume(),
     );
     this.on('#al', () => this.album(() => this.pause()));
+    this.on('#ve', () => this.vestidor(() => this.pause()));
     this.on('#mo', () => this.hooks.map());
     this.on('#ka', () => this.hooks.races());
     this.on('#co', () => this.controls(() => this.pause()));
@@ -487,55 +508,66 @@ export class UI {
     this.on('#in', () => { this.hooks.home(); });
   }
 
-  album(back: () => void) {
-    const st = this.save.data.stars;
+  private vestidor(back: () => void) {
+    vestidor(this, this.save, this.hooks, back);
+  }
+
+  album(back: () => void, sis: Sis = this.save.data.sis) {
+    const d = this.save.de(sis);
+    const st = d.stars;
+    const meves = seves(this.goals, sis);
     const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'illes'];
     const card = (g: Goal) => {
       const m = st[g.id];
-      const best = this.save.data.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
+      const best = d.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
       return `<li class="${m ? `feta ${m}` : ''}">${ic('estrella')}<div><b>${g.nom}</b><span class="qui" style="--c:${COLOR[g.who]}">${QUI[g.who]}</span>
         <p>${m ? (best ? `${g.kind === 'kart' ? 'Millor volta' : 'Millor temps'}: ${temps(best)} segons` : 'Aconseguida!') : g.pista}</p></div>
         <button class="mini txt" data-g="${g.id}">${m ? 'Torna-hi' : 'Guia’m'}</button></li>`;
     };
     this.open(
       'album',
-      `<div class="full gran"><header><h2>Àlbum</h2><p>${this.save.nStars} de ${this.goals.length} estrelles</p><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
+      `<div class="full gran"><header><h2>Àlbum</h2><div class="seg nenes" role="group" aria-label="De qui">${(['mar', 'mir'] as const).map((s) => `<button data-s="${s}" aria-pressed="${s === sis}"><img src="${this.pics[s] ?? ''}" alt="">${QUI[s]}</button>`).join('')}</div><p>${meves.filter((g) => st[g.id]).length} de ${meves.length} estrelles<small>Entre les dues, ${this.save.nStars} de ${this.goals.length}</small></p><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
        <div class="cos">${zones.map((z) => {
-         const gs = this.goals.filter((g) => g.zone === z);
+         const gs = meves.filter((g) => g.zone === z);
          return `<section><h3>${ZONA[z]} <small>${gs.filter((g) => st[g.id]).length} de ${gs.length}</small></h3><ul>${gs.map(card).join('')}</ul></section>`;
        }).join('')}
-       <section><h3>Amics de viatge <small>${this.save.data.friends.length} de ${this.friends.length}</small></h3><div class="amics">${this.friends.map((f) => {
-         const ok = this.save.data.friends.includes(f.id);
+       <section><h3>Amics de viatge <small>${d.friends.length} de ${this.friends.length}, de totes dues</small></h3><div class="amics">${this.friends.map((f) => {
+         const ok = d.friends.includes(f.id);
          return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[f.id] ?? ''}" alt=""><figcaption>${ok ? f.nom : 'Per trobar'}</figcaption></figure>`;
        }).join('')}</div></section>
        <section><h3>Visites <small>jocs i tresors</small></h3><div class="amics">${([['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta'], ['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
-         const d = this.save.data;
          const n = k === 'gatet' || k === 'gosset' ? d.mascotes[k] : d.papis[k];
          return `<figure class="${n ? 'ok' : ''}"><img src="${this.pics[k] ?? this.pics[`${k}_cap`] ?? ''}" alt=""><figcaption>${n ? `${nom} · ${n}` : 'Vindrà de visita'}</figcaption></figure>`;
        }).join('')}</div></section>
-       <section><h3>Secrets <small>${this.save.data.secrets.length} de ${SECRETS.length}: explora per trobar-los</small></h3><div class="amics">${SECRETS.map((q) => {
-         const ok = this.save.data.secrets.includes(q.id);
+       <section><h3>Secrets <small>${d.secrets.length} de ${SECRETS.length}: explora per trobar-los</small></h3><div class="amics">${SECRETS.map((q) => {
+         const ok = d.secrets.includes(q.id);
          return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[q.pic] ?? ''}" alt=""><figcaption>${ok ? q.nom : 'Què deu ser?'}</figcaption></figure>`;
        }).join('')}</div></section>
-       <section><h3>Insígnies <small>${this.save.data.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {
-         const ok = this.save.data.insignies.includes(b.id);
+       <section><h3>Insígnies <small>${d.insignies.length} de ${INSIGNIES.length}</small></h3><div class="insignies">${INSIGNIES.map((b) => {
+         const ok = d.insignies.includes(b.id);
          return `<figure class="${ok ? 'ok' : ''}" style="--c:${b.color}"><span>${ic('estrella')}</span><figcaption><b>${b.nom}</b>${b.com}</figcaption></figure>`;
        }).join('')}</div></section>
-       <section><h3>Regals de la cabana <small>${this.save.data.regals.length} de ${REGALS.length}</small></h3><div class="insignies">${REGALS.map((r) => {
-         const ok = this.save.data.regals.includes(r.id);
-         const on = this.save.data.rastre === r.id;
-         return `<figure class="${ok ? 'ok' : ''}" style="--c:${r.color}"><span>${ic('regal')}</span><figcaption><b>${r.nom}</b>${ok ? 'Ja el tens!' : this.save.data.coins >= r.need ? 'Ja el pots obrir a la cabana' : `Amb ${r.need} llumetes`}</figcaption>${ok && r.rastre ? `<button class="mini txt" data-r="${r.id}" aria-pressed="${on}">${on ? 'Treu-lo' : 'Posa’l'}</button>` : ''}</figure>`;
+       <section><h3>Regals de la cabana <small>${d.regals.length} de ${REGALS.length}</small></h3><div class="insignies">${REGALS.map((r) => {
+         const ok = d.regals.includes(r.id);
+         const on = d.rastre === r.id;
+         return `<figure class="${ok ? 'ok' : ''}" style="--c:${r.color}"><span>${ic('regal')}</span><figcaption><b>${r.nom}</b>${ok ? 'Ja el tens!' : d.total >= r.need ? 'Ja el pots obrir a la cabana' : `Quan n’hagi recollit ${r.need} llumetes. En porta ${d.total}`}</figcaption>${ok && r.rastre ? `<button class="mini txt" data-r="${r.id}" aria-pressed="${on}">${on ? 'Treu-lo' : 'Posa’l'}</button>` : ''}</figure>`;
        }).join('')}</div></section></div></div>`,
       back,
     );
-    this.on('[data-r]', (el) => {
-      this.hooks.trail(el.dataset.r!);
-      const y = (this.panel.querySelector('.cos') as HTMLElement).scrollTop;
-      this.album(back);
+    // the same page with other things in it: it does not come in again
+    const canvia = (s: Sis, y = 0) => {
+      this.album(back, s);
+      (this.panel.querySelector('.full') as HTMLElement).style.animation = 'none';
       (this.panel.querySelector('.cos') as HTMLElement).scrollTop = y;
+    };
+    this.on('[data-s]', (el) => canvia(el.dataset.s as Sis));
+    this.on('[data-r]', (el) => {
+      posa(d, PECES.find((p) => p.regal && p.id === el.dataset.r)!);
+      this.hooks.vesteix();
+      canvia(sis, (this.panel.querySelector('.cos') as HTMLElement).scrollTop);
     });
     this.on('[data-g]', (el) => {
-      this.hooks.track(el.dataset.g!);
+      this.hooks.track(el.dataset.g!, sis);
       this.resume();
     });
   }
@@ -554,6 +586,8 @@ export class UI {
 
   settings(back: () => void) {
     const s = this.save.data.set;
+    const { abans } = this.save;
+    const torna = () => this.settings(back);
     const sw = (k: keyof Settings, t: string, sub = '') => `<label class="fila"><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" role="switch" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     this.open(
       'ajustos',
@@ -566,7 +600,9 @@ export class UI {
         ${sw('fletxes', 'Fletxes a terra', 'Mostren el camí fins a la pròxima estrella')}
         ${sw('tranquil', 'Mode tranquil', 'La càmera es mou menys')}
         ${sw('estalvi', 'Estalvi de bateria', '30 imatges per segon: la bateria dura més')}
-        <div class="fila"><span><b>Partida</b><small>La partida es guarda només en aquest dispositiu</small></span><button class="mini txt perill" id="esb">Esborra-la</button></div>
+        <div class="fila"><span><b>Còpia de la partida</b><small>Un fitxer per guardar-la o passar-la a un altre dispositiu</small></span><span class="dos"><button class="mini txt" id="desa">Desa</button><button class="mini txt" id="obre">Obre</button></span></div>
+        ${abans ? `<div class="fila"><span><b>Partida d’abans</b><small>${diu(abans)}</small></span><button class="mini txt" id="rec">Recupera-la</button></div>` : ''}
+        <div class="fila"><span><b>Partida</b><small>Es guarda sola, només en aquest dispositiu</small></span><button class="mini txt perill" id="esb">Esborra-la</button></div>
       </div></div>`,
       back,
     );
@@ -595,12 +631,20 @@ export class UI {
       this.hooks.setting('control');
     });
     this.on('#esb', () =>
-      this.confirm('Vols esborrar la partida?', 'Es perdran totes les estrelles, les llumetes i els amics. No es pot desfer.', 'Esborra-la', () => this.hooks.reset(), () => this.settings(back)),
+      this.confirm('Vols esborrar la partida?', 'Les dues germanes tornaran a començar sense estrelles, llumetes ni amics. Si us en penediu, la podreu recuperar des d’Ajustos.', 'Esborra-la', () => this.hooks.reset(), torna, true),
+    );
+    this.on('#desa', () => void desaCopia(this.save, this));
+    this.on('#obre', () => obreCopia(this.save, this, torna, () => this.hooks.reload()));
+    this.on('#rec', () =>
+      this.confirm('Vols recuperar la partida d’abans?', `${diu(abans!)}. La d’ara quedarà guardada en el seu lloc.`, 'Recupera-la', () => {
+        this.save.desfes();
+        this.hooks.reload();
+      }, torna),
     );
   }
 
-  private confirm(t: string, sub: string, yes: string, ok: () => void, no: () => void) {
-    this.open('pausa', `<div class="full"><h2>${t}</h2><p class="nota">${sub}</p><div class="menu"><button class="pr" data-back data-focus>No, torna enrere</button><button class="sec perill" id="ok">${yes}</button></div></div>`, no);
+  confirm(t: string, sub: string, yes: string, ok: () => void, no: () => void, perill = false) {
+    this.open('confirma', `<div class="full"><h2>${t}</h2><p class="nota">${sub}</p><div class="menu"><button class="pr" data-back data-focus>No, torna enrere</button><button class="sec ${perill ? 'perill' : ''}" id="ok">${yes}</button></div></div>`, no);
     this.on('#ok', ok);
   }
 
@@ -613,7 +657,7 @@ export class UI {
          <li>${ic('mes')}<span>Tria <b>Afegir a la pantalla d’inici</b> i després <b>Afegir</b>.</span></li>
          <li>${ic('joc')}<span>Obre el joc des de la icona nova. Es veu a pantalla completa i també funciona <b>sense internet</b>.</span></li>
        </ol>
-       <p class="nota">La partida de la icona i la de Safari són diferents. Instal·la’l abans de començar a jugar.</p></div>`,
+       <p class="nota">La partida de la icona i la de Safari són diferents. Si ja has jugat, desa’n una còpia a Ajustos i obre-la des de la icona.</p></div>`,
       back,
     );
   }

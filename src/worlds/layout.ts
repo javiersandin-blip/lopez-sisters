@@ -188,7 +188,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   });
   L.goals.push({
     id: 'arc', kind: 'arc', need: 15, nom: 'El gran arc', zone: 'placa', who: 'tots',
-    pista: 'Aconsegueix 15 estrelles i obre la gran festa', at: P(0, 4, -8.5), route: [],
+    pista: 'Aconseguiu 15 estrelles entre les dues i obriu la gran festa', at: P(0, 4, -8.5), route: [],
   });
 
   // surprise blocks, and a way through the air with a short cut for double jumps

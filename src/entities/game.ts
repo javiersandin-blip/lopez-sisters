@@ -9,7 +9,7 @@ import type { Input } from '../engine/input.ts';
 import { Quality } from '../engine/quality.ts';
 import type { Save } from '../engine/save.ts';
 import type { Audio } from '../audio/audio.ts';
-import { buildLayout, type Layout, type Parada, type Sorpresa, type Stop } from '../worlds/layout.ts';
+import { buildLayout, type Goal, type Layout, type Parada, type Sorpresa, type Stop } from '../worlds/layout.ts';
 import { updateMotions } from '../worlds/motion.ts';
 import { Sky } from '../worlds/sky.ts';
 import { Terrain, zoneAt, type Zone } from '../worlds/terrain.ts';
@@ -30,7 +30,8 @@ import { Cavalls } from './cavalls.ts';
 import { CavallView } from './cavallview.ts';
 import { Papis, type FetPapis, type Papi, type Qui } from './papis.ts';
 import { abraca, frase, JOC, premi } from './visites.ts';
-import { noves, REGALS, type Regal } from './premis.ts';
+import { noves, REGALS, seves, type Regal } from './premis.ts';
+import { clau, type Peca } from './botiga.ts';
 import { Karts, Volta } from './volant.ts';
 import { AlMar, CastellSorra, Mar } from './mar.ts';
 import { Secrets } from './secrets.ts';
@@ -286,10 +287,11 @@ export class Game {
     this.modes = [this.neu, this.mar];
     this.challenges = this.layout.goals.map((g) => (g.kind === 'kart' ? new Volta(this, g) : g.kind === 'baixada' ? new Davallada(this, g) : g.kind === 'ninot' ? new NinotNeu(this, g) : g.kind === 'boles' ? new Boles(this, g) : g.kind === 'aigua' ? new AlMar(this, g) : g.kind === 'torres' ? new CastellSorra(this, g) : g.kind === 'golf' ? new Minigolf(this, g) : g.kind === 'taula' ? new Taula(this, g) : makeChallenge(this, g)));
     this.modes.push(...this.challenges.filter((c) => c instanceof Minigolf));
-    for (const c of this.challenges) if (this.save.data.stars[c.g.id]) c.markDone();
     this.nav = new Nav(this.layout, this.terrain, this.world);
     this.blocs = this.layout.blocs.map((q) => ({ s: q.solid, que: q.que, full: true, k: 0 }));
     this.active = this.save.data.sis;
+    for (const c of this.challenges) c.sync();
+    this.guarneix();
     this.soap.amount = this.save.data.regals.includes('bombolles') ? 28 : 12;
     this.quality.saving = this.save.data.set.estalvi;
     this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...QUI.flatMap((q) => this.papiViews[q].geometries)], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
@@ -321,8 +323,12 @@ export class Game {
     this.fx.uScale.value = this.renderer.domElement.height / (2 * Math.tan((c.fov * Math.PI) / 360));
   }
 
+  /** Faces and whole bodies again, after changing clothes. */
+  retrats(que: readonly ('' | 'Cos')[] = ['', 'Cos'], qui: readonly Sis[] = ['mar', 'mir'], size = 192, gir = 0.32) {
+    return this.portraits([], size, qui, que, gir);
+  }
   /** Small pictures of the real models for the interface. */
-  portraits(names: string[], size = 192): Record<string, string> {
+  portraits(names: string[], size = 192, qui: readonly Sis[] = ['mar', 'mir'], que: readonly ('' | 'Cos')[] = ['', 'Cos'], gir = 0.32): Record<string, string> {
     const r = this.renderer;
     const out: Record<string, string> = {};
     const s = new THREE.Scene();
@@ -349,20 +355,27 @@ export class Game {
       out[key] = r.domElement.toDataURL('image/png');
       s.remove(o);
     };
-    for (const k of ['mar', 'mir'] as const) {
+    for (const k of qui) {
       const v = this.views[k];
       const parent = v.root.parent;
+      const lloc = v.root.position.clone();
+      const yaw = v.root.rotation.y;
       v.update(this.movers[k], 0.001);
       v.root.position.set(0, 0, 0);
       v.root.rotation.y = 0;
       v.root.updateMatrixWorld(true);
       const y = k === 'mar' ? 0.84 : 1.175;
-      shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, k === 'mar' ? 0.98 : 1.0);
+      // room for the hats
+      const alt = this.save.de(k).posat.cap ? 0.1 : 0;
+      if (que.includes('')) shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2 + alt, 0.2)), 0.25, 0.08, k === 'mar' ? 0.98 : 1.0);
       const full = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.2), new THREE.Vector3(0.3, k === 'mar' ? 1.12 : 1.47, 0.2));
-      shot(v.root, `${k}Cos`, full, 0.32, 0.1, 0.98);
+      if (size > 200) full.max.y += 0.24;
+      if (que.includes('Cos')) shot(v.root, `${k}Cos`, full, gir, 0.1, 0.98);
+      v.root.position.copy(lloc);
+      v.root.rotation.y = yaw;
       parent?.add(v.root);
     }
-    for (const p of this.visites) for (const q of [p.ell, p.ella]) {
+    if (names.length) for (const p of this.visites) for (const q of [p.ell, p.ella]) {
       const k = q.qui;
       const v = this.papiViews[k];
       const parent = v.root.parent;
@@ -394,7 +407,7 @@ export class Game {
   // ------------------------------------------------------------------ flow
   start(sis: Sis) {
     this.active = sis;
-    this.save.data.sis = sis;
+    this.canviaNena();
     this.save.write();
     this.playing = true;
     this.paused = false;
@@ -450,7 +463,7 @@ export class Game {
     if (this.flights.some((f) => f.m === this.me || f.m === this.pal)) this.finishFlights();
     if (this.me.hook) return;
     this.active = other(this.active);
-    this.save.data.sis = this.active;
+    this.canviaNena();
     this.crumbs = [];
     this.palStuck = 0;
     this.me.frozen = false;
@@ -465,12 +478,33 @@ export class Game {
     if (!t || t.done || (t.g.who !== 'tots' && t.g.who !== this.active)) this.autoTrack();
   }
 
+  /** Each sister has her own stars and sparks: the world shows what the one who plays has done. */
+  private canviaNena() {
+    this.save.data.sis = this.active;
+    for (const c of this.challenges) c.sync();
+    this.soap.amount = this.save.data.regals.includes('bombolles') ? 28 : 12;
+    this.refreshHud();
+  }
+  /** What they have bought and wear. */
+  guarneix() {
+    for (const s of ['mar', 'mir'] as const) this.views[s].guarneix(this.save.de(s).posat, (k) => this.view.mesh(`v_${k}`));
+  }
+  /** Her picture with something on that may not be hers yet. Null: as she is. */
+  emprova(p: Peca | null): string {
+    const s = this.active;
+    const posat = { ...this.save.de(s).posat };
+    if (p && p.lloc !== 'rastre') posat[p.lloc] = clau(p);
+    this.views[s].guarneix(posat, (k) => this.view.mesh(`v_${k}`));
+    const o = this.retrats(['Cos'], [s], 640, p?.lloc === 'esquena' ? 2.7 : 0.32)[`${s}Cos`]!;
+    this.guarneix();
+    return o;
+  }
   /** Follow a star picked in the album, switching sister when it needs the other one. */
-  guide(id: string) {
+  guide(id: string, sis: Sis = this.active) {
     const c = this.challenges.find((q) => q.g.id === id);
     if (!c) return;
+    if ((c.g.who === 'tots' ? sis : c.g.who) !== this.active) this.swap();
     this.guided = c.done;
-    if (c.g.who !== 'tots' && c.g.who !== this.active) this.swap();
     this.tracked = id;
     this.picked = true;
   }
@@ -496,10 +530,15 @@ export class Game {
 
   award(c: Challenge, medal: 'or' | 'plata' | 'bronze' | 'si', race?: { t: number; rec: boolean }) {
     const first = !c.done;
+    const abans = this.save.nStars;
     this.ajuda.win(this.active);
     const rank = { si: 0, bronze: 1, plata: 2, or: 3 };
-    const prev = this.save.data.stars[c.g.id];
-    if (!prev || rank[medal] > rank[prev]) this.save.data.stars[c.g.id] = medal;
+    // the gate of the sisters is opened by the two of them
+    for (const s of c.g.kind === 'germanes' ? (['mar', 'mir'] as const) : [c.qui]) {
+      const { stars } = this.save.de(s);
+      const prev = stars[c.g.id];
+      if (!prev || rank[medal] > rank[prev]) stars[c.g.id] = medal;
+    }
     c.markDone();
     this.save.write();
     this.audio.play('estrella');
@@ -514,7 +553,9 @@ export class Game {
     this.refreshHud();
     this.check();
     const arc = this.challenges.find((q) => q.g.kind === 'arc')!;
-    if (first && !arc.done && this.save.nStars === (arc.g as { need: number }).need) setTimeout(() => this.say('El gran arc de la plaça s’ha obert!', 4000), 3200);
+    const { need } = arc.g as { need: number };
+    if (c.qui !== this.active) this.badgeT = Math.max(this.badgeT, 3.1);
+    if (!arc.done && abans < need && this.save.nStars >= need) setTimeout(() => this.say('El gran arc de la plaça s’ha obert!', 4000), 3200);
   }
 
   /** Lifts the camera for a moment so that the whole puzzle can be seen. */
@@ -556,7 +597,7 @@ export class Game {
   }
   /** Sparks as a present. */
   regala(n: number) {
-    this.save.data.coins += n;
+    this.save.guanya(n);
     this.save.write();
     this.refreshHud();
   }
@@ -587,7 +628,7 @@ export class Game {
     this.views.mar.mood = this.views.mir.mood = 'festa';
     this.audio.play('festa');
     if (first) {
-      this.save.data.stars[c.g.id] = 'si';
+      for (const s of ['mar', 'mir'] as const) this.save.de(s).stars[c.g.id] = 'si';
       c.markDone();
       this.save.write();
     }
@@ -640,17 +681,20 @@ export class Game {
         ...this.mapImg,
         marques: spots.map((s) => ({ id: s.id, nom: s.nom, ...aMapa(s.x, s.z), petit: !this.layout.stops.some((q) => q.id === s.id) })),
         jo: { ...aMapa(b.x, b.z), sis: this.active },
-        estrelles: this.layout.goals.map((g) => ({ ...aMapa(g.at.x, g.at.z), feta: !!this.save.data.stars[g.id] })),
+        estrelles: this.layout.goals.map((g) => ({ ...aMapa(g.at.x, g.at.z), feta: this.feta(g) })),
         jocs: this.jocs(),
       },
       (id) => this.travel(spots.find((s) => s.id === id)!),
       (id) => this.juga(id),
     );
   }
+  private feta(g: Goal) {
+    return !!this.save.de(g.who === 'tots' ? this.active : g.who).stars[g.id];
+  }
   /** Everything there is to play, for the list beside the map. */
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
-      id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: !!this.save.data.stars[g.id],
+      id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: this.feta(g),
       icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : g.kind === 'taula' ? TAULA[g.que].icon : 'tauler',
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
@@ -676,7 +720,7 @@ export class Game {
       return;
     }
     // the race from the top of the tower: first the tower has to be climbed
-    const g = id === 'vent' && !this.save.data.stars.torre ? this.challenges.find((q) => q.g.id === 'torre')!.g : c.g;
+    const g = id === 'vent' && !this.save.de('mir').stars.torre ? this.challenges.find((q) => q.g.id === 'torre')!.g : c.g;
     this.travel(alRepte(g, this.world), () => {
       if (g.who !== 'tots' && this.active !== g.who) this.swap(true);
       this.guide(g.id);
@@ -736,7 +780,8 @@ export class Game {
   }
 
   refreshHud() {
-    this.ui.counts(this.save.nStars, this.layout.goals.length, this.save.data.coins, this.saved, this.pets.length);
+    const meves = seves(this.layout.goals, this.active);
+    this.ui.counts(meves.filter((g) => this.save.data.stars[g.id]).length, meves.length, this.save.data.coins, this.saved, this.pets.length);
   }
 
   // ------------------------------------------------------------------ events
@@ -832,10 +877,10 @@ export class Game {
     const y = s.y1 + 0.5;
     this.fx.burst(s.x, y, s.z, { n: 22, color: ['#ffe27a', '#ffffff', '#ff9a2e'], kind: 1, size: 0.26, speed: 3, up: 4.5, life: 0.9, gravity: 8 });
     if (q.que === 'llumetes') {
-      this.save.data.coins += 5;
+      this.save.guanya(5);
       this.ui.toast('Cinc llumetes!', 1400);
     } else if (q.que === 'bombolles') {
-      this.save.data.coins += 2;
+      this.save.guanya(2);
       this.soap.party(s.x, y, s.z);
       this.ui.toast('Bombolles! Peta-les totes', 1600);
     } else {
@@ -1482,7 +1527,7 @@ export class Game {
       }
       if (d < 0.62) {
         c.got = true;
-        this.save.data.coins++;
+        this.save.guanya(1);
         this.streak = this.streakT > 0 ? this.streak + 1 : 0;
         this.streakT = 1.6;
         this.audio.play('llumeta', this.streak);
@@ -1642,7 +1687,7 @@ export class Game {
     this.fx.burst(x, y, z, { n: 9, color: ['#ffffff', '#bfefff', '#ffd1e8'], speed: 2.2, up: 1.4, size: 0.11, life: 0.45, gravity: 3, spread: r * 0.6 });
     this.save.data.pops++;
     if (++this.pops % 5 === 0) {
-      this.save.data.coins++;
+      this.save.guanya(1);
       this.audio.play('llumeta', 4);
       this.fx.burst(x, y, z, { n: 8, color: '#ffe27a', kind: 1, size: 0.2, speed: 2, up: 3, life: 0.7 });
       this.refreshHud();
@@ -1657,16 +1702,12 @@ export class Game {
     const r = this.toWorld(1, 0);
     return (((x - b.x) * r.x + (z - b.z) * r.z) / d) * Math.min(1, d / 4) * 0.8;
   }
-  trail(id: string) {
-    this.save.data.rastre = this.save.data.rastre === id ? '' : id;
-    this.save.write();
-  }
   private offer(q: Game['gifts'][number]): Action {
     const { r } = q;
     const d = this.save.data;
     if (!d.regals.includes(r.id)) {
-      const n = r.need - d.coins;
-      if (n > 0) return { label: `Falten ${n} llumetes`, icon: 'regal', run: () => this.say(`Aquest regal s’obre amb ${r.need} llumetes. Te’n falten ${n}`) };
+      const n = r.need - d.total;
+      if (n > 0) return { label: `Falten ${n} llumetes`, icon: 'regal', run: () => this.say(`Aquest regal s’obre quan n’has recollit ${r.need}. Te’n falten ${n}`) };
       return {
         label: 'Obre el regal', icon: 'regal', run: () => {
           d.regals.push(r.id);
@@ -1682,7 +1723,7 @@ export class Game {
     }
     if (r.id === 'focs') return { label: 'Focs artificials', icon: 'regal', run: () => { this.partyT = 7; } };
     if (r.id === 'bombolles') return { label: 'Fes bombolles', icon: 'regal', run: () => this.fx.burst(r.x, q.y + 1, r.z, { n: 24, color: ['#ffffff', '#bfefff', '#ffd1e8'], speed: 1.4, up: 3, size: 0.24, life: 1.8, gravity: -0.5, alpha: 0.7 }) };
-    return { label: d.rastre === r.id ? 'Treu el rastre' : 'Posa el rastre', icon: 'regal', run: () => { this.audio.play('regal'); this.trail(r.id); } };
+    return { label: d.rastre === r.id ? 'Treu el rastre' : 'Posa el rastre', icon: 'regal', run: () => { d.rastre = d.rastre === r.id ? '' : r.id; this.save.write(); this.audio.play('regal'); } };
   }
   private updateExtras(dt: number, t: number) {
     const m = this.me;
@@ -1692,7 +1733,7 @@ export class Game {
       q.o.visible = hyp(q.r.x - b.x, q.r.z - b.z) < 70;
       if (!q.o.visible) continue;
       const mine = this.save.data.regals.includes(q.r.id);
-      const ready = !mine && this.save.data.coins >= q.r.need;
+      const ready = !mine && this.save.data.total >= q.r.need;
       const k = ready ? Math.abs(Math.sin(t * 4 + q.r.x)) : 0;
       q.o.position.y = q.y + k * 0.22;
       q.o.scale.set(1 - k * 0.05, 1 + k * 0.07, 1 - k * 0.05);
@@ -1704,7 +1745,9 @@ export class Game {
       this.trailT = 0.055;
       const a = m.yaw;
       const o = { n: 1, color: '#ffe27a', speed: 0.3, up: 0.5, life: 0.9, gravity: 0.4, spread: 0.12 };
-      if (r === 'estrelles') this.fx.burst(b.x - Math.sin(a) * 0.3, b.y + 0.35, b.z - Math.cos(a) * 0.3, { ...o, kind: 1, size: 0.2 });
+      if (r === 'rcors') this.fx.burst(b.x - Math.sin(a) * 0.3, b.y + 0.4, b.z - Math.cos(a) * 0.3, { ...o, color: ['#ff7fb2', '#f0484e', '#ffb3cf'], kind: 3, size: 0.24, up: 0.9, gravity: 0 });
+      else if (r === 'rneu') this.fx.burst(b.x - Math.sin(a) * 0.3, b.y + 0.7, b.z - Math.cos(a) * 0.3, { ...o, n: 2, color: ['#ffffff', '#bfe6ff'], size: 0.15, spread: 0.4, up: 0.8, gravity: 1.4, life: 1.1 });
+      else if (r === 'estrelles') this.fx.burst(b.x - Math.sin(a) * 0.3, b.y + 0.35, b.z - Math.cos(a) * 0.3, { ...o, kind: 1, size: 0.2 });
       else for (let i = 0; i < 3; i++) this.fx.burst(b.x - Math.sin(a) * 0.3, b.y + 0.25 + i * 0.16, b.z - Math.cos(a) * 0.3, { ...o, color: RAINBOW[(i * 2 + (Math.floor(t * 9) % 2)) % 6]!, size: 0.24 });
     }
     // sounds that come from a place, and friends that call when somebody is near
@@ -1775,7 +1818,7 @@ export class Game {
   private readonly petPlay = () => this.mascota.juga(this.world, this.me.body, this.me.yaw, this.soap);
   /** Small sparks as a present: they go straight to the counter. */
   private tip(n: number, x: number, y: number, z: number) {
-    this.save.data.coins += n;
+    this.save.guanya(n);
     this.audio.play('llumeta', n);
     this.fx.burst(x, y + 0.5, z, { n: n * 4, color: '#ffe27a', kind: 1, size: 0.24, speed: 2.2, up: 4, life: 0.9 });
     this.refreshHud();
