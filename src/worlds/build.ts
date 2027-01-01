@@ -17,7 +17,7 @@ const C = (h: string) => new THREE.Color(h);
 interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number; max?: number }
 
 /** Buildings that are looked at from far away: they keep their detail longer. */
-const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda']);
+const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma']);
 export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();

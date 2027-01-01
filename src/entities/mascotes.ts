@@ -12,7 +12,7 @@ export { pla };
 
 export type Peluda = 'gatet' | 'gosset';
 /** The puppy that comes can be one breed or the other. */
-export type Model = Peluda | 'salsitxa';
+export type Model = Peluda | 'salsitxa' | 'golden';
 type Estat = 'fora' | 'arriba' | 'espera' | 'caricia' | 'segueix' | 'pilota' | 'porta' | 'bombolles' | 'busca' | 'cava' | 'content' | 'adeu';
 export type Fet = 'arriba' | 'crida' | 'caricia' | 'amic' | 'llança' | 'bot' | 'torna' | 'salta' | 'peta' | 'ronda' | 'cava' | 'tresor' | 'adeu' | 'puf';
 export interface Sabo {
@@ -133,7 +133,7 @@ export class Mascota extends Caminant {
         if (this.go(w, me.x, me.z, dt, 1.5) < 1.6) {
           this.set('espera');
           this.fet('crida');
-        }
+        } else if (this.t > 9) this.arriba(w, me); // it appeared on a roof and cannot come down: another way
         break;
       case 'espera':
         if (d > 3.6 || this.idle === 0) this.go(w, me.x, me.z, dt, 1.4);

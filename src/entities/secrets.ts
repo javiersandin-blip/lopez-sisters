@@ -78,7 +78,7 @@ export class Secrets {
 
   action(): Action | null {
     const g = this.game;
-    if (g.cavalls.muntat) return null;
+    if (g.muntades) return null;
     if (this.d('tio') < 2.3) return this.ple > 0 ? null : { label: this.cops ? 'Un altre cop!' : 'Fes cagar el tió', icon: 'regal', run: () => this.caga() };
     if (this.d('ampolla') < 1.8) return { label: 'Obre l’ampolla', icon: 'ma', run: () => this.carta() };
     if (this.d('ieti') < 4) return { label: 'Saluda el ieti', icon: 'ma', run: () => this.saluda() };

@@ -3,7 +3,7 @@ import { hyp, rng } from '../engine/math.ts';
 import { makeSolid, type PhysicsWorld, type Solid } from '../engine/physics.ts';
 import type { Point } from '../entities/pilot.ts';
 import { ocupat, type Layout, type Look, type Sorpresa } from './layout.ts';
-import { FIRA, GLOBUS, PLACA_BCN, PONT, VOLCA } from './ponent.ts';
+import { AVENTURA, CARENA, FIRA, GLOBUS, PLACA_BCN, PONT, VOLCA } from './ponent.ts';
 import { Rails } from './rusa.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
@@ -31,6 +31,8 @@ const CINGLE = { x: -134, z: -68, y: 5.2, dalt: 17.2 } as const;
 
 export function ponent(e: Eines) {
   garrotxa(e);
+  rutes(e);
+  aventura(e);
   barcelona(e);
   fira(e);
   joguines(e);
@@ -187,7 +189,7 @@ function barcelona({ L, H, P, wall, post, prop, coins, line, van, bloc, totem }:
   wall(-166, 9.8, 2.5, 9.6, 4.85, 3.75, { surf: 'pedra' });
   wall(-166, 14.1, 2.5, 12, 5.5, 1.3, { surf: 'pedra' });
   // houses of the avenue, fronts on both sides
-  for (const [m, x, z, yaw] of [['casabcn1', -157.5, 50.5, Math.PI], ['casabcn2', -164.3, 50.6, Math.PI], ['casabcn1', -171.2, 51, Math.PI], ['casabcn2', -178.2, 52, Math.PI], ['casabcn2', -180, 21.5, 0], ['casabcn1', -187, 23, 0]] as const) {
+  for (const [m, x, z, yaw] of [['casabcn1', -157.5, 50.5, Math.PI], ['casabcn2', -164.3, 50.6, Math.PI], ['casabcn1', -171.2, 51, Math.PI], ['casabcn2', -178.2, 52, Math.PI], ['casabcn2', -174, 24, 0]] as const) {
     const k = Math.min(...[-3, 3].flatMap((a) => [-2.5, 2.5].map((b) => H(x + a, z + b))));
     prop(m, x, z, yaw, 1, k);
     wall(x, z, k - 1, k + 9, 3.2, 2.5, { surf: 'pedra' });
@@ -221,7 +223,8 @@ function barcelona({ L, H, P, wall, post, prop, coins, line, van, bloc, totem }:
   L.clar.push({ x: cx, z: cz, r: 15 }, { x: -126.5, z: 68, r: 8 });
 }
 
-function fira({ L, w, H, P, box, wall, post, prop, coins }: Eines) {
+function fira(e: Eines) {
+  const { L, w, H, P, box, wall, post, prop, coins } = e;
   const { y } = FIRA;
   // the wheel
   const roda = (L.fira.roda = P(-223, y, 57));
@@ -251,6 +254,7 @@ function fira({ L, w, H, P, box, wall, post, prop, coins }: Eines) {
     { id: 'equilibri', kind: 'equilibri', taula: P(-193.5, H(-193.5, 47.5), 47.5), nom: 'La bola tramposa', zone: 'barcelona', who: 'tots', pista: 'Inclina el tauler i porta la bola fins a la meta sense que caigui', at: P(-193.5, H(-193.5, 45), 45), route: [] },
   );
   wall(-193.5, 47.5, y - 1, y + 0.9, 1.5, 1.1, {});
+  atraccions(e);
   prop('quiosc', -213.5, 47, 2.6, 1, y);
   wall(-213.5, 47, y, y + 2.6, 1.35, 0.95, { yaw: 2.6 });
   for (const [x, z] of [[-198, 44.6], [-217, 41], [-210, 62], [-196, 34]] as const) {
@@ -259,6 +263,183 @@ function fira({ L, w, H, P, box, wall, post, prop, coins }: Eines) {
   }
   for (let i = 0; i < 8; i++) coins(P(-200 - i * 2.4, y + 0.7, 41 + Math.sin(i) * 1.6));
   L.clar.push({ x: -210, z: 46, r: 9 }, { ...roda, r: 11 }, { ...c, r: 8 }, { x: -193.5, z: 46, r: 5 });
+}
+
+/** The classic park: its gate, the bumper cars, the red plane, the mirrors and the dolls that move with a coin. */
+function atraccions({ L, H, P, wall, post, prop, van }: Eines) {
+  const { y } = FIRA;
+  van('parc', 'El parc d’atraccions', -176.5, 31.6, -Math.PI / 2);
+  L.stops.at(-1)!.mira = { x: -190, z: 39 };
+  // the gate, over the avenue
+  const [px, pz, pa] = [-189, 38.75, Math.PI / 2 - 0.14];
+  prop('portalada', px, pz, pa, 1, H(px, pz) - 0.15);
+  for (const s of [-1, 1]) {
+    const [x, z] = [px + Math.cos(pa) * 3.4 * s, pz - Math.sin(pa) * 3.4 * s];
+    wall(x, z, H(x, z) - 1, H(x, z) + 5, 0.86, 0.86, { yaw: pa, surf: 'pedra' });
+  }
+  // bumper cars: the floor is a stage 0.26 high, with its fence all around
+  const t = P(-192, y, 13.5);
+  prop('pista_xoc', t.x, t.z, 0, 1.3, y);
+  for (const s of [-1, 1]) {
+    wall(t.x, t.z + s * 5.2, y - 0.5, y + 0.98, 8.1, 0.22, {});
+    wall(t.x + s * 7.87, t.z, y - 0.5, y + 0.98, 0.22, 5.4, {});
+  }
+  L.goals.push({ id: 'xoc', kind: 'xoc', terra: P(t.x, y + 0.26, t.z), nom: 'Els autos de xoc', zone: 'barcelona', who: 'tots', pista: 'Topa de cara amb els altres cotxes i peta els seus globus', at: P(-190, y, 21), route: [] });
+  L.clar.push({ x: -196, z: 13.5, r: 7.5 }, { x: -188, z: 13.5, r: 7.5 });
+  // the plane
+  const a = P(-188, y, 28.4);
+  prop('torre_avio', a.x, a.z, 0, 1, y);
+  post(a.x, a.z, y - 0.5, y + 0.5, 1.5, false);
+  post(a.x, a.z, y, y + 4.1, 0.75, false);
+  L.goals.push({ id: 'avio', kind: 'avio', torre: a, nom: 'L’avió vermell', zone: 'barcelona', who: 'tots', pista: 'Mantén premut per pujar i agafa les estrelles que volten la torre', at: P(-194.5, y, 30.4), route: [] });
+  L.clar.push({ ...a, r: 7.5 });
+  // mirrors that change you, in a row
+  for (const [i, x] of [-199.3, -196.6, -193.9].entries()) {
+    const z = 34.6;
+    L.coses.push({ que: 'mirall', x, y: H(x, z), z, yaw: (i - 1) * 0.12 });
+    wall(x, z - 0.1, H(x, z) - 0.5, H(x, z) + 2.4, 0.95, 0.32, { yaw: (i - 1) * 0.12 });
+  }
+  // little theatres
+  for (const x of [-227.6, -225.2, -222.8]) {
+    L.coses.push({ que: 'automat', x, y, z: 34.6, yaw: 0 });
+    wall(x, 34.6, y - 0.5, y + 2.6, 0.8, 0.6, {});
+  }
+}
+
+/** La Garrotxa on wheels and on horseback, and the signs of the explorers. */
+function rutes({ L, H, P, wall, prop, coins }: Eines) {
+  const g = (x: number, z: number) => P(x, H(x, z), z);
+  for (const [x, z, yaw] of [[-139.5, -28.5, 0], [-202.5, -32, 0.5], [-149.6, -88.5, Math.PI / 2]] as const) {
+    const y = H(x, z);
+    prop('aparcabicis', x, z, yaw, 1, y);
+    wall(x, z, y - 0.3, y + 0.7, 1.6, 0.08, { yaw, thin: true });
+    L.bicis.push({ x, y, z, yaw });
+    L.clar.push({ x: x + Math.sin(yaw), z: z + Math.cos(yaw), r: 3.6 });
+  }
+  for (const [x, z, yaw] of [[-157.5, -30.5, 0], [-195, -27.5, 0]] as const) {
+    const y = H(x, z);
+    prop('quadra', x, z, yaw, 1, y);
+    wall(x, z, y - 0.3, y + 1, 1.95, 0.14, { yaw, thin: true });
+    L.quadres.push({ x, y, z, yaw });
+    L.clar.push({ x: x + Math.sin(yaw) * 1.5, z: z + Math.cos(yaw) * 1.5, r: 4.5 });
+  }
+  const aire = (l: readonly (readonly [number, number])[], up: number) => l.map(([x, z]) => P(x, H(x, z) + up, z));
+  const camiBici = [[-150, -22], [-158, -18.5], [-166, -15], [-175, -14.5], [-184, -14], [-192, -16], [-200, -18], [-205.6, -15], [-203, -9.5], [-196, -5.5], [-188, -5], [-180, -4.5], [-172, -4.8], [-164, -5], [-157, -7.2], [-150.5, -13], [-147, -18], [-146, -25]] as const;
+  L.goals.push({
+    id: 'volta', kind: 'cursa', munta: 'bici', nom: 'La ruta de la fageda amb bici', zone: 'garrotxa', who: 'tots', pista: 'Agafa la bici del poble i fes la volta per la fageda', at: g(-145, -27), yaw: -0.86,
+    rings: aire(camiBici, 1.15),
+    or: 24, plata: 38, route: [g(-145, -27), ...aire(camiBici, 0)],
+  });
+  const cim = (i: number) => [VOLCA.x + Math.sin((i / 12) * 6.283) * CARENA, VOLCA.z + Math.cos((i / 12) * 6.283) * CARENA] as const;
+  const camiCavall = [[-163, -28], [-166, -37], [-173, -40], [-181, -41], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(cim)] as const;
+  L.goals.push({
+    id: 'carena', kind: 'cursa', munta: 'cavall', nom: 'La volta al volcà a cavall', zone: 'garrotxa', who: 'tots', pista: 'Munta el cavall o el poni, puja al volcà i fes la volta al cràter', at: g(-160.4, -19.6), yaw: Math.PI + 0.25,
+    rings: aire(camiCavall, 1.5), or: 24, plata: 40, route: [g(-160.4, -19.6), ...aire(camiCavall, 0)],
+  });
+  // ---------- what the explorers look at
+  const r = (a: number, d: number) => [VOLCA.x + Math.sin(a) * d, VOLCA.z + Math.cos(a) * d] as const;
+  const llocs = ([
+    [-167.6, -30.2, 'colada', -169.6, -31.6, 'La colada', 'Això era lava! Baixava a poc a poc, com la mel, i en refredar-se es va fer roca'],
+    [-176.6, -37.6, 'greda', -178.4, -36.2, 'La greda', 'Són pedretes que el volcà va escopir. Estan plenes de foradets i pesen molt poc'],
+    [...r(-1.35, 22.2), 'bomba', ...r(-1.45, 24), 'La bomba volcànica', 'Un tros de lava que va sortir volant i es va refredar per l’aire!'],
+    [...r(2.75, 22.2), '', 0, 0, 'El cim', 'Som dalt d’un volcà! Aquesta muntanya la va fer ell sol, tirant roques i cendra'],
+    [VOLCA.x - 5, VOLCA.z + 3, '', 0, 0, 'El cràter', 'Per aquí sortia la lava. Ara el volcà dorm i a dins hi creix herba'],
+  ] as const).map(([x, z, que, qx, qz, nom, text]) => {
+    const a = nom === 'El cràter' ? 0.6 : Math.atan2(-187 - x, (z > -45 ? -20 : -66) - z);
+    prop('panell', x, z, a);
+    if (que) {
+      prop(que, qx, qz, a + 0.8, que === 'bomba' ? 1.3 : 1);
+      wall(qx, qz, H(qx, qz) - 1, H(qx, qz) + (que === 'bomba' ? 0.8 : 0.5), 0.75, 0.75, { surf: 'pedra' });
+      L.clar.push({ x: qx, z: qz, r: 3 });
+    }
+    L.clar.push({ x, z, r: 2.6 });
+    return { ...P(x + Math.sin(a) * 1.1, 0, z + Math.cos(a) * 1.1), y: H(x, z), nom, text };
+  });
+  L.goals.push({ id: 'explora', kind: 'explora', llocs, nom: 'Exploradores de volcans', zone: 'garrotxa', who: 'tots', pista: 'Busca els cinc cartells amb una lupa i mira-ho tot de prop', at: g(-164.4, -25.5), route: [] });
+  for (let i = 1; i < 16; i += 2) {
+    const [x, z] = r((i / 16) * 6.283, CARENA);
+    coins(P(x, H(x, z) + 0.7, z));
+  }
+  for (const [x, z] of [[-196, -5.5], [-180, -4.5], [-164, -5], [-151.5, -62], [-152.3, -70]] as const) coins(P(x, H(x, z) + 0.7, z));
+}
+
+/** Decks in the trees, a hanging bridge, logs that move, zip lines and a tightrope. */
+function aventura({ L, H, P, box, wall, post, prop, coins }: Eines) {
+  const { x: cx, z: cz, y } = AVENTURA;
+  const deck = (x: number, top: number, z: number) => {
+    prop('plataforma', x, z, 0, 1, top);
+    box(x, top, z, 3.2, 3.2, 'res', { th: 0.35, surf: 'fusta' });
+    for (const a of [-1.42, 1.42]) for (const b of [-1.42, 1.42]) {
+      post(x + a, z + b, H(x, z) - 2, top - 0.4, 0.14);
+      post(x + a, z + b, top, top + 1.15, 0.12);
+    }
+    L.clar.push({ x, z, r: 3.5 });
+    return P(x, top, z);
+  };
+  const pal = (x: number, top: number, z: number, yaw: number) => {
+    prop('pal_tir', x, z, yaw, 1, top);
+    post(x, z, top, top + 3.4, 0.14);
+  };
+  /** the masts are behind the one who leaves and beyond the one who arrives */
+  const cable = (a: Point, b: Point) => {
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    for (const [p, s] of [[a, -1], [b, 1]] as const) pal(p.x + Math.sin(yaw) * 1.25 * s, p.y, p.z + Math.cos(yaw) * 1.25 * s, yaw + Math.PI / 2);
+    return { a, b };
+  };
+  prop('arc_av', -149.3, -80.4, -0.57);
+  for (const s of [-1, 1]) {
+    const [x, z] = [-149.3 + Math.cos(0.57) * 2.1 * s, -80.4 + Math.sin(0.57) * 2.1 * s];
+    post(x, z, H(x, z) - 1, H(x, z) + 4, 0.25);
+  }
+  // ---------- the circuit in the trees
+  const p1 = deck(-141, y + 2.4, -81.8);
+  const p2 = deck(-133.8, y + 2.4, -81.8);
+  const p3 = deck(-127.6, y + 4, -89.4);
+  const p4 = deck(-148.2, y + 1.7, -94);
+  const p5 = deck(-141, y + 1.7, -100);
+  for (const [x, z, up] of [[-144.9, -84.2, 0.8], [-143.7, -82.6, 1.6]] as const) box(x, y + up, z, 1.4, 1.4, 'fusta', { th: up + 0.6, oneWay: false });
+  prop('pont_corda', -137.4, -81.8, Math.PI / 2, 1, y + 2.4);
+  box(-137.4, y + 2.3, -81.8, 4.1, 1.5, 'res', { th: 0.3, surf: 'fusta' });
+  for (const s of [-1, 1]) wall(-137.4, -81.8 + s * 0.82, y + 2.3, y + 3.1, 2, 0.06, { thin: true });
+  for (const [i, [x, z, up]] of ([[-132, -84.5, 2.55], [-130.5, -86, 3.2]] as const).entries()) {
+    const tronc = box(x, y + up, z, 1.9, 1.7, 'fusta', { th: 0.4, dynamic: true });
+    L.motions.push({ solid: tronc, kind: 'line', a: P(x - 0.45, y + up, z + 0.45), b: P(x + 0.45, y + up, z - 0.45), period: 4.2, phase: i * 0.5 });
+  }
+  const t1 = cable(p3, p4);
+  L.cables.push(t1);
+  const k = Math.atan2(p5.x - p4.x, p5.z - p4.z);
+  box((p4.x + p5.x) / 2, y + 1.68, (p4.z + p5.z) / 2, 0.62, 7.4, 'fusta', { th: 0.3, yaw: k });
+  const mig = P((p3.x + p4.x) / 2, (p3.y + p4.y) / 2 + 1.1, (p3.z + p4.z) / 2);
+  const up = (p: Point) => P(p.x, p.y + 0.9, p.z);
+  L.goals.push({
+    id: 'circuit', kind: 'cursa', nom: 'El circuit dels arbres', zone: 'garrotxa', who: 'tots', pista: 'Pont de cordes, troncs, tirolina i la biga: tot sense tocar a terra', at: P(-146.4, y, -85.6), yaw: 0.85,
+    rings: [up(p1), P(-137.4, y + 3.2, -81.8), up(p2), P(-131.3, y + 3.9, -85.2), up(p3), mig, up(p4), P(-144.6, y + 2.6, -97), up(p5)], or: 24, plata: 42, route: [],
+  });
+  // ---------- from the village on the cliff down to the wood
+  L.cables.push(cable(P(-119.4, 17.2, -71.6), p3));
+  // ---------- the long one, from the edge of the crater
+  const gran = deck(-168.2, 20.6, -76.5);
+  box(-170.5, 20.25, -75.2, 1.6, 1.6, 'fusta', { th: 1.5, oneWay: false });
+  const pf = deck(-129.2, y + 2, -98.2);
+  const t3 = cable(gran, pf);
+  L.goals.push({ id: 'tirolina', kind: 'tirolina', ...t3, nom: 'La gran tirolina', zone: 'garrotxa', who: 'tots', pista: 'Puja a la vora del volcà, al costat del parc d’aventures, i tira’t cable avall', at: gran, route: [P(-170.5, 20.25, -75.2), gran] });
+  // ---------- the tightrope, over a mattress
+  {
+    const [a, b] = [P(-142.6, y + 1.35, -88.6), P(-133.2, y + 1.35, -88.6)];
+    for (const p of [a, b]) {
+      box(p.x + (p === a ? -0.8 : 0.8), p.y, p.z, 1.6, 1.7, 'fusta', { th: 1.6, oneWay: false });
+      post(p.x + (p === a ? -1.3 : 1.3), p.z + 1.1, p.y - 1.35, p.y + 1.6, 0.1);
+    }
+    box(-145.1, y + 0.5, -88.6, 1.1, 1.5, 'fusta', { th: 1, oneWay: false });
+    box((a.x + b.x) / 2, y + 0.3, a.z, 7.6, 2.6, 'nuvol', { th: 0.5, oneWay: false });
+    L.goals.push({ id: 'corda', kind: 'corda', a, b, nom: 'La corda fluixa', zone: 'garrotxa', who: 'tots', pista: 'Travessa la corda sense perdre l’equilibri', at: P(a.x - 0.8, a.y, a.z), route: [P(-145.1, y + 0.5, -88.6), P(a.x - 0.8, a.y, a.z)] });
+  }
+  coins(P(-137.4, y + 3, -81.8), P(p4.x, p4.y + 0.7, p4.z), P((p4.x + p5.x) / 2, y + 2.4, (p4.z + p5.z) / 2), P(-138, y + 0.7, -93), P(-136, y + 0.7, -94.5));
+  for (const [x, z] of [[-144.5, -91.5], [-131.5, -93]] as const) {
+    prop('fanal', x, z, 0.5);
+    post(x, z, H(x, z), H(x, z) + 2.2, 0.12);
+  }
+  L.clar.push({ x: cx, z: cz, r: 10.5 }, { x: -150, z: -80, r: 4 }, { x: -168.2, z: -76.5, r: 4 });
 }
 
 /** Beeches, orange leaves, pines over the city. Same rules as the other trees. */

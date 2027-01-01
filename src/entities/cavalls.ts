@@ -1,4 +1,4 @@
-/** Mireia's horse and Martina's pony. While riding, the sister keeps moving with her own Mover and other numbers; here is where the animals wait. */
+/** Mireia's horse and Martina's pony, and also their two bicycles, which wait and are ridden in the same way. While riding, the sister keeps moving with her own Mover and other numbers; here is where the animals wait. */
 import { hyp } from '../engine/math.ts';
 import type { Body, PhysicsWorld } from '../engine/physics.ts';
 import type { Mover, Sis, Tuning } from './control.ts';
@@ -6,6 +6,11 @@ import type { Mover, Sis, Tuning } from './control.ts';
 export const MUNTURA: Record<Sis, Tuning> = {
   mar: { speed: 8.4, jump: 10.4, double: 0, fall: 3, float: 0, height: 1.75 },
   mir: { speed: 10.6, jump: 11, double: 0, fall: 3, float: 0, height: 2.2 },
+};
+/** by bike: faster on the flat, lower jumps */
+export const RODES: Record<Sis, Tuning> = {
+  mar: { speed: 8.8, jump: 8.2, double: 0, fall: 3, float: 0, height: 1.6 },
+  mir: { speed: 11.2, jump: 8.8, double: 0, fall: 3, float: 0, height: 2 },
 };
 export interface Quadra { x: number; y: number; z: number; yaw: number }
 export interface Cavall { sis: Sis; x: number; y: number; z: number; yaw: number; speed: number; vy: number; grounded: boolean }
@@ -18,16 +23,23 @@ export class Cavalls {
   /** rail they are tied to, -1 = to be decided */
   private on = -1;
 
-  constructor(quadres: readonly Quadra[]) {
+  private readonly mides: Record<Sis, Tuning>;
+  /** how far apart they wait, and in front of the rail */
+  private readonly lloc: readonly [number, number];
+
+  constructor(quadres: readonly Quadra[], mides = MUNTURA, lloc: readonly [number, number] = [0.95, 1.9]) {
     this.quadres = quadres;
+    this.mides = mides;
+    this.lloc = lloc;
   }
   /** Tied to one of the rails, side by side. */
   private guarda(w: PhysicsWorld, i: number) {
     const q = this.quadres[i]!;
     this.on = i;
-    for (const [c, k] of [[this.mar, -0.95], [this.mir, 0.95]] as const) {
-      c.x = q.x + Math.cos(q.yaw) * k + Math.sin(q.yaw) * 1.9;
-      c.z = q.z - Math.sin(q.yaw) * k + Math.cos(q.yaw) * 1.9;
+    const [ample, davant] = this.lloc;
+    for (const [c, k] of [[this.mar, -ample], [this.mir, ample]] as const) {
+      c.x = q.x + Math.cos(q.yaw) * k + Math.sin(q.yaw) * davant;
+      c.z = q.z - Math.sin(q.yaw) * k + Math.cos(q.yaw) * davant;
       c.y = w.support(c.x, c.z, q.y + 0.8).y;
       c.yaw = q.yaw + Math.PI + k * 0.2;
       c.speed = 0;
@@ -64,7 +76,7 @@ export class Cavalls {
   }
   munta(movers: Record<Sis, Mover>) {
     this.muntat = true;
-    for (const s of ['mar', 'mir'] as const) movers[s].ride(MUNTURA[s]);
+    for (const s of ['mar', 'mir'] as const) movers[s].ride(this.mides[s]);
   }
   /** Down on the left side, or wherever there is floor. The animals stay there. */
   baixa(w: PhysicsWorld, movers: Record<Sis, Mover>) {

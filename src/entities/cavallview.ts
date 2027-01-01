@@ -12,6 +12,8 @@ export class CavallView {
   /** the rider sits here */
   readonly sella = new THREE.Group();
   readonly seient: number;
+  readonly enrere = 0;
+  readonly pedal = null;
   private readonly tors = new THREE.Group();
   private readonly cap: THREE.Object3D;
   private readonly cua: THREE.Object3D;

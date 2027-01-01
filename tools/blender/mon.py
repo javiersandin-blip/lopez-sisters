@@ -16,8 +16,8 @@ ONLY = [n for n in os.environ.get('ONLY', '').split(',') if n]
 # GLB=terres builds the other file: la Garrotxa and Barcelona (terres.py)
 TERRES = os.environ.get('GLB') == 'terres'
 if TERRES:
-    import terres
-    ONLY = ONLY or list(terres.NAMES)
+    import terres, parc
+    ONLY = ONLY or list(terres.NAMES) + list(parc.NAMES) + ['golden']
 H = hexc
 WHITE, BLACK, GOLD = H('#FBF8F3', .5), H('#1D1B22', .5), H('#F7B92E', .25)
 RED, PINK = H('#E8434A', .4), H('#FF7FB2', .4)
@@ -1246,13 +1246,19 @@ if not ONLY or 'mascotes' in ONLY:
 
 if TERRES:
     terres.models(asset, crown, leaves)
+    parc.models(asset)
+    # the dog of the uncle and the aunt, in pieces. ONLY=goldensencer shows it whole
+    if 'golden' in ONLY or 'goldensencer' in ONLY:
+        import mascotes
+        peces, sencer = mascotes.build(('golden',))
+        A.update(sencer if 'goldensencer' in ONLY else peces)
 
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
        'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'salt': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'llanxa': .4, 'globus': .3}
 if TERRES:
-    LOD = terres.LOD
+    LOD = {**terres.LOD, **parc.LOD}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):

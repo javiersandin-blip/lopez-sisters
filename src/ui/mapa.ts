@@ -34,9 +34,9 @@ export function color(h: number, nx: number, nz: number, z: number, neu = 0): C 
 
 const ARBRES: Record<string, string> = { arbre: '#4f9a45', pi: '#3f8a4a', pineu: '#2f7650', palmera: '#6cb84c', ametller: '#ffd3e1', faig: '#e2902f' };
 const CASES: Record<string, [number, number, string]> = { cabana: [9.4, 9, '#4a525c'], casa: [9.4, 6, '#d2703f'], poble: [12.4, 4.6, '#e9a878'], casarbre: [5, 5, '#b3683a'], refugi: [6, 5, '#b3683a'],
-  ermita: [4, 6, '#d2703f'], casabcn1: [6.8, 5.4, '#e58fb4'], casabcn2: [6.8, 5.4, '#7fb7c9'], temple: [9, 12, '#c9a06a'], estacio_rus: [5, 7, '#f0484e'], quiosc: [2.6, 2.2, '#ff7fb2'], roda: [18, 1.6, '#f0484e'] };
+  ermita: [4, 6, '#d2703f'], casabcn1: [6.8, 5.4, '#e58fb4'], casabcn2: [6.8, 5.4, '#7fb7c9'], temple: [9, 12, '#c9a06a'], estacio_rus: [5, 7, '#f0484e'], quiosc: [2.6, 2.2, '#ff7fb2'], roda: [18, 1.6, '#f0484e'], portalada: [8, 1.8, '#ffc933'], pista_xoc: [15.6, 10.4, '#3fa7e8'], plataforma: [3.2, 3.2, '#b3683a'], arc_av: [4.6, 1, '#b3683a'] };
 /** round things, seen from above: radius, colour and how many slices */
-const RODONES: Record<string, [number, string, string]> = { carrusel: [5, '#ff8fb8', '#fff7ef'], drac: [1.6, '#3fa7e8', '#ffb62e'], globus: [3.4, '#8d6be0', '#ffd83d'] };
+const RODONES: Record<string, [number, string, string]> = { carrusel: [5, '#ff8fb8', '#fff7ef'], drac: [1.6, '#3fa7e8', '#ffb62e'], globus: [3.4, '#8d6be0', '#ffd83d'], torre_avio: [4.9, '#f0484e', '#fff7ef'] };
 
 export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1500): HTMLCanvasElement {
   const n = 660;
@@ -154,6 +154,15 @@ export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1500): HTML
     g.lineTo(p.a === 'cabana' ? 0 : (h[0] / 2) * k, p.a === 'cabana' ? (h[1] / 2) * k : 0);
     g.stroke();
     g.restore();
+  }
+  // zip lines
+  g.strokeStyle = '#3b3f4c';
+  g.lineWidth = Math.max(1, 0.4 * k);
+  for (const c of [...L.cables, ...L.goals.filter((q) => q.kind === 'tirolina')]) {
+    g.beginPath();
+    g.moveTo(X(c.a.x), Z(c.a.z));
+    g.lineTo(X(c.b.x), Z(c.b.z));
+    g.stroke();
   }
   // the fountain of the square
   for (const [r, c] of [[5, '#efe3d0'], [3, '#8fdcf0'], [1, '#ffffff']] as const) {

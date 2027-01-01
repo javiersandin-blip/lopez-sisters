@@ -26,7 +26,11 @@ import { Ajuda } from './ajuda.ts';
 import { Bombolles } from './bombolles.ts';
 import { Mascota, RONDES, type Fet, type Permis } from './mascotes.ts';
 import { MascotaView } from './mascotaview.ts';
-import { Cavalls } from './cavalls.ts';
+import { Cavalls, RODES } from './cavalls.ts';
+import { BiciView } from './biciview.ts';
+import { Golden, type FetGolden } from './golden.ts';
+import { AutosXoc, Avio, Classic, CordaFluixa, Explora, GranTirolina, Tirolines } from './parcview.ts';
+import { AVENTURA, FIRA } from '../worlds/ponent.ts';
 import { CavallView } from './cavallview.ts';
 import { Papis, type FetPapis, type Papi, type Qui } from './papis.ts';
 import { abraca, frase, JOC, premi } from './visites.ts';
@@ -76,7 +80,7 @@ function gift(color: string): THREE.BufferGeometry {
 }
 
 /** Pictures of the newest games in the list beside the map. */
-const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola' };
+const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola', xoc: 'auto', avio: 'avio', tirolina: 'tirolina', corda: 'corda', explora: 'lupa' };
 
 export class Game {
   readonly scene = new THREE.Scene();
@@ -134,6 +138,13 @@ export class Game {
   private readonly papiBlobs: Record<Qui, THREE.Mesh>;
   readonly cavalls: Cavalls;
   readonly cavallViews: Record<Sis, CavallView>;
+  readonly bicis: Cavalls;
+  readonly biciViews: Record<Sis, BiciView>;
+  readonly golden = new Golden();
+  private readonly goldenView: MascotaView;
+  private readonly goldenBlob: THREE.Mesh;
+  readonly tirolines: Tirolines;
+  readonly classic: Classic;
   /** a hug with Papa or Mama */
   private hug = false;
   /** bytes of geometry on the GPU */
@@ -271,7 +282,14 @@ export class Game {
       this.papiViews[s].root.visible = this.papiBlobs[s].visible = false;
       this.scene.add(this.papiViews[s].root);
     }
-    for (const s of ['mar', 'mir'] as const) this.scene.add(this.cavallViews[s].root);
+    this.bicis = new Cavalls(this.layout.bicis, RODES, [0.62, 0.95]);
+    this.biciViews = { mar: new BiciView(this.view, 'mar'), mir: new BiciView(this.view, 'mir') };
+    for (const s of ['mar', 'mir'] as const) this.scene.add(this.cavallViews[s].root, this.biciViews[s].root);
+    this.goldenView = new MascotaView(this.view, ['golden']);
+    this.goldenBlob = this.fx.blob();
+    this.goldenBlob.visible = false;
+    this.scene.add(this.goldenView.group);
+    this.golden.onFet = (f) => this.onGolden(f);
     this.secrets = new Secrets(this);
     this.soap.onPop = (x, y, z, r) => this.popped(x, y, z, r);
     this.scene.add(this.soap.mesh);
@@ -303,7 +321,9 @@ export class Game {
     this.parc = new Parc(this);
     this.animals = new Animals(this);
     this.sorpreses = new Sorpreses(this);
-    this.modes = [this.neu, this.mar, this.parc];
+    this.tirolines = new Tirolines(this);
+    this.classic = new Classic(this);
+    this.modes = [this.neu, this.mar, this.parc, this.tirolines];
     this.challenges = this.layout.goals.map((g) => this.repte(g));
     this.modes.push(...this.challenges.filter((c) => c instanceof Minigolf || c instanceof Viatge));
     const fulles = this.challenges.find((c) => c instanceof Fulles);
@@ -728,6 +748,11 @@ export class Game {
       case 'equilibri': return new Equilibri(this, g);
       case 'melodia': return new Melodia(this, g);
       case 'fulles': return new Fulles(this, g);
+      case 'xoc': return new AutosXoc(this, g);
+      case 'avio': return new Avio(this, g);
+      case 'tirolina': return new GranTirolina(this, g);
+      case 'corda': return new CordaFluixa(this, g);
+      case 'explora': return new Explora(this, g);
       default: return makeChallenge(this, g);
     }
   }
@@ -738,9 +763,11 @@ export class Game {
   private jocs(): Joc[] {
     const l: Joc[] = this.layout.goals.map((g) => ({
       id: g.id, nom: g.nom, grup: grup(g), who: g.who, feta: this.feta(g),
-      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ? 'cavall' : 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : g.kind === 'taula' ? TAULA[g.que].icon : (ICONA[g.kind] ?? 'tauler'),
+      icona: g.kind === 'kart' ? 'kart' : g.kind === 'cursa' ? (g.munta ?? 'bandera') : g.kind === 'quiz' ? 'pregunta' : g.kind === 'punt' ? 'cim' : g.kind === 'monedes' ? 'llumeta' : g.kind === 'arc' ? 'arc' : g.kind === 'flors' ? 'llum' : g.kind === 'germanes' ? 'cor' : g.kind === 'baixada' ? g.estil : g.kind === 'ninot' || g.kind === 'boles' ? 'floc' : g.kind === 'aigua' ? (g.amarra.que === 'barca' ? 'barca' : 'rem') : g.kind === 'torres' ? 'galleda' : g.kind === 'golf' ? 'golf' : g.kind === 'taula' ? TAULA[g.que].icon : (ICONA[g.kind] ?? 'tauler'),
     }));
     l.push({ id: 'passeig', nom: 'Passeig a cavall i en poni', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
+    l.push({ id: 'passeigGarrotxa', nom: 'A cavall per la Garrotxa', grup: 'motor', who: 'tots', feta: false, icona: 'cavall' });
+    l.push({ id: 'passeigBici', nom: 'Passeig amb bici per la Garrotxa', grup: 'motor', who: 'tots', feta: false, icona: 'bici' });
     l.push({ id: 'passeigTaula', nom: 'Passeig amb la taula de rem', grup: 'mar', who: 'tots', feta: false, icona: 'rem' });
     l.push({ id: 'passeigBarca', nom: 'Passeig en barca', grup: 'mar', who: 'tots', feta: false, icona: 'barca' });
     l.push({ id: 'sinia', nom: 'La sínia', grup: 'fira', who: 'tots', feta: false, icona: 'sinia' });
@@ -767,8 +794,15 @@ export class Game {
       return;
     }
     if (!c) {
-      const q = this.layout.quadres[0]!;
-      this.travel(arribada({ id, nom: '' }, q, q, this.world), () => this.munta());
+      const bici = id === 'passeigBici';
+      const q = bici ? this.layout.bicis[0]! : id === 'passeigGarrotxa' ? this.layout.quadres.find((k) => k.x < -101)! : this.layout.quadres[0]!;
+      this.travel(arribada({ id, nom: '' }, q, q, this.world), () => {
+        // they have to be at this rail, wherever they were left
+        const l = bici ? this.bicis : this.cavalls;
+        l.torna();
+        l.update(this.world, this.me.body, this.movers);
+        this.munta(bici ? 'bici' : 'cavall');
+      });
       return;
     }
     // the race from the top of the tower: first the tower has to be climbed
@@ -780,9 +814,9 @@ export class Game {
         // the horse and the pony come along
         for (const k of ['mar', 'mir'] as const) {
           const m = this.movers[k];
-          Object.assign(this.cavalls[k], { x: m.body.x, y: m.body.y, z: m.body.z, yaw: m.yaw, speed: 0 });
+          Object.assign((g.munta === 'bici' ? this.bicis : this.cavalls)[k], { x: m.body.x, y: m.body.y, z: m.body.z, yaw: m.yaw, speed: 0 });
         }
-        this.munta();
+        this.munta(g.munta);
       }
     });
   }
@@ -899,7 +933,8 @@ export class Game {
         this.fx.burst(b.x, 0.02, b.z, { n: 4, color: '#ffffff', speed: 0.8, up: 0.8, size: 0.24, life: 0.6 });
         return;
       }
-      if (this.cavalls.muntat) {
+      if (this.muntades) {
+        if (this.bicis.muntat) return;
         if (sound) this.audio.play('casc', s === 'mar' ? 0 : 1, 0, under === 'sorra' || under === 'neu' ? 0.5 : 1);
         this.fx.burst(b.x, b.y + 0.05, b.z, { n: 3, color: dust, speed: 1, up: 0.9, size: 0.24, life: 0.5 });
         return;
@@ -1044,7 +1079,7 @@ export class Game {
       }
       if (a.swimming) this.crumbs = [];
       // jumping under the leader's platform is not being next to her
-      const room = this.cavalls.muntat ? 1.8 : 1;
+      const room = this.muntades ? 1.8 : 1;
       const close = d < 1.9 * (room > 1 ? 1.5 : 1) && dy < 1.2 && (b.grounded || b.swimming || !a.grounded || b.y > a.y - 0.1);
       if (close) {
         this.crumbs = [];
@@ -1082,7 +1117,7 @@ export class Game {
     if (this.palStuck > 3 && this.under() !== null && !this.me.hook) {
       this.palStuck = 0;
       this.crumbs = [];
-      if (this.cavalls.muntat) {
+      if (this.muntades) {
         // too big for a bubble
         const q = this.beside();
         for (const o of [b, q]) this.fx.burst(o.x, o.y + 0.8, o.z, { n: 16, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 });
@@ -1105,7 +1140,7 @@ export class Game {
     const b = this.me.body;
     const a = { x: b.x, y: this.under() ?? b.y, z: b.z };
     const y = this.me.yaw;
-    const far = this.cavalls.muntat ? 1.9 : 1;
+    const far = this.muntades ? 1.9 : 1;
     for (const [r0, q] of [[1.2, 2.6], [1.2, -2.6], [1.0, Math.PI], [0.8, 1.57], [0.8, -1.57]] as const) {
       const r = r0 * far;
       const x = a.x + Math.sin(y + q) * r;
@@ -1145,7 +1180,7 @@ export class Game {
 
   // ------------------------------------------------------------------ abilities
   private hookTarget(): number {
-    if (this.active !== 'mir' || this.cavalls.muntat) return -1;
+    if (this.active !== 'mir' || this.muntades) return -1;
     const b = this.me.body;
     let best = -1;
     let bd = 14;
@@ -1163,10 +1198,10 @@ export class Game {
 
   private ability() {
     const b = this.me.body;
-    if (this.cavalls.muntat) {
+    if (this.muntades) {
       if (this.cool > 0) return;
-      this.cool = 1.2;
-      this.audio.play('renill', this.active === 'mar' ? 1 : 0);
+      this.cool = this.bicis.muntat ? 0.5 : 1.2;
+      this.toc();
       return;
     }
     if (this.active === 'mar') {
@@ -1305,21 +1340,22 @@ export class Game {
           this.act = a;
         }
       }
-      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.karts.action() ?? this.neu.action() ?? this.mar.action() ?? this.parc.action();
+      if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.karts.action() ?? this.neu.action() ?? this.mar.action() ?? this.parc.action() ?? this.tirolines.action() ?? this.classic.action();
       if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const s of this.layout.stops)
           if (hyp(s.x - b.x, s.z - b.z) < 3.3 && Math.abs(s.y - b.y) < 2) this.act = { label: 'Viatja amb la furgoneta', icon: 'furgo', run: () => this.ui.travel(this.layout.stops, s.id, (q) => this.travel(q)) };
       if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded)
         for (const q of this.gifts) if (hyp(q.r.x - b.x, q.r.z - b.z) < 2.1 && Math.abs(q.y - b.y) < 2) this.act = this.offer(q);
       if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded) this.act = this.secrets.action() ?? this.sorpreses.action();
-      if (!this.act && !this.cine && !this.race && !this.ocupada && !this.cavalls.muntat && b.grounded) this.act = this.animals.action();
-      if (this.act && this.cavalls.muntat && !this.act.munta) {
+      if (!this.act && !this.cine && !this.race && !this.ocupada && !this.muntades && b.grounded) this.act = this.animals.action();
+      if (this.act && this.muntades && !this.act.munta) {
         const { run } = this.act;
         this.act = { ...this.act, run: () => { this.baixa(); run(); } };
       }
       this.updateMascota(dt, t);
       this.hug = false;
       for (const v of this.visites) this.updateVisita(v, dt);
+      this.updateGolden(dt, t);
       this.updateExtras(dt, t);
       this.updatePets(dt, t);
       const tip = this.tips[0];
@@ -1331,15 +1367,20 @@ export class Game {
       this.updateCavalls();
     } else this.idleCoins(t);
     this.cavalls.update(this.world, b, this.movers);
+    this.bicis.update(this.world, b, this.movers);
     for (const s of ['mar', 'mir'] as const) {
       const q = this.cavalls[s];
       this.cavallViews[s].update(q, this.cavalls.muntat, hyp(q.x - b.x, q.z - b.z), dt, t);
+      const r = this.bicis[s];
+      this.biciViews[s].update(r, this.bicis.muntat, hyp(r.x - b.x, r.z - b.z), dt, t);
+      if (this.bicis.muntat) this.views[s].pedal = this.biciViews[s].pedal;
     }
     this.karts.present(dt, t);
     for (const q of this.modes) q.present(dt, t);
     this.secrets.update(dt, t);
     this.animals.update(dt, t);
     this.sorpreses.update(dt, t);
+    this.classic.update(dt, t);
     this.updateBlocs(dt, t);
     this.cool -= dt;
 
@@ -1369,7 +1410,7 @@ export class Game {
       const top = g.water ? 0.03 : g.y;
       bl.position.set(q.x, top + 0.025, q.z);
       const k = clamp(1 - h / 16);
-      bl.scale.setScalar((0.34 + 0.12 * (1 - k)) * (this.cavalls.muntat ? 1.9 : 1));
+      bl.scale.setScalar((0.34 + 0.12 * (1 - k)) * (this.muntades ? 1.9 : 1));
       (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = h < 0.15 ? 0.22 : 0.5 * k;
     }
     const hk = m.hook;
@@ -1424,7 +1465,7 @@ export class Game {
         const fk = damp(ara?.mira ? 9 : 4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : ara?.mira ? ara.mira.x - b.x : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : ara?.mira ? ara.mira.z - b.z : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.cavalls.muntat ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.muntades ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1487,9 +1528,9 @@ export class Game {
       return;
     }
     const flor = this.challenges.some((c) => c instanceof Flors && c.hint(b.x, b.z));
-    if (this.cavalls.muntat && !this.act) this.ui.action({ icon: 'cavall', label: '' });
+    if (this.muntades && !this.act) this.ui.action({ icon: this.bicis.muntat ? 'claxon' : 'cavall', label: '' });
     const air = !this.act && !b.grounded && this.hookTarget() < 0 && this.me.high(this.world);
-    if (!this.cavalls.muntat || this.act) this.ui.action(air ? { icon: 'picat', label: '' } : this.act ? { icon: this.act.icon, label: this.act.label } : this.active === 'mar' ? { icon: 'llum', label: flor ? 'Encén la flor' : '' } : this.hookTarget() >= 0 ? { icon: 'ganxo', label: 'Llança el ganxo' } : { icon: 'escaner', label: '' });
+    if (!this.muntades || this.act) this.ui.action(air ? { icon: 'picat', label: '' } : this.act ? { icon: this.act.icon, label: this.act.label } : this.active === 'mar' ? { icon: 'llum', label: flor ? 'Encén la flor' : '' } : this.hookTarget() >= 0 ? { icon: 'ganxo', label: 'Llança el ganxo' } : { icon: 'escaner', label: '' });
     let at: Point | null = null;
     let nom = '';
     let color = '#ffc933';
@@ -1652,11 +1693,13 @@ export class Game {
   private tema(z: Zone, b: { x: number; z: number }): Canco | null {
     if (this.karts.driving) return 'curses';
     const { carrusel: c } = this.layout.fira;
-    if (this.mode instanceof Russa || this.mode instanceof Cavallets || (z === 'barcelona' && hyp(b.x - c.x - 4, b.z - c.z) < 30)) return 'fira';
-    if (this.cavalls.muntat) return 'cavall';
-    if (this.sorpreses.musica) return 'fira';
+    if (this.mode instanceof Russa || this.mode instanceof Cavallets || this.mode instanceof AutosXoc || this.mode instanceof Avio || (z === 'barcelona' && (hyp(b.x - c.x - 4, b.z - c.z) < 30 || this.alParc(b)))) return 'fira';
+    if (this.muntades) return 'cavall';
+    if (this.sorpreses.musica || this.classic.musica) return 'fira';
     return null;
   }
+  /** up on the hill of the rides */
+  private alParc(b: { x: number; z: number }) { return b.x < -183 && b.z > 3 && b.z < 64 && hyp(b.x - FIRA.x, b.z - FIRA.z) < 44; }
   private updateZone(dt: number) {
     const b = this.me.body;
     // a long circuit crosses other places: the sky stays the one of the race
@@ -1690,7 +1733,7 @@ export class Game {
     const b = this.me.body;
     const m = this.dins < 0 ? 0 : 0.35;
     this.dins = this.ocupada ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
-    const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : '';
+    const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : this.alParc(b) ? 'El parc d’atraccions' : hyp(b.x - AVENTURA.x, b.z - AVENTURA.z) < 15 ? 'El parc d’aventures' : '';
     if (nom !== this.lloc) {
       this.lloc = nom;
       if (nom && !this.race && !this.ocupada) this.ui.zone(nom);
@@ -1854,7 +1897,7 @@ export class Game {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook ? 'pausa' : 'si';
-    if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    if (this.race || this.ocupada || this.muntades || this.challenges.some(running)) permis = 'no';
     else if (this.visites.some(present) && !p.aqui) permis = 'pausa';
     if (!p.aqui && p.wait < dt * 2) {
       // the one that has come less; each visit the other one
@@ -1971,7 +2014,7 @@ export class Game {
     const m = this.me;
     const b = m.body;
     let permis: Permis = this.cine || this.flying(m) || m.hook || this.pushing ? 'pausa' : 'si';
-    if (this.race || this.ocupada || this.cavalls.muntat || this.challenges.some(running)) permis = 'no';
+    if (this.race || this.ocupada || this.muntades || this.challenges.some(running)) permis = 'no';
     else if (!p.aqui && (this.mascota.aqui || this.visites.some(present))) permis = 'pausa';
     p.update(dt, this.world, b, m.yaw, permis, m.t.speed * m.boost);
     if (p.estat === 'abraca') {
@@ -1989,6 +2032,37 @@ export class Game {
     const can = p.pot(b);
     if (can === 'abraca') this.act = { label: abraca(p), icon: 'cor', run: () => p.abraca() };
     else if (can === 'juga') this.act = { label: JOC[p.familia][p.qui === 'ella' ? 'ella' : 'ell'], icon: 'joc', run: () => p.juga(this.world, this.me.body, this.me.yaw) };
+  }
+  /** The golden comes and goes with the uncle and the aunt. */
+  private updateGolden(dt: number, t: number) {
+    const g = this.golden;
+    const b = this.me.body;
+    g.update(dt, this.world, this.tiets, b);
+    this.goldenView.update(g, dt, t);
+    this.goldenBlob.visible = g.aqui;
+    if (!g.aqui) return;
+    const s = this.world.support(g.body.x, g.body.z, g.body.y + 0.3, 0.1);
+    this.goldenBlob.position.set(g.body.x, s.y + 0.025, g.body.z);
+    this.goldenBlob.scale.setScalar(0.46);
+    if (g.estat === 'caricia' && Math.random() < dt * 8) this.fx.burst(g.body.x, g.body.y + 1.1, g.body.z, { n: 1, color: ['#ff6fa8', '#ffb62e', '#ff9ac4'], kind: 3, size: 0.28, speed: 0.6, up: 1.5, life: 1.1, gravity: -0.4, spread: 0.3 });
+    // their hug goes first
+    if (!this.act && !this.tiets.jugant && !this.race && !this.cine && !this.ocupada && b.grounded && g.pot(b)) this.act = { label: 'Acaricia el golden', icon: 'cor', run: () => g.acaricia() };
+  }
+  private onGolden(f: FetGolden) {
+    const { x, y, z } = this.golden.body;
+    const pan = this.side(x, z);
+    if (f === 'puf') this.fx.burst(x, y + 0.5, z, { n: 16, color: '#ffffff', size: 0.36, speed: 1.5, up: 1.1, life: 0.5, gravity: 0, alpha: 0.7 });
+    else if (f === 'borda') this.audio.play('bup', 1, pan, 0.6);
+    else if (f === 'arriba') {
+      this.audio.play('bup', 1, pan, 0.7);
+      if (!this.save.data.seen.includes('golden')) {
+        this.save.data.seen.push('golden');
+        this.tips.push({ t: 6, text: 'Els tiets porten el seu golden! Acosta-t’hi i acaricia’l' });
+      }
+    } else {
+      this.audio.play('bup', 1, pan, 0.5);
+      this.audio.play('abraca');
+    }
   }
   /** The picture of one of them: clothes, gesture and shadow. */
   private vesteix(p: Papis, q: Papi, dt: number) {
@@ -2077,54 +2151,74 @@ export class Game {
     }
   }
 
-  // ------------------------------------------------------------------ horse and pony
+  // ------------------------------------------------------------------ horse and pony, and the bicycles
+  /** sitting on something that they drive themselves */
+  get muntades() { return this.cavalls.muntat || this.bicis.muntat; }
+  private get muntura() { return this.bicis.muntat ? { c: this.bicis, v: this.biciViews } : { c: this.cavalls, v: this.cavallViews }; }
   /** Both get on at once. */
-  munta() {
-    if (this.cavalls.muntat) return;
+  munta(que: 'cavall' | 'bici' = 'cavall') {
+    const bici = que === 'bici';
+    if ((bici ? this.bicis : this.cavalls).muntat) return;
+    if (this.muntades) {
+      // from the saddle of one to the saddle of the other, where they are
+      this.baixa(true);
+    }
+    const { c: l, v: views } = bici ? { c: this.bicis, v: this.biciViews } : { c: this.cavalls, v: this.cavallViews };
     this.karts.dismount();
     this.finishFlights();
     this.crumbs = [];
-    this.cavalls.munta(this.movers);
+    l.munta(this.movers);
     for (const s of ['mar', 'mir'] as const) {
-      const c = this.cavalls[s];
+      const c = l[s];
       this.movers[s].place(c.x, c.y + 0.02, c.z, c.yaw);
-      const v = this.cavallViews[s];
-      this.views[s].sit(v.sella, v.seient, 0, true);
+      const v = views[s];
+      this.views[s].sit(v.sella, v.seient, v.enrere, true);
     }
-    this.audio.play('renill', this.active === 'mar' ? 1 : 0);
-    if (!this.save.data.seen.includes('cavall')) {
-      this.save.data.seen.push('cavall');
-      this.say('A cavall! Corre i salta. Toca Baixa per baixar', 4200);
+    this.toc();
+    if (!this.save.data.seen.includes(que)) {
+      this.save.data.seen.push(que);
+      this.say(bici ? 'En bici! El botó de l’acció fa sonar el timbre. Toca Baixa per baixar' : 'A cavall! Corre i salta. Toca Baixa per baixar', 4200);
     }
+  }
+  /** The horse neighs, the bicycle rings. */
+  private toc() {
+    if (!this.bicis.muntat) return this.audio.play('renill', this.active === 'mar' ? 1 : 0);
+    this.audio.play('timbre', this.active === 'mar' ? 1 : 0);
   }
   /** Off the horse and the pony; home = they go back to the closest rail. */
   baixa(home = false) {
-    if (!this.cavalls.muntat) return;
-    this.cavalls.baixa(this.world, this.movers);
+    if (!this.muntades) return;
+    const { c: l } = this.muntura;
+    l.baixa(this.world, this.movers);
     for (const s of ['mar', 'mir'] as const) {
       this.views[s].stand(this.scene);
-      const c = this.cavalls[s];
+      this.views[s].pedal = null;
+      const c = l[s];
       if (home) this.fx.burst(c.x, c.y + 0.8, c.z, { n: 16, color: '#ffffff', size: 0.4, speed: 1.6, up: 1.2, life: 0.5, gravity: 0, alpha: 0.7 });
     }
     this.crumbs = [];
-    if (home) this.cavalls.torna();
+    if (home) l.torna();
   }
   private readonly pujar = () => this.munta();
+  private readonly pedalar = () => this.munta('bici');
   private readonly baixar = () => this.baixa();
   private updateCavalls() {
     const b = this.me.body;
-    if (this.cavalls.muntat) {
+    if (this.muntades) {
+      const bici = this.bicis.muntat;
       // no swimming and no horses inside the house
       const porta = this.layout.cases.some((c) => hyp(c.porta.x - b.x, c.porta.z - b.z) < 2.3 && Math.abs(c.porta.y - b.y) < 2);
       if (b.swimming || this.pal.body.swimming || this.dins >= 0 || porta) {
         if (this.race) this.race.abort();
         this.baixa(true);
-        this.say(b.swimming || this.pal.body.swimming ? 'A l’aigua no hi van! T’esperen a la quadra' : 'El cavall i el poni t’esperen fora', 2600);
-      } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: this.secrets.sobre?.s === this.active ? 'Baixa de l’unicorn' : this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
+        const aigua = b.swimming || this.pal.body.swimming;
+        this.say(bici ? (aigua ? 'Les bicis no neden! Les trobareu al seu lloc' : 'Les bicis us esperen fora') : aigua ? 'A l’aigua no hi van! T’esperen a la quadra' : 'El cavall i el poni t’esperen fora', 2600);
+      } else if (!this.act && !this.cine && !this.race && b.grounded) this.act = { label: bici ? 'Baixa de la bici' : this.secrets.sobre?.s === this.active ? 'Baixa de l’unicorn' : this.active === 'mar' ? 'Baixa del poni' : 'Baixa del cavall', icon: 'baixa', munta: true, run: this.baixar };
       return;
     }
     if (this.act || this.cine || this.race || this.ocupada || !b.grounded || b.swimming || this.flying(this.me)) return;
     if (this.cavalls.prop('mar', b) || this.cavalls.prop('mir', b)) this.act = { label: this.active === 'mar' ? 'Munta el poni' : 'Munta el cavall', icon: 'cavall', munta: true, run: this.pujar };
+    else if (this.bicis.prop('mar', b) || this.bicis.prop('mir', b)) this.act = { label: 'Puja a la bici', icon: 'bici', munta: true, run: this.pedalar };
   }
   private updateArrows(dt: number, t: number) {
     const b = this.me.body;

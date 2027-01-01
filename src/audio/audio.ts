@@ -336,6 +336,7 @@ export class Audio {
       case 'caixa': seq([72, 79, 76, 83, 79, 86], 0.075, 'marimba', 0.36, 0.2); break;
       case 'bloc': this.tone(190, t, 0.09, 0.3, 'triangle', o, 120); seq([76, 83, 88], 0.06, 'campana', 0.32, 0.3); break;
       case 'xoc': this.tone(140, t, 0.13, 0.28 * k, 'sine', o, 60); this.hiss(t, 0.1, 0.12 * k, 700, 300, 1, 'bandpass', o); break;
+      case 'timbre': for (const d of [0, 0.13, 0.3, 0.43]) this.tone(k ? 2350 : 1980, t + d, 0.22, 0.09, 'sine', o, undefined, 0.004); break;
       case 'claxon': this.tone(466, t, 0.13, 0.13, 'square', o); this.tone(587, t + 0.15, 0.2, 0.13, 'square', o); break;
       case 'picat': this.tone(120, t, 0.28, 0.55, 'sine', o, 42); this.hiss(t, 0.24, 0.24, 900, 160, 0.7, 'lowpass', o); break;
       case 'petard': this.hiss(t, 0.5, 0.2, 2400, 200, 0.5, 'lowpass'); this.tone(900, t, 0.25, 0.06, 'sine', o, 1900); break;
@@ -365,5 +366,5 @@ export class Audio {
 }
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
-  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
+  | 'timbre' | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
   | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee';

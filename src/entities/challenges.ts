@@ -174,14 +174,15 @@ class Cursa extends Challenge<Of<'cursa'>> {
   }
   override action(): Action | null {
     if (this.running || this.game.race || !this.near(this.g.at, 2.4)) return null;
-    const { cavalls } = this.game;
-    if (this.g.munta) return { label: cavalls.muntat ? 'Comença el concurs' : 'Munta i comença', icon: cavalls.muntat ? 'joc' : 'cavall', munta: true, run: () => this.start() };
+    const { munta } = this.g;
+    const { muntades } = this.game;
+    if (munta) return { label: this.g.id !== 'salts' ? 'Comença la volta' : muntades ? 'Comença el concurs' : 'Munta i comença', icon: muntades ? 'joc' : munta, munta: true, run: () => this.start() };
     return { label: 'Comença la cursa', icon: 'joc', run: () => this.start() };
   }
   private start() {
     this.right();
     const g = this.g;
-    if (g.munta) this.game.munta();
+    if (g.munta) this.game.munta(g.munta);
     const m = this.game.me;
     m.place(g.at.x, g.at.y + 0.05, g.at.z, g.yaw);
     m.frozen = true;
@@ -919,7 +920,7 @@ class Arc extends Challenge<Of<'arc'>> {
   }
 }
 
-export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' | 'aigua' | 'torres' | 'golf' | 'taula' | 'fulles' | 'vol' | 'russa' | 'cavallets' | 'gols' | 'equilibri' | 'melodia' }>): Challenge {
+export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' | 'aigua' | 'torres' | 'golf' | 'taula' | 'fulles' | 'vol' | 'russa' | 'cavallets' | 'gols' | 'equilibri' | 'melodia' | 'xoc' | 'avio' | 'tirolina' | 'corda' | 'explora' }>): Challenge {
   switch (g.kind) {
     case 'punt': return new Punt(game, g);
     case 'monedes': return new Monedes(game, g);

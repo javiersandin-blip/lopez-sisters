@@ -9,7 +9,17 @@ export const MIG = -3;
 /** the medieval bridge: middle, half length, height of its ends and of the road over the middle */
 export const PONT = { x: -101, z: -28, half: 17, y: 4.6, alt: 1.9, torre: -13.3 } as const;
 export const PLACA_BCN = { x: -142, z: 34, r: 14, y: 3.4 } as const;
-export const FIRA = { x: -210, z: 42, y: 6 } as const;
+/** the amusement park, on a hill over the city */
+export const FIRA = { x: -210, z: 42, y: 11 } as const;
+/** the adventure park behind the cliff: middle of its clearing */
+export const AVENTURA = { x: -138, z: -90, r: 12.5, y: 8 } as const;
+/** path along the edge of the crater */
+export const CARENA = 20;
+const carena = (i: number): [number, number, number] => {
+  const a = (i / 16) * Math.PI * 2;
+  // it begins in the south, where the way up arrives
+  return [VOLCA.x + Math.sin(a) * CARENA, VOLCA.z + Math.cos(a) * CARENA, i % 16 ? 20 : 18.7];
+};
 export const GLOBUS = { x: -216, z: -22, y: 6.4 } as const;
 
 export const PATHS_P: Path[] = [
@@ -21,10 +31,16 @@ export const PATHS_P: Path[] = [
   { pts: [[-138, -34, 5.2], [-150, -22, 5.6], [-166, -15, 5.8], [-184, -14, 6], [-200, -18, 6.2], [-212, -22, 6.4]], w: 2.2, b: 6, kind: 'terra' },
   // beech wood -> up the volcano and down into the crater
   { pts: [[-160, -18, 5.8], [-163, -28, 7.4], [-166, -37, 11], [-173, -40, 14], [-181, -41, 17], [-188, -43.5, 19], [-188.5, -48, 17.8], [-188, -57, 14.2]], w: 2, b: 4, kind: 'terra' },
+  // around the crater
+  { pts: Array.from({ length: 17 }, (_, i) => carena(i)), w: 1.7, b: 3, kind: 'terra' },
+  // way back from the balloons, between the wood and the city: a ring for bikes
+  { pts: [[-206, -19.5, 6.3], [-205, -11, 6.2], [-196, -5.5, 6], [-180, -4.5, 5.8], [-164, -5, 5.5], [-153, -9, 5.4], [-147, -18, 5.4], [-146, -26, 5.4]], w: 1.9, b: 5, kind: 'terra' },
+  // village -> adventure park
+  { pts: [[-141, -37, 5.2], [-146, -48, 5.6], [-151.5, -57, 6], [-152.5, -68, 6.6], [-151.5, -77, 7.4], [-147, -84, 8]], w: 2, b: 4, kind: 'terra' },
   // village -> Barcelona
   { pts: [[-132, -32, 5.1], [-131, -18, 4.6], [-132, -4, 4], [-136, 10, 3.6], [-141, 22, 3.4]], w: 2.4, b: 6, kind: 'terra' },
   // the avenue, up to the fair
-  { pts: [[-154, 35, 3.4], [-166, 36, 3.6], [-178, 37, 4.4], [-190, 39, 5.6], [-200, 40, 6]], w: 4.2, b: 6, kind: 'pedra' },
+  { pts: [[-154, 35, 3.4], [-166, 36, 3.6], [-176, 37, 5.2], [-184, 38, 8], [-191, 39, 10.4], [-200, 40, 11]], w: 4.2, b: 6, kind: 'pedra' },
   // square -> park of the dragon
   { pts: [[-137, 46, 3.5], [-131, 55, 4.2], [-127, 62, 4.6]], w: 2.2, b: 5, kind: 'pedra' },
 ];
@@ -33,10 +49,13 @@ export const DRECERES: [number, number][][] = [
   [[-141, 22], [-153, 25], [-154, 35]],
   [[-141, 22], [-138, 29], [-138, 39], [-137, 46]],
   [[-154, 35], [-144, 36.5], [-138, 39]],
-  [[-190, 39], [-183.3, 43], [-183, 57], [-182, 67]],
+  [[-176, 37], [-174.5, 43.5], [-171, 58], [-176, 66], [-182, 67]],
   [[-136, -36], [-131, -41], [-131, -50], [-130, -54]],
 ];
 export const PADS_P: Pad[] = [
+  // the hill of the park; what comes later carves it
+  { x: FIRA.x, z: FIRA.z, r: 25, y: FIRA.y, b: 10 },
+  { x: -191, z: 18, r: 13, y: FIRA.y, b: 8 },
   { x: -136, z: -38, r: 11, y: 5.2, b: 6 },
   { x: -134, z: -60, r: 17, y: 5.2, b: 7 },
   { ...GLOBUS, r: 10, b: 7 },
@@ -50,7 +69,7 @@ export const PADS_P: Pad[] = [
   // park and football field
   { x: -126, z: 66, r: 9, y: 4.6, b: 6 },
   { x: -182, z: 73, r: 9, y: 3.6, b: 6 },
-  { x: FIRA.x, z: FIRA.z, r: 25, y: FIRA.y, b: 8 },
+  { x: AVENTURA.x, z: AVENTURA.z, r: AVENTURA.r, y: AVENTURA.y, b: 6 },
 ];
 
 /** Height of the land in the west, with sea all around. */

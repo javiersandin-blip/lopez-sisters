@@ -180,9 +180,76 @@ def salsitxa():
     return {'cos': cos, 'cap': cap, 'pota': pota, 'cua': cua}
 
 
-def build():
+# =================================================================== GOLDEN
+O0, O1, O2 = H('#EBC07C', .75), H('#D59C50', .75), H('#F9E4BC', .75)
+OP = {'cap': (0, -.36, .70), 'davant': (.105, -.245, .40), 'darrere': (.112, .27, .40), 'cua': (0, .40, .58)}
+
+
+def golden():
+    """Golden retriever: big, long soft coat, feathers on chest, belly and tail."""
+    cos, b = M(), M()
+    b.tube([(0, -.25, .52), (0, 0, .505), (0, .26, .52)], [.185, .168, .172], O0, 22, 16)
+    b.ell((0, -.24, .51), (.19, .19, .205), O0, 26, 18)
+    b.ell((0, .27, .505), (.185, .175, .18), O0, 26, 18)
+    b.tube([(0, -.27, .58), (0, -.37, .72)], [.145, .115], O0, 18, 8)
+    # chest and belly feathers
+    for k in range(4):
+        b.cap((0, -.36 + k * .035, .56 - k * .05), (0, -.42 + k * .07, .44 - k * .06), .10 - k * .01, .03, O0, 10)
+    for k in range(5):
+        b.cap((0, -.16 + k * .09, .40), (0, -.13 + k * .09, .315), .07, .018, O0, 8)
+    for s in (1, -1):
+        b.cap((s * .10, .38, .44), (s * .10, .45, .30), .08, .02, O0, 9)
+
+    def coat(p, n):
+        w = .5 + .5 * noise.noise(Vector((p.x * 9, p.y * 5, p.z * 16)))
+        c = mix(O0, O1, smooth(.5, .68, p.z) * .55 + .25 * w)
+        return mix(c, O2, max(smooth(.42, .33, p.z), smooth(-.36, -.42, p.y) * smooth(.66, .56, p.z) * smooth(.13, .07, abs(p.x))))
+    cos.join(fuse(b, .017, 1300, 4, paint=coat))
+    collar(cos, (0, -.335, .665), .138, H('#2F8F6B', .4), .65)
+    cos.ell((0, -.462, .60), (.032, .014, .034), GOLD, 14, 9)
+
+    cap, b = M(), M()
+    b.ell((0, -.03, .125), (.165, .165, .145), O0, 34, 24)
+    b.tube([(0, -.13, .095), (0, -.24, .072), (0, -.315, .070)], [.105, .084, .068], O0, 20, 12)
+    for s in (1, -1):
+        b.ell((s * .038, -.27, .048), (.05, .07, .045), O0, 16, 10)
+
+    def face(p, n):
+        muzzle = smooth(-.15, -.22, p.y) * smooth(.12, .08, p.z)
+        brow = smooth(.045, .025, math.hypot(abs(p.x) - .06, p.z - .22)) * smooth(-.05, -.1, p.y)
+        return mix(mix(O0, O1, smooth(.17, .25, p.z) * .5), O2, max(muzzle, brow * .8))
+    cap.join(fuse(b, .0125, 1400, 4, paint=face))
+    for s in (1, -1):
+        e = M()
+        e.tube([(s * .105, .0, .215), (s * .168, -.005, .205), (s * .198, -.02, .12), (s * .188, -.03, .01)], [.036, .058, .074, .050], O1, 14, 16, flat=.38, up=(0, 1, 0))
+        cap.join(fuse(e, .0095, 330, 3, paint=lambda p, n: mix(O1, H('#BE8038', .75), smooth(.1, .0, p.z))))
+    cap.ell((0, -.372, .098), (.036, .024, .027), NOSE, 14, 9)
+    cap.ell((.010, -.393, .108), (.009, .004, .006), H('#8B7A74', .2), 6, 5)
+    cap.tube([(-.052, -.285, .020), (-.026, -.335, .010), (0, -.352, .040), (.026, -.335, .010), (.052, -.285, .020)], [.005, .006, .005, .006, .005], H('#5A2E1C', .4), 6, 12)
+    cap.tube([(0, -.28, .000), (0, -.335, -.020), (0, -.345, -.075)], [.032, .034, .026], H('#FF7F93', .3), 12, 8, flat=.35, up=(1, 0, 0))
+    look(cap, (0, -.158, .165), .068, .036, H('#7A4A28', .1))
+
+    pota, b = M(), M()
+    b.tube([(0, 0, .04), (0, .010, -.17), (0, 0, -.345)], [.082, .054, .050], O0, 14, 12)
+    b.cap((0, .04, -.02), (0, .085, -.16), .05, .014, O0, 8)
+    b.ell((0, -.026, -.362), (.060, .082, .038), O0, 16, 10)
+    pota.join(fuse(b, .012, 300, 3, paint=lambda p, n: mix(O0, O2, smooth(-.16, -.28, p.z))))
+
+    cua, b = M(), M()
+    b.tube([(0, -.04, -.01), (0, .12, .01), (0, .25, .07), (0, .36, .17)], [.045, .042, .036, .016], O0, 14, 16)
+    for k in range(6):
+        y = .07 + k * .052
+        b.cap((0, y, .005 + k * .022), (0, y + .05, -.10 + k * .024), .045, .012, O0, 8)
+    cua.join(fuse(b, .0115, 420, 3, paint=lambda p, n: mix(O0, O2, smooth(.03, -.06, p.z - .45 * max(0, p.y - .1)))))
+    return {'cos': cos, 'cap': cap, 'pota': pota, 'cua': cua}
+
+
+def build(qui=('gatet', 'gosset', 'salsitxa')):
     out, whole = {}, {}
-    for name, parts, at in (('gatet', gatet(), GP), ('gosset', gosset(), PP), ('salsitxa', salsitxa(), SP)):
+    TOTS = {'gatet': (gatet, GP), 'gosset': (gosset, PP), 'salsitxa': (salsitxa, SP), 'golden': (golden, OP)}
+    for name in qui:
+        fn, at = TOTS[name]
+        parts = fn()
         for k, m in parts.items():
             ao(m, .12, .5, 24)
             out[f'{name}_{k}'] = (m, None, 80)

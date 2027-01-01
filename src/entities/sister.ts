@@ -60,6 +60,8 @@ export class SisterView {
   carried = false;
   /** in a kart: steering -1..1, and arms up */
   steer = 0;
+  /** on a bicycle: turn of the pedals */
+  pedal: number | null = null;
   cheer = false;
   private seat: { y: number; z: number; genet: boolean } | null = null;
   /** Rides on something: she becomes part of it until stand(). */
@@ -74,6 +76,11 @@ export class SisterView {
   esqui: { pitch: number; lean: number; air: boolean; gir: number; v: number } | null = null;
   /** Standing on a board with a paddle: the stroke, and the side from -1 to 1. */
   rem: { fase: number; costat: number } | null = null;
+  /** Hanging from a bar with both hands. */
+  penja = false;
+  /** Leaning to a side, and arms open to keep the balance. */
+  inclina = 0;
+  equilibri = false;
   /** Carrying something with both hands. */
   porta = false;
   /** at the ball with the putter: how far the club is, back (-) or forward (+) */
@@ -331,7 +338,7 @@ export class SisterView {
       root.rotation.set(this.esqui.pitch, m.yaw + this.esqui.gir * Math.PI * 2, this.esqui.lean, 'YXZ');
     } else {
       root.position.set(b.x, b.y, b.z);
-      root.rotation.set(0, m.yaw, 0);
+      root.rotation.set(0, m.yaw, this.inclina, 'YXZ');
     }
 
     const sp = Math.min(1, m.speed / m.t.speed);
@@ -355,7 +362,14 @@ export class SisterView {
         set(p.legR, -0.72, 0, -0.5);
         p.shinL[0] = p.shinR[0] = 0.95;
       }
-      set(p.torso, -0.04, 0, w * 0.16);
+      if (this.pedal !== null) {
+        const [q, r] = [Math.sin(this.pedal), Math.cos(this.pedal)];
+        set(p.legL, -0.95 + q * 0.36, 0, 0.14);
+        set(p.legR, -0.95 - q * 0.36, 0, -0.14);
+        p.shinL[0] = 0.95 + r * 0.34;
+        p.shinR[0] = 0.95 - r * 0.34;
+      }
+      set(p.torso, this.pedal === null ? -0.04 : 0.2, 0, w * 0.16);
       set(p.head, 0.02, w * 0.35, w * 0.08);
       if (this.cheer || this.mood === 'festa') {
         const q = Math.sin(t * 12) * 0.2;
@@ -431,6 +445,17 @@ export class SisterView {
       const shin = mar ? 0.155 : 0.253;
       lift = thigh * (Math.cos(low * 1.15) - 1) + shin * (Math.cos(low * 0.6) - 1) + 0.03;
       rate = 14;
+    } else if (this.penja) {
+      const w = Math.sin(t * 5) * 0.07;
+      p.hips[0] = -0.12;
+      set(p.armL, -2.3, 0, 0.3);
+      set(p.armR, -2.3, 0, -0.3);
+      p.foreL[0] = p.foreR[0] = 0;
+      p.legL[0] = -0.75 + w;
+      p.legR[0] = -0.6 - w;
+      p.shinL[0] = 0.75 - w;
+      p.shinR[0] = 0.6 + w;
+      p.head[0] = -0.05;
     } else if (m.pounding) {
       // a turn in the air, knees to the chest, and down
       p.hips[0] = 0;
@@ -602,6 +627,12 @@ export class SisterView {
       rate = 10;
     }
 
+    if (this.equilibri) {
+      set(p.armL, -0.55, 0, 0.5);
+      set(p.armR, -0.55, 0, -0.5);
+      p.foreL[0] = p.foreR[0] = -0.75;
+      p.torso[2] = this.inclina * 0.5;
+    }
     if (this.porta && !this.seat) {
       set(p.armL, -0.95, 0, -0.12);
       set(p.armR, -0.95, 0, 0.12);

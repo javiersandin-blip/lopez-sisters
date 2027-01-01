@@ -115,16 +115,34 @@ await p.evaluate(async () => {
       bot.target = null;
       return new Promise((r) => setTimeout(() => { settle(); r(has('fulles')); }, 1300));
     },
-    viatge(c, s, fi) {
+    viatge(c, s, fi, on = c.g.at) {
       begin(c);
       if (!c.running || !g.ocupada) return `no comença: ${g.act?.label}`;
       if (!until(() => { if (!c.running) return true; if (c.sim) fi(c.sim); return false; }, s)) { c.abort(); return 'no acaba'; }
       settle();
       step(20);
-      return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(c.g.at, 4)) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+      return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(on, 4)) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
     },
     vol(c) { return play.viatge(c, 220, (v) => { const q = v.propera; if (q) { c.dx = q.x - v.x - v.vx * 0.6; c.dz = q.z - v.z - v.vz * 0.6; c.foc = v.y + v.vy * 0.6 < q.y; } }); },
     russa(c) { return play.viatge(c, 110, (u) => { const e = u.propera; const ara = e && e.s - u.s < 4; c.cmdX = ara ? e.lloc : 0; c.cmdUp = !!ara && e.lloc === 0; }); },
+    xoc(c) { return play.viatge(c, 150, (x) => { const p = x.presa, a = x.cotxes[0]; c.cmdX = p ? p.x - a.x : 0; c.cmdZ = p ? p.z - a.z : 0; }); },
+    avio(c) { return play.viatge(c, 60, (v) => { c.cmdUp = !!v.propera && v.propera.h > v.h + v.vh * 0.15; }); },
+    tirolina(c) { return play.viatge(c, 60, (t) => { c.cmdX = t.propera?.lloc ?? 0; }, c.g.b); },
+    corda(c) {
+      let ant = 0;
+      return play.viatge(c, 90, (q) => { const d = (q.q - ant) * 60; ant = q.q; c.cmdX = -(q.q * 2 + d * 0.8); c.camina = Math.abs(q.q) < 0.6; }, c.g.b);
+    },
+    async explora(c) {
+      for (const q of c.g.llocs) {
+        put(q);
+        if (g.act?.icon !== 'lupa') return `${q.nom}: ${g.act?.label}`;
+        bot.act = true; step(3);
+      }
+      if (c.vistos.size !== c.g.llocs.length) return `vistos: ${c.vistos.size}`;
+      await new Promise((r) => setTimeout(r, 3800));
+      settle();
+      return has(c.g.id);
+    },
     cavallets(c) { return play.viatge(c, 110, (a) => { if (a.aprop) a.prova(); }); },
     gols(c) { return play.viatge(c, 200, (s) => { if (s.estat !== 'quieta' || c.cursa >= 0) return; s.aim = s.porter > 0 ? -0.78 : 0.78; if (s.k > 0.5 && Math.abs(s.porter) > 0.8) c.pica(0.6); }); },
     equilibri(c) {
@@ -238,9 +256,23 @@ await p.evaluate(async () => {
     cursa(c) {
       begin(c);
       if (c.g.who !== 'tots' && g.active !== c.g.who) return 'no canvia de germana';
+      if (c.g.id === 'circuit') {
+        // steps, bridge, logs, zip line and beam, ring by ring
+        const esgl = [[-144.9, -84.2, 0.8], [-143.7, -82.6, 1.6]].map(([x, z, y]) => ({ x, y: c.g.at.y + y, z }));
+        // the two logs move: their place is read while she runs
+        const troncs = g.layout.motions.map((m) => m.solid).filter((t) => Math.hypot(t.x + 131.3, t.z + 85.2) < 3).sort((a, b) => a.x - b.x).map((t) => ({ get x() { return t.x; }, get y() { return t.y1; }, get z() { return t.z; } }));
+        const an = c.g.rings.map((q) => ({ ...q, y: q.y - 0.9 }));
+        for (const q of [...esgl, ...an.slice(0, 3), ...troncs, ...an.slice(4)]) { if (q.y !== undefined && g.tirolines.ocupada) until(() => !g.tirolines.ocupada, 12); bot.target = q; until(() => (near(q, 0.7) && g.me.body.grounded && Math.abs(g.me.body.y - q.y) < 0.5) || g.tirolines.ocupada || !c.running, 9); if (!c.running) break; }
+        bot.target = null;
+        until(() => !c.running, 4);
+        if (!has(c.g.id)) { const r = `anella ${c.i}: ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`; c.abort(); return r; }
+        return true;
+      }
       const rt = c.g.route;
       for (const q of rt) { bot.target = q; until(() => near(q, 0.8) || !c.running, 14); if (!c.running) break; }
       until(() => !c.running, 6);
+      bot.target = null;
+      if (c.g.munta) { const be = (c.g.munta === 'bici' ? g.bicis : g.cavalls).muntat; g.baixa(true); if (!be || g.muntades) return 'no munta o no baixa'; }
       return has(c.g.id);
     },
     simon(c) {
@@ -590,6 +622,78 @@ if (runs('mon')) {
     val('barcelona', s('barcelona'), 'a');
     val('piscina', { ...g.layout.piscina, y: g.layout.piscina.y }, 'b');
     val('ametlla', { x: -58, y: 9, z: 20 }, 'e');
+    return Object.values(r).every((v) => v === true) || r;
+  }));
+  check('bicis: puja, pedala, toca el timbre i baixa', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    for (const [i, q] of g.layout.bicis.entries()) {
+      robot.put({ x: q.x + 60, y: q.y + 20, z: q.z }); robot.step(5);
+      robot.put({ x: q.x + Math.sin(q.yaw) * 2.2, y: q.y, z: q.z + Math.cos(q.yaw) * 2.2 });
+      r[`${i} ofereix`] = robot.until(() => g.act?.icon === 'bici', 3) || g.act?.label;
+      robot.bot.act = true; robot.step(3);
+      r[`${i} munta`] = g.bicis.muntat && !g.cavalls.muntat && !!g.views.mar.seat && !!g.views.mir.seat;
+      const [x, z] = [g.me.body.x, g.me.body.z];
+      robot.bot.push = { mx: Math.sin(q.yaw), mz: Math.cos(q.yaw) }; robot.step(90); robot.bot.push = null;
+      r[`${i} corre`] = Math.hypot(g.me.body.x - x, g.me.body.z - z) > 6 || [g.me.body.x - x, g.me.body.z - z];
+      robot.bot.power = true; robot.step(20);
+      r[`${i} baixa`] = robot.until(() => g.act?.label === 'Baixa de la bici', 3) || g.act?.label;
+      robot.bot.act = true; robot.step(3);
+      r[`${i} a peu`] = !g.bicis.muntat && !g.views.mar.seat && g.views.mar.pedal === null;
+    }
+    return Object.values(r).every((v) => v === true) || r;
+  }));
+  check('tirolines lliures: baixen i deixen a la plataforma', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    for (const [i, c] of g.tirolines.cables.entries()) {
+      robot.put(c.a);
+      r[`${i} ofereix`] = g.act?.icon === 'tirolina' || g.act?.label;
+      robot.bot.act = true; robot.step(3);
+      r[`${i} baixa`] = g.tirolines.ocupada && robot.until(() => !g.tirolines.ocupada, 15);
+      robot.step(40);
+      r[`${i} arriba`] = (Math.hypot(g.me.body.x - c.b.x, g.me.body.z - c.b.z) < 1.5 && Math.abs(g.me.body.y - c.b.y) < 0.3 && !g.views.mar.penja) || [g.me.body.x, g.me.body.y, g.me.body.z];
+    }
+    return Object.values(r).every((v) => v === true) || r;
+  }));
+  check('golden: ve amb els tiets, s’acaricia i marxa amb ells', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    g.papis.treu(false); g.papis.wait = 999; g.mascota.treu(false); g.mascota.wait = 999; g.tiets.treu(false);
+    robot.put({ x: 0, y: 4, z: 12 }); robot.step(30);
+    r.sol = !g.golden.aqui;
+    g.tiets.torn = 2; g.tiets.wait = 0;
+    r.ve = robot.until(() => g.tiets.aqui, 5) && (robot.step(5), g.golden.aqui && g.goldenView.group.children.some((o) => o.visible));
+    robot.until(() => g.tiets.estat === 'espera' && g.golden.seu, 20);
+    const q = g.golden.body;
+    r.boto = false;
+    for (let k = 0; k < 8 && !r.boto; k++) { robot.put({ x: q.x + Math.sin(k * 0.8) * 1.3, y: q.y, z: q.z + Math.cos(k * 0.8) * 1.3 }); r.boto = g.act?.label === 'Acaricia el golden'; }
+    robot.bot.act = true; robot.step(5);
+    r.caricia = g.golden.estat === 'caricia';
+    robot.step(200);
+    r.segueix = g.golden.estat === 'segueix';
+    g.tiets.treu(false); robot.step(3);
+    r.marxa = !g.golden.aqui;
+    g.tiets.wait = 999;
+    return Object.values(r).every((v) => v === true) || r;
+  }));
+  check('miralls i teatrets', await p.evaluate(() => {
+    const g = joc;
+    const r = {};
+    const l = g.layout.coses;
+    for (const [i, c] of l.filter((q) => q.que === 'mirall').entries()) {
+      robot.put({ x: c.x, y: c.y, z: c.z + 1.6 }); robot.step(60);
+      r[`mirall ${i}`] = Math.abs(g.views[g.active].root.scale.y - 1) > 0.25;
+    }
+    robot.put({ x: -196, y: 11, z: 41 }); robot.step(90);
+    r.torna = Math.abs(g.views.mar.root.scale.y - 1) < 0.02;
+    for (const [i, c] of l.filter((q) => q.que === 'automat').entries()) {
+      robot.put({ x: c.x, y: c.y, z: c.z + 1.4 });
+      r[`teatret ${i}`] = g.act?.label === 'Posa-hi una moneda' || g.act?.label;
+      robot.bot.act = true; robot.step(5);
+      r[`balla ${i}`] = g.classic.musica;
+      robot.step(460);
+    }
     return Object.values(r).every((v) => v === true) || r;
   }));
   check('cavall i poni: munta, no entra a casa ni a l’aigua', await p.evaluate(() => {

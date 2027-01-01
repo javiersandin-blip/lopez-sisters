@@ -13,6 +13,7 @@ import type { Regata } from '../entities/aigua.ts';
 import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
+import type { Tram } from './cable.ts';
 import { boscPonent, ponent } from './layoutponent.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
@@ -33,8 +34,8 @@ export type Goal = GoalBase &
   (
     | { kind: 'punt' }
     | { kind: 'monedes'; n: number }
-    /** munta: on horseback */
-    | { kind: 'cursa'; yaw: number; rings: Point[]; or: number; plata: number; munta?: boolean }
+    /** munta: on horseback or by bike */
+    | { kind: 'cursa'; yaw: number; rings: Point[]; or: number; plata: number; munta?: 'cavall' | 'bici' }
     | { kind: 'simon' | 'formes' | 'ordre' | 'llums'; tiles: Solid[]; r: number }
     | { kind: 'caixes'; crates: Solid[]; plates: Point[]; box: [number, number, number, number]; reset: Point }
     | { kind: 'flors'; flowers: Point[] }
@@ -68,6 +69,14 @@ export type Goal = GoalBase &
     | { kind: 'gols'; pilota: Point; porta: Point; n: number }
     /** a ball on a board that tilts */
     | { kind: 'equilibri'; taula: Point }
+    /** the amusement park: bumper cars on their floor, and the plane around its tower */
+    | { kind: 'xoc'; terra: Point }
+    | { kind: 'avio'; torre: Point }
+    /** the adventure park: a long zip line with stars, and a rope to cross without falling */
+    | { kind: 'tirolina'; a: Point; b: Point }
+    | { kind: 'corda'; a: Point; b: Point }
+    /** signs with something to look at closely */
+    | { kind: 'explora'; llocs: (Point & { nom: string; text: string })[] }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -78,7 +87,7 @@ export interface Stop extends Parada { zone: Zone; mira?: { x: number; z: number
 /** House that can be entered: seen from the front, without its roof, while somebody is in. */
 export interface Casa { nom: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; porta: Point }
 /** Things to play with that are not a challenge: swings, piles of leaves, trees to shake… */
-export interface Cosa { que: 'gronxador' | 'munt' | 'pilota' | 'piano' | 'taronger' | 'ametller' | 'font'; x: number; y: number; z: number; yaw: number; solid?: Solid }
+export interface Cosa { que: 'gronxador' | 'munt' | 'pilota' | 'piano' | 'taronger' | 'ametller' | 'font' | 'mirall' | 'automat'; x: number; y: number; z: number; yaw: number; solid?: Solid }
 export type Sorpresa = 'llumetes' | 'bombolles' | 'sabates';
 export interface Layout {
   blocks: Block[];
@@ -100,6 +109,10 @@ export interface Layout {
   tiets: (Point & { yaw: number; dins: boolean })[];
   /** rails where the horse and the pony wait */
   quadres: (Point & { yaw: number })[];
+  /** rails with the two bicycles */
+  bicis: (Point & { yaw: number })[];
+  /** zip lines that are always open: from deck to deck */
+  cables: Tram[];
   /** chairlift: from the village to the top */
   telecadira: { a: Point; b: Point; pilones: Point[] };
   /** boards and boat to go around */
@@ -122,7 +135,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], bicis: [], cables: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -761,7 +774,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     const volta = [[-5.5, 16.5, 2.1], [5, 16.5, 2.1], [10.5, 21, 1.5], [5, 25.5, 2.1], [-5.5, 25.5, 2.1], [-11, 21.5, 1.5]] as const;
     const g = (x: number, z: number) => P(x, H(x, z), z);
     L.goals.push({
-      id: 'salts', kind: 'cursa', munta: true, nom: 'El concurs de salts', zone: 'placa', who: 'tots', pista: 'Munta el cavall o el poni i salta les quatre tanques',
+      id: 'salts', kind: 'cursa', munta: 'cavall', nom: 'El concurs de salts', zone: 'placa', who: 'tots', pista: 'Munta el cavall o el poni i salta les quatre tanques',
       at: g(-11, 16.5), yaw: Math.PI / 2, rings: volta.map(([x, z, up]) => P(x, H(x, z) + up, z)), or: 12, plata: 20,
       route: [g(-11, 16.5), g(-2.5, 16.5), g(8, 17), g(10.5, 21), g(8, 25.2), g(2, 25.5), g(-8.4, 25.5), g(-11, 21.5)],
     });

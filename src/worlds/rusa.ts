@@ -1,13 +1,15 @@
 /** The roller coaster of the fair: its track and how a car runs on it. No scene, so that it can be tested. */
 import { clamp, hyp } from '../engine/math.ts';
+import { FIRA } from './ponent.ts';
 
-/** x, height of the rails, z: a closed loop that begins in the station. Lifted by a chain up to the top. */
+/** x, height of the rails over a ground at 6, z: a closed loop that begins in the station. Lifted by a chain up to the top. */
 const PUNTS: readonly (readonly [number, number, number])[] = [
   [-206, 7, 30], [-206, 7, 23], [-206.4, 7.4, 16.5], [-209, 9.6, 10], [-214.5, 13, 5.5], [-222, 16.6, 4], [-229.5, 18.6, 6],
   [-234.5, 16.6, 12], [-235.5, 11.2, 19.5], [-232, 7.9, 26.5], [-225.5, 9.2, 29], [-219.5, 13.4, 26], [-217.5, 15.2, 19.5], [-220.5, 13, 13.5],
   [-226.5, 9.3, 12.5], [-229, 7.9, 18], [-225, 7.9, 22.6], [-218.5, 7.9, 23.2], [-213.4, 7.6, 27], [-212.6, 7.3, 33], [-209.3, 7, 36.2],
 ];
-export const ESTACIO = { x: -206, z: 26.5, y: 6 } as const;
+/** the hill of the park is higher than that */
+const PUJA = FIRA.y - 6;
 /** where the chain lets go, as a part of the whole lap */
 const CIM = 6;
 const G = 9.5;
@@ -30,13 +32,13 @@ export class Rails {
       const [a, b, c, d] = [-1, 0, 1, 2].map((j) => q[(i + j + N) % N]![k]) as [number, number, number, number];
       return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
     };
-    const fi: [number, number, number, number][] = [[at(0, 0), at(0, 1), at(0, 2), 0]];
+    const fi: [number, number, number, number][] = [[at(0, 0), at(0, 1) + PUJA, at(0, 2), 0]];
     let s = 0;
     let cim = 0;
     for (let k = 1; k <= N * 80; k++) {
       const t = k / 80;
       const a = fi[k - 1]!;
-      const b = [at(t % N, 0), at(t % N, 1), at(t % N, 2)] as const;
+      const b = [at(t % N, 0), at(t % N, 1) + PUJA, at(t % N, 2)] as const;
       s += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       fi.push([...b, s]);
       if (k === CIM * 80) cim = s;

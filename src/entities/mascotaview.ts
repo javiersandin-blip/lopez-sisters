@@ -9,12 +9,15 @@ export const MIDES: Record<Model, Mides> = {
   gatet: { k: 0.82, cap: [0.345, 0.17], davant: [0.07, 0.2, 0.125], darrere: [0.078, 0.2, -0.15], cua: [0.29, -0.225], boca: [0.07, 0.24] },
   gosset: { k: 0.88, cap: [0.43, 0.205], davant: [0.082, 0.245, 0.15], darrere: [0.09, 0.245, -0.165], cua: [0.37, -0.245], boca: [0.02, 0.33] },
   salsitxa: { k: 1.02, cap: [0.275, 0.34], davant: [0.078, 0.115, 0.25], darrere: [0.082, 0.115, -0.27], cua: [0.235, -0.37], boca: [0.03, 0.37] },
+  golden: { k: 0.92, cap: [0.7, 0.36], davant: [0.105, 0.4, 0.245], darrere: [0.112, 0.4, -0.27], cua: [0.58, -0.4], boca: [0.05, 0.4] },
 };
+/** what the picture needs to know of somebody with four legs */
+export type Quatre = Pick<Mascota, 'aqui' | 'model' | 'qui' | 'body' | 'speed' | 'yaw' | 'seu' | 'amic'> & { estat: string; ball: { on: boolean; held: unknown; x: number; y: number; z: number } };
 interface Cos { root: THREE.Group; tors: THREE.Group; cap: THREE.Group; cua: THREE.Group; potes: THREE.Group[]; boca: THREE.Object3D }
 
 export class MascotaView {
   readonly group = new THREE.Group();
-  private readonly cossos: Record<Model, Cos>;
+  private readonly cossos: Partial<Record<Model, Cos>>;
   private readonly all: [Model, Cos][];
   private readonly ball: THREE.Group;
   private readonly v = new THREE.Vector3();
@@ -23,7 +26,7 @@ export class MascotaView {
   private air = 0;
   private dig = 0;
 
-  constructor(view: WorldView) {
+  constructor(view: WorldView, models: readonly Model[] = ['gatet', 'gosset', 'salsitxa']) {
     const make = (n: Model): Cos => {
       const q = MIDES[n];
       const root = new THREE.Group();
@@ -49,7 +52,7 @@ export class MascotaView {
       this.group.add(root);
       return { root, tors, cap, cua, potes, boca };
     };
-    this.cossos = { gatet: make('gatet'), gosset: make('gosset'), salsitxa: make('salsitxa') };
+    this.cossos = Object.fromEntries(models.map((n) => [n, make(n)]));
     this.all = Object.entries(this.cossos) as [Model, Cos][];
     this.ball = view.mesh('pilota');
     const r = new THREE.Box3().setFromObject(this.ball).getSize(this.v).y / 2;
@@ -58,12 +61,12 @@ export class MascotaView {
     this.group.add(this.ball);
   }
 
-  update(m: Mascota, dt: number, t: number) {
+  update(m: Quatre, dt: number, t: number) {
     const cat = m.qui === 'gatet';
     for (const [n, c] of this.all) c.root.visible = m.aqui && n === m.model;
     this.ball.visible = m.aqui && m.ball.on;
     if (!m.aqui) return;
-    const c = this.cossos[m.model];
+    const c = this.cossos[m.model]!;
     // a long back sits lower, or the front would rise too much
     const seat = m.model === 'salsitxa' ? 0.24 : 0.4;
     const b = m.body;
