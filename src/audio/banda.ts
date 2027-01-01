@@ -255,6 +255,20 @@ export class Banda {
     const arrel = Math.round(n / PAS) * PAS;
     this.sonaMostra(this.mostra(v + arrel, () => cou(v, arrel)), 2 ** ((n - arrel) / 12), t, vol * VOL[v], SOSTE.has(v) ? len : len + 0.35, SOSTE.has(v) ? 0.05 : 0.16, this.pan(p));
   }
+  /** For the piano and the table of rhythms: straight to an output, at once. */
+  solta(v: Instrument, n: number, vol: number, len: number, out: AudioNode) {
+    const arrel = Math.round(n / PAS) * PAS;
+    this.sonaMostra(this.mostra(v + arrel, () => cou(v, arrel)), 2 ** ((n - arrel) / 12), this.ctx.currentTime, vol * VOL[v], len, 0.25, out);
+  }
+  colpeja(p: Perc, vol: number, out: AudioNode) {
+    this.sonaMostra(this.mostra(p, () => couPerc(p)), 1, this.ctx.currentTime, vol * PV[p], 0.5, 0.02, out);
+  }
+  prepara(v: Instrument, notes: readonly number[]) {
+    for (const n of notes) {
+      const arrel = Math.round(n / PAS) * PAS;
+      this.mostra(v + arrel, () => cou(v, arrel));
+    }
+  }
   private cop(p: Perc, t: number, k: number) {
     this.sonaMostra(this.mostra(p, () => couPerc(p)), 1, t, k * PV[p], 0.5, 0.02, this.pan(PP[p]));
   }

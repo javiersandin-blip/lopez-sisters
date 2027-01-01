@@ -1,12 +1,12 @@
 /** Everything is synthesised: effects, music and ambience. No audio files to download. */
 import type { Zone } from '../worlds/terrain.ts';
 import { Banda } from './banda.ts';
-import type { Canco } from './musica.ts';
+import type { Canco, Instrument, Perc } from './musica.ts';
 
 type Voice = 'marimba' | 'campana' | 'flauta' | 'baix';
 const NOTE = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
-const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55, andorra: 0.6, garrotxa: 0.6, barcelona: 0.4 };
+const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55, andorra: 0.6, garrotxa: 0.6, barcelona: 0.4, girona: 0.75, bigues: 0.35 };
 
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -99,7 +99,7 @@ export class Audio {
     if (z === this.zone) return;
     this.zone = z;
     if (!this.ctx) return;
-    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560, andorra: 460, garrotxa: 380, barcelona: 500 }[z];
+    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560, andorra: 460, garrotxa: 380, barcelona: 500, girona: 460, bigues: 400 }[z];
     this.ambF.frequency.setTargetAtTime(f, this.ctx.currentTime, 1.5);
     // change the echo in silence, then bring it back
     const t = this.ctx.currentTime;
@@ -110,7 +110,7 @@ export class Audio {
       this.verb.buffer = this.hall(z);
       this.wet.gain.setTargetAtTime(WET[z], this.ctx.currentTime, 0.4);
     }, 350);
-    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09, andorra: 0.08, garrotxa: 0.07, barcelona: 0.05 }[z], this.ctx.currentTime, 1.5);
+    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09, andorra: 0.08, garrotxa: 0.07, barcelona: 0.05, girona: 0.07, bigues: 0.06 }[z], this.ctx.currentTime, 1.5);
   }
 
   /** Impulse of a place: open air is short and dull, the mountains answer late and long. */
@@ -118,7 +118,7 @@ export class Audio {
     let b = this.halls.get(z);
     if (b) return b;
     const c = this.ctx!;
-    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4], andorra: [1.7, 0.07, 0.8], garrotxa: [1.6, 0.05, 0.7], barcelona: [0.9, 0.03, 0.5] }[z] as [number, number, number];
+    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4], andorra: [1.7, 0.07, 0.8], garrotxa: [1.6, 0.05, 0.7], barcelona: [0.9, 0.03, 0.5], girona: [1.9, 0.02, 0.45], bigues: [0.7, 0.02, 0.6] }[z] as [number, number, number];
     const n = Math.floor(len * c.sampleRate);
     b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -268,13 +268,24 @@ export class Audio {
     this.tema = t;
     this.banda?.toca(t ?? this.zone);
   }
+  /** no music under what the girls play themselves */
+  calla = false;
+  /** One note of an instrument of the band, now. */
+  toca(v: Instrument, midi: number, vol = 1, len = 0.5) {
+    if (this.ctx?.state === 'running') this.banda?.solta(v, midi, vol, len, this.sfx);
+  }
+  cop(p: Perc, vol = 1) {
+    if (this.ctx?.state === 'running') this.banda?.colpeja(p, vol, this.sfx);
+  }
+  /** The samples of these notes are calculated before they are needed. */
+  prepara(v: Instrument, notes: readonly number[]) { this.banda?.prepara(v, notes); }
   get sona(): Canco { return this.tema ?? this.zone; }
   update(dt: number) {
     const c = this.ctx;
     if (!c || c.state !== 'running' || !this.banda) return;
     this.banda.toca(this.sona);
     this.banda.rapid = this.fast;
-    this.banda.fins(c.currentTime + 0.18, !this.musicOn);
+    this.banda.fins(c.currentTime + 0.18, !this.musicOn || this.calla);
     if (this.nit && this.zone !== 'andorra' && (this.grill -= dt) < 0) {
       // crickets: three quick trills, now here, now there. And an owl once in a while
       this.grill = 0.9 + Math.random() * 1.3;
@@ -287,7 +298,7 @@ export class Audio {
     if (this.nit) this.chirp = Math.max(this.chirp, 2);
     if (this.chirp < 0) {
       this.chirp = 3 + Math.random() * 7;
-      if (this.zone === 'pirineu' || this.zone === 'placa' || this.zone === 'garrotxa') this.piu(c.currentTime, 0.035, this.sfx);
+      if (this.zone === 'pirineu' || this.zone === 'placa' || this.zone === 'garrotxa' || this.zone === 'bigues') this.piu(c.currentTime, 0.035, this.sfx);
       else if (this.zone === 'platja') for (let i = 0; i < 3; i++) this.tone(1250, c.currentTime + i * 0.24, 0.2, 0.025, 'triangle', this.sfx, 850);
     }
   }
@@ -370,6 +381,7 @@ export class Audio {
       case 'piu': this.piu(t, 0.12, o); break;
       case 'gavina': for (let i = 0; i < 3; i++) this.tone(1300, t + i * 0.22, 0.2, 0.09, 'triangle', o, 820, 0.03); break;
       // a long moo, and a bleat that trembles
+      case 'coc': for (let i = 0; i < 3; i++) this.tone(520 + k * 90, t + i * 0.12, i === 2 ? 0.16 : 0.06, 0.12, 'sawtooth', this.boca(o, 900), i === 2 ? 760 : 430, 0.01); break;
       case 'muuu': this.tone(118, t, 0.95, 0.24, 'sawtooth', this.boca(o, 420), 156, 0.16); this.tone(150, t + 0.55, 0.7, 0.2, 'sawtooth', this.boca(o, 360), 104, 0.1); break;
       case 'bee': for (let i = 0; i < 8; i++) this.tone(392 - i * 7, t + i * 0.075, 0.085, 0.2 * (1 - i * 0.07), 'sawtooth', this.boca(o, 1150), 368 - i * 7, 0.015); break;
       case 'motor': for (let i = 0; i < 9; i++) this.tone(80 + (i % 2) * 18, t + i * 0.09, 0.1, 0.22, 'triangle', o, 95); this.tone(392, t + 0.1, 0.16, 0.14, 'square', o); this.tone(494, t + 0.3, 0.2, 0.14, 'square', o); break;
@@ -379,4 +391,4 @@ export class Audio {
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
   | 'timbre' | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
-  | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee';
+  | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee' | 'coc';

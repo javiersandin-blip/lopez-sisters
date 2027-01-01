@@ -6,12 +6,16 @@ import { Challenge, type Action } from './challenges.ts';
 import type { Game } from './game.ts';
 
 type Of<K extends Goal['kind']> = Extract<Goal, { kind: K }>;
-export type QueTaula = 'memory' | 'fitxes' | 'acudits' | 'busca';
+export type QueTaula = Of<'taula'>['que'];
 export const TAULA: Record<QueTaula, { label: string; icon: Action['icon'] }> = {
   memory: { label: 'Juga al memory', icon: 'cartes' },
   fitxes: { label: 'Juga a les fitxes', icon: 'fitxes' },
   acudits: { label: 'Llegeix els acudits', icon: 'riu' },
   busca: { label: 'Mira el llibre de buscar', icon: 'lupa' },
+  piano: { label: 'Toca el piano', icon: 'nota' },
+  ritmes: { label: 'Fes un ritme', icon: 'joc' },
+  estrelles: { label: 'Mira pel telescopi', icon: 'telescopi' },
+  pintura: { label: 'Pinta un quadre', icon: 'pinzell' },
 };
 
 export class Taula extends Challenge<Of<'taula'>> {

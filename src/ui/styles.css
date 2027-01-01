@@ -315,23 +315,24 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 .jocs .qui { flex: none; margin: 0; padding: 0; line-height: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--c); color: #fff; }
 .jocs .qui::before { content: none; }
 .jocs .qui .ic { width: 26px; height: 26px; }
-.mon .est { width: 17px; height: 17px; color: #fff; filter: drop-shadow(0 0 1.5px #1c2a4a) drop-shadow(0 0 1px #1c2a4a); }
-.mon .est.feta { color: #ffc933; }
-.mon-dibuix .est { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
-#ui .marca { position: absolute; transform: translate(-50%, -34px); display: grid; justify-items: center; font-size: 15px; background: none; padding: 0; transition: transform 0.12s; }
-#ui .marca:active { transform: translate(-50%, -34px) scale(0.92); }
-.marca img { width: 68px; height: 68px; padding: 5px; border-radius: 50%; background: var(--crema); border: 4px solid var(--sol); box-shadow: 0 3px 0 rgb(28 42 74 / 0.35); object-fit: contain; }
-.marca b { margin-top: -7px; padding: 2px 10px; border-radius: 12px; background: var(--tinta); color: #fff; white-space: nowrap; }
-/* name over the picture, where there is another place just below */
-#ui .marca.amunt { transform: translate(-50%, -50px); }
-#ui .marca.amunt:active { transform: translate(-50%, -50px) scale(0.92); }
-.marca.amunt b { order: -1; margin: 0 0 -7px; position: relative; z-index: 1; }
-.marca.petit { font-size: 13px !important; }
-.marca.petit img { width: 54px; height: 54px; border-color: #a9b6d6; }
+.mon .est { width: 17px; height: 17px; color: #ffc933; filter: drop-shadow(0 0 1.5px #1c2a4a) drop-shadow(0 0 1px #1c2a4a); }
+.fils { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fils line { stroke: #fff; stroke-width: 4px; vector-effect: non-scaling-stroke; }
+.punt { position: absolute; width: 15px; height: 15px; transform: translate(-50%, -50%); border-radius: 50%; background: #f0484e; border: 3px solid #fff; pointer-events: none; }
+#ui .marca { position: absolute; transform: translate(-50%, -32px); display: grid; justify-items: center; font-size: 14px; line-height: 1.2; background: none; padding: 0; transition: transform 0.12s; }
+#ui .marca:active { transform: translate(-50%, -32px) scale(0.92); }
+.marca img { width: 64px; height: 64px; padding: 5px; border-radius: 50%; background: var(--crema); border: 4px solid var(--sol); box-shadow: 0 3px 0 rgb(28 42 74 / 0.35); object-fit: contain; }
+.marca b { margin-top: -8px; padding: 2px 9px; border-radius: 12px; background: var(--tinta); color: #fff; white-space: nowrap; }
+.marca small { position: absolute; left: calc(50% + 12px); top: -5px; display: flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; border-radius: 10px; background: #fff; color: var(--tinta); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.marca small .ic { width: 13px; height: 13px; color: #c9bfae; }
+.marca small.totes .ic { color: #f5a800; }
+.marca.petit { font-size: 12px !important; }
+.marca.petit img { width: 48px; height: 48px; border-color: #a9b6d6; }
+.marca.petit small { display: none; }
 .mon .jo { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
 .mon .jo img { width: 44px; height: 44px; border-radius: 50%; background: #ffd3e3; border: 4px solid #fff; box-shadow: 0 0 0 4px var(--mar), 0 4px 10px rgb(28 42 74 / 0.5); animation: jo 1.3s ease-in-out infinite alternate; }
 @keyframes jo { to { transform: translateY(-7px); } }
-@media (max-height: 560px) { .marca img { width: 48px; height: 48px; } .marca.petit img { width: 40px; height: 40px; } #ui .marca { font-size: 12px; } #ui .marca.amunt { transform: translate(-50%, -38px); } .marca.petit b { display: none; } .mon .full { --h: min(calc(100dvh - var(--t) - var(--b) - 28px), calc((100vw - var(--l) - var(--r) - 320px) * var(--k))); } .mon aside { width: 250px; } .mon aside > p { display: none !important; } }
+@media (max-height: 560px) { .marca img { width: 38px; height: 38px; padding: 3px; border-width: 3px; } .marca.petit img { width: 32px; height: 32px; } #ui .marca { font-size: 10px; transform: translate(-50%, -19px); } .marca b { padding: 1px 6px; margin-top: -6px; } .marca small { font-size: 9px; left: calc(50% + 6px); } .marca small .ic { width: 9px; height: 9px; } .marca.petit b { display: none; } .mon .jo img { width: 30px; height: 30px; border-width: 3px; } .mon .full { --h: min(calc(100dvh - var(--t) - var(--b) - 28px), calc((100vw - var(--l) - var(--r) - 320px) * var(--k))); } .mon aside { width: 250px; } .mon aside > p { display: none !important; } }
 
 /* kart races: circuit and options, and the results */
 .carrera .full { width: min(900px, 100%); }
@@ -602,3 +603,80 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 }
 
 @media (min-height: 700px) and (min-width: 900px) { .fitxes .diu { font-size: 20px; } #ui .fx, #ui .posa { width: 58px; height: 76px; font-size: 37px; } .faristol { min-height: 104px; } }
+
+/* ---------- instruments, stars and painting (musica.ts, art.ts) */
+.ordres { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 12px; }
+.piano .teclat { position: relative; height: min(calc(100dvh - 260px), 520px); border-radius: 16px; background: #1d1b22; border: 8px solid #1d1b22; border-top-width: 18px; touch-action: none; }
+#ui .teclat button { position: absolute; top: 0; touch-action: none; }
+#ui .teclat .tb { height: 100%; background: linear-gradient(#fff, #f4efe6 82%, #ddd5c6); border: 1px solid #cfc6b6; border-radius: 0 0 10px 10px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; }
+.teclat .tb span { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 5px; border-radius: 17px; background: var(--c); color: var(--tinta); font-size: 15px; pointer-events: none; }
+#ui .teclat .tn { height: 58%; z-index: 1; background: linear-gradient(#3b3846, #15131a); border-radius: 0 0 8px 8px; }
+#ui .teclat .tb.on { background: linear-gradient(#fff, color-mix(in srgb, var(--c) 55%, #fff)); transform: translateY(3px); }
+#ui .teclat .tn.on { background: #6a6480; transform: translateY(3px); }
+#ui .teclat .ara { box-shadow: inset 0 0 0 5px var(--sol); animation: crida 0.9s ease-in-out infinite alternate; }
+@keyframes crida { to { box-shadow: inset 0 0 0 9px var(--sol); } }
+.cans { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#ui .cans button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: 22px; background: var(--crema2); }
+.tira { display: flex; align-items: center; gap: 6px; height: 46px; margin-bottom: 12px; overflow: hidden; }
+.tira i { flex: 0 0 auto; display: grid; place-items: center; height: 36px; width: calc(34px + var(--l) * 11px); border-radius: 12px; background: var(--c); color: var(--tinta); font-style: normal; font-weight: 800; }
+.tira i:first-child { height: 46px; box-shadow: inset 0 0 0 3px var(--tinta); }
+.tira b { margin-left: auto; color: var(--tinta2); white-space: nowrap; }
+#grava[aria-pressed="true"] { background: #f0484e !important; color: #fff !important; }
+
+.graella { display: grid; grid-template-columns: 92px repeat(var(--n), 1fr); gap: 5px; touch-action: none; }
+.graella b { display: flex; align-items: center; font-size: 15px; line-height: 1.1; border-left: 8px solid var(--c); padding-left: 8px; border-radius: 4px; }
+#ui .graella button { height: min(62px, calc((100dvh - 330px) / var(--f))); min-height: 30px; border-radius: 9px; background: #e7dfd0; touch-action: none; }
+#ui .graella button.q { background: #d8cdb9; }
+#ui .graella button[aria-pressed="true"] { background: var(--c); }
+#ui .graella button.ara { box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px var(--tinta2); }
+#ui .graella button[aria-pressed="true"].ara { transform: scale(1.1); }
+.balla { height: 84px; transition: transform 0.12s var(--surt); }
+.balla.amunt { transform: translateY(-14px) rotate(4deg); }
+
+.cel .volta { position: relative; }
+.cel .nit { display: block; width: 100%; max-height: calc(100dvh - 210px); border-radius: 18px; background: radial-gradient(circle at 50% 110%, #34508f, #17224d 55%, #0c1230); touch-action: none; }
+.linies line { stroke: #ffe9a8; stroke-width: 0.55; stroke-linecap: round; }
+.estel { cursor: pointer; outline: none; }
+.estel .halo { fill: #fff; opacity: 0; }
+.estel .nucli { fill: #fff6d6; }
+.estel text { fill: #fff; font-size: 3.4px; font-weight: 800; pointer-events: none; }
+.estel:focus-visible .halo { opacity: 0.25; }
+.estel.ma .halo { opacity: 0.4; fill: var(--sol); }
+.estel.seg .halo { opacity: 0.25; fill: var(--sol); animation: batega 0.8s ease-in-out infinite alternate; }
+@keyframes batega { to { opacity: 0.6; } }
+.nit.feta .linies line { stroke: var(--sol); stroke-width: 0.9; }
+.mapeta { position: absolute; right: 12px; top: 12px; width: 25%; border-radius: 12px; background: #fffdf6; padding: 4px; }
+.mapeta path { fill: none; stroke: var(--tinta2); stroke-width: 1.6; }
+.mapeta circle { fill: var(--tinta); }
+
+.taller { display: flex; gap: 14px; align-items: stretch; justify-content: center; --th: min(calc(100dvh - 180px), 560px); }
+.colors { display: grid; grid-template-columns: repeat(2, 46px); grid-auto-rows: 46px; gap: 9px; align-content: center; }
+#ui .colors button { border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 2px #d9cfbd; }
+#ui .colors button[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--tinta); transform: scale(1.08); }
+.tela { display: block; height: var(--th); aspect-ratio: 4 / 3; min-width: 0; border-radius: 6px; border: 10px solid #c8935a; background: #fffdf6; touch-action: none; cursor: crosshair; pointer-events: auto; }
+.eines { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.gruixos, .segells { display: flex; gap: 8px; justify-content: center; }
+#ui .gruixos button, #ui .segells button { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: var(--crema2); }
+#ui .gruixos button[aria-pressed="true"], #ui .segells button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--tinta); }
+.gruixos i { display: block; width: var(--g); height: var(--g); border-radius: 50%; background: var(--tinta); }
+.segells svg { width: 30px; fill: var(--tinta); }
+@media (max-height: 560px) {
+  .piano .teclat { height: calc(100dvh - 170px); }
+  .tira { height: 36px; margin-bottom: 6px; }
+  .tira i, .tira i:first-child { height: 32px; }
+  .cans { gap: 5px; margin-bottom: 6px; flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; }
+  #ui .cans button { flex: 0 0 auto; min-height: 36px; font-size: 14px; padding: 4px 10px; }
+  .graella { gap: 3px; }
+  #ui .graella button { height: calc((100dvh - 198px) / var(--f)); min-height: 18px; }
+  .graella b { font-size: 12px; }
+  .ordres { margin-top: 6px; gap: 6px; }
+  .ritmes .balla { display: none; }
+  .ritmes .ordres { flex-wrap: nowrap; }
+  #ui .ritmes .ordres button { min-height: 38px; padding: 4px 12px; font-size: 14px; }
+  .cel .nit { max-height: calc(100dvh - 148px); }
+  .taller { --th: calc(100dvh - 122px); gap: 8px; }
+  .colors { grid-template-columns: repeat(2, 34px); grid-auto-rows: 34px; gap: 6px; }
+  .eines { gap: 5px; }
+  #ui .gruixos button, #ui .segells button { width: 40px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) { #ui .teclat .ara, .estel.seg .halo { animation: none; } .balla { transition: none; } }

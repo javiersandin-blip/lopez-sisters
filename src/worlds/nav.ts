@@ -3,6 +3,7 @@ import type { PhysicsWorld } from '../engine/physics.ts';
 import type { Point } from '../entities/pilot.ts';
 import type { Layout } from './layout.ts';
 import { DRECERES, PONT } from './ponent.ts';
+import { PONT_FERRO } from './riu.ts';
 import { PATHS, type Terrain } from './terrain.ts';
 import { hyp } from '../engine/math.ts';
 
@@ -57,7 +58,8 @@ export class Nav {
       const x = PONT.half * (1 - i / 4);
       return { x: PONT.x + x, y: PONT.y + PONT.alt * (Math.cos((Math.PI * x) / PONT.half) * 0.5 + 0.5), z: PONT.z };
     }));
-    for (const g of L.goals) if ((g.kind !== 'cursa' || g.id === 'muntanya') && g.route.length) chain(g.route);
+    chain([-1, -0.5, 0, 0.5, 1].map((k) => ({ x: PONT_FERRO.x + k * (PONT_FERRO.half + 0.4), y: PONT_FERRO.y, z: PONT_FERRO.z })));
+    for (const g of L.goals) if ((g.kind !== 'cursa' || g.id === 'muntanya' || g.id === 'muralla') && g.route.length) chain(g.route);
     // up with the chairlift, much shorter than on foot
     const { a: down, b: up } = L.telecadira;
     this.link(add({ x: down.x, y: down.y, z: down.z - 2.4 }), add({ x: up.x, y: up.y, z: up.z + 3 }), 0.4);

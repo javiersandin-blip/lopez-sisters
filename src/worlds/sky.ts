@@ -14,6 +14,8 @@ const MOODS: Record<Zone, Mood> = {
   andorra: { top: '#2f74d2', mid: '#93c4ef', low: '#e9f3fd', sun: '#fff3df', sunK: 2.9, sky: '#c4dcfa', ground: '#b9cbe4', hemi: 0.62, near: 60, far: 240 },
   garrotxa: { top: '#3f82cf', mid: '#a9cfe6', low: '#fdeccb', sun: '#ffe0a8', sunK: 3.5, sky: '#d8e6ee', ground: '#b9a066', hemi: 0.72, near: 55, far: 235 },
   barcelona: { top: '#2783e2', mid: '#8ccdf4', low: '#fff0dc', sun: '#ffeec4', sunK: 3.6, sky: '#dcefff', ground: '#d6c49c', hemi: 0.76, near: 65, far: 255 },
+  girona: { top: '#3a80d4', mid: '#9fcbec', low: '#fbe9d2', sun: '#ffe8bd', sunK: 3.5, sky: '#d8e6f4', ground: '#c4ab86', hemi: 0.73, near: 60, far: 245 },
+  bigues: { top: '#3488dc', mid: '#98d0f2', low: '#f8f0d6', sun: '#fff0c8', sunK: 3.6, sky: '#d8ecf8', ground: '#a9b96e', hemi: 0.75, near: 60, far: 245 },
 };
 
 /** where the light comes from: the sun, or the moon at night. It changes: see llum.ts */

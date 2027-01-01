@@ -82,8 +82,9 @@ export function toyMaterial(opts: { sway?: number; rim?: number; open?: boolean;
           float dtTronc = 1. - smoothstep(.16, .30, dtSat);
           vec3 dt = dtFusta > .5 ? capa(7., dtU.yx, dtX.yx, dtY.yx, .9) : dtTronc > .5 ? capa(4., dtU, dtX, dtY, .5) : capa(0., dtU, dtX, dtY, .42);
           dt = mix(vec3(1.), dt, dtFusta > .5 ? 1.1 : dtTronc > .5 ? .45 : .85);`
-            : `float dtFusta = step(dtC.g, dtC.r * .74) * step(dtC.b, dtC.g * .7) * (1. - smoothstep(.90, .97, dtSat)) * dtMat;
-          float dtPedra = (1. - smoothstep(.42, .58, dtSat)) * dtMat;
+            : `float dtFusta = step(dtC.g, dtC.r * .74) * step(dtC.b, dtC.g * .7) * (1. - smoothstep(.90, .97, dtSat)) * dtMat * (1. - step(.93, vColor.a));
+          // the roughest of all is always masonry, whatever its colour: render, brick, tiles
+          float dtPedra = max(1. - smoothstep(.42, .58, dtSat), step(.93, vColor.a)) * dtMat;
           vec3 dt = vec3(1.);
           if (dtFusta > .02) dt = mix(dt, capa(7., dtU, dtX, dtY, .8), dtFusta);
           else if (dtPedra > .02) dt = mix(dt, capa(4., dtU, dtX, dtY, .33), dtPedra * (.35 + .4 * (1. - smoothstep(.35, .8, dtMax))));`}

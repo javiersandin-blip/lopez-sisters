@@ -10,14 +10,16 @@ import { PISTES, Road, type PistaDef } from './roads.ts';
 import type { Estil } from '../entities/esqui.ts';
 import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import type { Regata } from '../entities/aigua.ts';
+import type { Prova } from '../entities/fons.ts';
 import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
 import type { Tram } from './cable.ts';
+import { boscGirona, llunyPonent } from './layoutgirona.ts';
 import { boscPonent, ponent } from './layoutponent.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
-export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
+export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'grao' | 'res';
 export interface Block { solid: Solid; look: Look; yaw: number; color: string }
 export interface Prop { a: string; x: number; y: number; z: number; yaw: number; s: number }
 export interface Motion {
@@ -55,9 +57,17 @@ export type Goal = GoalBase &
     /** minigolf: or and plata are strokes */
     | { kind: 'golf'; forats: Forat[]; or: number; plata: number }
     /** a panel with a table game: things that are seen (model, x, y, z, yaw, scale) and how close to be */
-    | { kind: 'taula'; que: 'memory' | 'fitxes' | 'acudits' | 'busca'; coses: [string, number, number, number, number, number][]; r: number }
+    | { kind: 'taula'; que: 'memory' | 'fitxes' | 'acudits' | 'busca' | 'piano' | 'ritmes' | 'estrelles' | 'pintura'; coses: [string, number, number, number, number, number][]; r: number }
     /** columns that sing: step on them in the order of the tune */
     | { kind: 'melodia'; tiles: Solid[] }
+    /** the same on stairs: two steps for each note */
+    | { kind: 'escala'; steps: Solid[] }
+    /** vegetables that drink water from the well */
+    | { kind: 'hort'; plots: Point[]; aigua: Point }
+    /** hens that run away: to their house, inside a circle */
+    | { kind: 'gallines'; hens: Point[]; casa: Point; mig: Point; r: number }
+    /** under the sea */
+    | { kind: 'busseig'; que: Prova; or: number; plata: number }
     /** hedgehogs under some of the piles of leaves */
     | { kind: 'fulles'; piles: Point[]; n: number }
     /** in the balloon, through the hoops */
@@ -85,9 +95,23 @@ export interface Parada { id: string; nom: string; x: number; y: number; z: numb
 /** mira: what should be in sight on arrival */
 export interface Stop extends Parada { zone: Zone; mira?: { x: number; z: number } }
 /** House that can be entered: seen from the front, without its roof, while somebody is in. */
-export interface Casa { nom: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; porta: Point }
+export interface Casa { nom: string; /** its pieces: name, name_tapa, name_dins, name_porta; and where they stand */ model: string; x: number; z: number; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; porta: Point }
 /** Things to play with that are not a challenge: swings, piles of leaves, trees to shake… */
-export interface Cosa { que: 'gronxador' | 'munt' | 'pilota' | 'piano' | 'taronger' | 'ametller' | 'font' | 'mirall' | 'automat'; x: number; y: number; z: number; yaw: number; solid?: Solid }
+/** Roof with four slopes, in strips: its eaves at y, falling s metres every metre from the ridge. */
+export function teulada(wall: (x: number, z: number, y0: number, y1: number, hw: number, hd: number, o?: { sx?: number; sz?: number; surf?: 'pedra' }) => unknown, x: number, z: number, hx: number, hz: number, y: number, s: number, n = 5) {
+  const k = Math.min(hx, hz);
+  const [rx, rz] = [hx - k, hz - k];
+  const d = k / n;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) * d;
+    const y1 = y + s * (k - u);
+    for (const q of [-1, 1]) {
+      wall(x + q * (rx + u), z, y1 - 0.5, y1, d / 2 + 0.01, rz + u, { sx: -q * s, surf: 'pedra' });
+      wall(x, z + q * (rz + u), y1 - 0.5, y1, rx + u, d / 2 + 0.01, { sz: -q * s, surf: 'pedra' });
+    }
+  }
+}
+export interface Cosa { que: 'gronxador' | 'munt' | 'pilota' | 'piano' | 'taronger' | 'ametller' | 'font' | 'mirall' | 'automat' | 'lleona'; x: number; y: number; z: number; yaw: number; solid?: Solid }
 export type Sorpresa = 'llumetes' | 'bombolles' | 'sabates';
 export interface Layout {
   blocks: Block[];
@@ -101,12 +125,14 @@ export interface Layout {
   /** where to ask for an ice cream */
   gelats: Point;
   /** pool to paddle in: middle, half sizes and height of the water */
-  piscina: Point & { hw: number; hd: number };
+  /** pools to paddle in: the water is at y */
+  piscines: (Point & { hw: number; hd: number })[];
   /** open ground that trees must leave free */
   clar: { x: number; z: number; r?: number }[];
   /** places where the parents like to be found */
   papis: (Point & { yaw: number; dins: boolean })[];
   tiets: (Point & { yaw: number; dins: boolean })[];
+  avis: (Point & { yaw: number; dins: boolean })[];
   /** rails where the horse and the pony wait */
   quadres: (Point & { yaw: number })[];
   /** rails with the two bicycles */
@@ -135,7 +161,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], bicis: [], cables: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscines: [], clar: [], papis: [], tiets: [], avis: [], quadres: [], bicis: [], cables: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -423,13 +449,32 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     const hz = 8;
     const y = 4.4;
     prop('casa', hx, hz, 0, 1, y);
-    wall(hx, hz - 0.2, y - 0.3, y + 0.16, 5.2, 3.8, { surf: 'pedra' });
-    wall(hx, hz - 0.9, y, y + 3.1, 4.5, 2.6, { surf: 'pedra' });
-    wall(hx - 2, hz - 1.1, y + 3.1, y + 5.2, 2.5, 2.2, { surf: 'pedra' });
-    for (const s of [-1, 1]) wall(hx - 2, hz - 1.1 + s * 1.28, y + 5, y + 5.68, 2.75, 1.28, { sz: -s * 0.365, surf: 'pedra' });
-    box(hx - 1.92, y + 2.76, hz + 2.55, 4.9, 2.1, 'res', { th: 0.12 });
-    for (const x of [-4.1, 0.25]) post(hx + x, hz + 3.35, y, y + 2.6, 0.09);
-    wall(hx - 2.9, hz + 2.65, y, y + 0.89, 0.85, 0.42, { thin: true });
+    const at = (a: number, b: number) => [hx + a, hz + b] as const;
+    wall(hx, hz, y - 0.3, y + 0.16, 5.2, 4, { surf: 'pedra' });
+    // the brick part at the back, under its sloping roof
+    wall(hx, hz - 1.95, y, y + 3.6, 4.5, 1.55, { surf: 'pedra' });
+    wall(hx - 2.25, hz - 1.95, y, y + 4.5, 2.25, 1.55, { surf: 'pedra' });
+    wall(hx + 0.1, hz - 1.95, y + 4.5, y + 5.06, 4.85, 1.9, { sx: -0.24, surf: 'pedra' });
+    // the orange front, with the terrace on top
+    wall(hx - 1.4, hz + 0.6, y, y + 4.1, 3.1, 1.03, { surf: 'pedra' });
+    wall(hx - 1.4, hz + 1.56, y + 4, y + 4.5, 3.1, 0.08, { thin: true });
+    wall(hx - 4.43, hz + 0.6, y + 4, y + 4.5, 0.08, 1, { thin: true });
+    // the living room
+    wall(hx + 3.3, hz + 1.05, y, y + 3.42, 1.6, 1.55, { surf: 'pedra' });
+    teulada(wall, hx + 3.3, hz + 1.1, 1.95, 1.85, y + 3.5, 0.52);
+    post(...at(3.8, 0.6), y + 3.4, y + 4.9, 0.24);
+    post(...at(1.9, -1), y + 4, y + 5.3, 0.24);
+    // the stairs to the door
+    wall(hx + 1.02, hz + 2.08, y, y + 1.62, 0.62, 0.48, { surf: 'pedra' });
+    for (let k = 0; k < 4; k++) wall(hx + 1.02, hz + 2.74 + k * 0.36, y, y + 1.395 - k * 0.32, 0.62, 0.2, { surf: 'pedra' });
+    // awning and loungers by the pool, and the sail over the table at the side
+    box(hx + 3.3, y + 2.62, hz + 4.2, 3, 2.7, 'res', { th: 0.12 });
+    for (const a of [2, 4.6]) post(hx + a, hz + 5.35, y, y + 2.45, 0.08);
+    for (const s of [-1, 1]) wall(hx + 3.3 + s * 0.68, hz + 4.1, y, y + 0.42, 0.36, 0.85, { thin: true });
+    wall(hx + 6.15, hz - 1.6, y, y + 0.79, 0.43, 0.85, { thin: true });
+    for (const s of [-1, 1]) post(hx + 7.5, hz - 1.6 + s * 1.5, y, y + 2.3, 0.07);
+    L.coses.push({ que: 'gronxador', x: -61, y: H(-61, 21.5), z: 21.5, yaw: Math.PI });
+    for (const k of [-1, 1]) for (const d of [-1, 1]) post(-61 + 1.45 * k, 21.5 + 0.9 * d, y - 0.3, y + 1.5, 0.12);
     // pool to paddle in
     const [px, pz] = [-51, 13];
     prop('piscina', px, pz, 0, 1, y);
@@ -437,12 +482,12 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
       wall(px, pz + s * 1.4, y - 0.2, y + 0.48, 2.6, 0.2, { thin: true });
       wall(px + s * 2.4, pz, y - 0.2, y + 0.48, 0.2, 1.6, { thin: true });
     }
-    L.piscina = { x: px, y: y + 0.36, z: pz, hw: 2.2, hd: 1.2 };
+    L.piscines.push({ x: px, y: y + 0.36, z: pz, hw: 2.2, hd: 1.2 });
     // trampoline, almond trees in bloom and the hedge
     prop('trampoli', -65, 16.6, 0, 1, y);
     w.add(makeSolid({ shape: 'cyl', x: -65, z: 16.6, y0: y + 0.5, y1: y + 0.74, hw: 1.5, hd: 1.5, bounce: 4.4, surf: 'nuvol', oneWay: true, thin: true, tag: 'llit' }));
     coins(P(-65, y + 3.2, 16.6), P(-65, y + 4.2, 16.6), P(-65, y + 5.2, 16.6));
-    for (const [x, z, s] of [[-51.5, 6, 1.1], [-49.5, 24, 1], [-69, 20.5, 0.95], [-43.5, 10.5, 1]] as const) {
+    for (const [x, z, s] of [[-48.6, 5.6, 1.1], [-49.5, 24, 1], [-69, 20.5, 0.95], [-43.5, 10.5, 1]] as const) {
       prop('ametller', x, z, x * 3, s, H(x, z));
       post(x, z, H(x, z), H(x, z) + 2 * s, 0.24 * s);
     }
@@ -454,16 +499,16 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     for (let i = 0; i < 5; i++) hedge(-70.4, 2 + i * 3, Math.PI / 2);
     van('ametlla', 'Casa a l’Ametlla', -45, 18.6, -2.2);
     L.stops.at(-1)!.mira = { x: hx, z: hz };
-    coins(P(px - 1.2, y + 0.9, pz), P(px, y + 0.9, pz), P(px + 1.2, y + 0.9, pz), P(hx + 2.5, y + 3.8, hz), P(hx + 2.5, y + 3.8, hz - 1.6));
+    coins(P(px - 1.2, y + 0.9, pz), P(px, y + 0.9, pz), P(px + 1.2, y + 0.9, pz), P(hx - 2.6, y + 4.9, hz + 0.7), P(hx - 1, y + 4.9, hz + 0.7));
     line(-16, 9, -40, 15, 6);
-    const volta: [number, number][] = [[-61, 14.5], [-67.6, 11.5], [-67.6, 5], [-62, 2.5], [-54.6, 3], [-54, 10], [-55.5, 16]];
+    const volta: [number, number][] = [[-61, 14.5], [-67.6, 11.5], [-67.6, 5], [-62, 2.5], [-51.6, 3], [-51.8, 8.4], [-54.5, 11.4], [-55.5, 16]];
     L.goals.push({
       id: 'jardi', kind: 'cursa', nom: 'La volta al jardí', zone: 'placa', who: 'mar', pista: 'Una volta al voltant de la casa de l’Ametlla',
       at: P(-53.5, y, 18), yaw: -Math.PI / 2, rings: volta.map(([x, z]) => P(x, y + 1.3, z)), or: 14, plata: 22,
       route: [[-53.5, 18] as [number, number], ...volta].map(([x, z]) => P(x, y, z)),
     });
     L.clar.push({ x: -58, z: 11, r: 16 });
-    L.papis.push({ x: -58.6, y: y + 0.16, z: 12.6, yaw: 0, dins: false });
+    L.papis.push({ x: -61.2, y: H(-61.2, 12.8), z: 12.8, yaw: 0, dins: false });
   }
 
   // hidden surprises: room around them, and the big ones cannot be walked through
@@ -512,7 +557,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
     soft(3.3, -2.35, f + 0.52, 0.48, 0.8, 0.8);
     soft(-3.15, -2.42, up + 0.42, 0.5, 0.76, 0.85);
     soft(-1.55, -2.42, up + 0.42, 0.5, 0.76, 0.85);
-    L.cases.push({ nom: 'La casa de Llívia', x0: cx - 3.96, x1: cx + 3.96, z0: cz - 3.26, z1: cz + 1.9, y0: 9, y1: 14.8, porta: P(cx - 1.28, 9.35, cz + 2) });
+    L.cases.push({ nom: 'La casa de Llívia', model: 'cabana', x: cx, z: cz, x0: cx - 3.96, x1: cx + 3.96, z0: cz - 3.26, z1: cz + 1.9, y0: 9, y1: 14.8, porta: P(cx - 1.28, 9.35, cz + 2) });
     coins(P(cx - 3.15, up + 1.5, cz - 2.42), P(cx - 1.55, up + 1.5, cz - 2.42), P(cx - 0.6, f + 0.7, cz), P(cx + 3.3, f + 1.5, cz - 2.3));
     L.goals.push({
       id: 'golfes', kind: 'punt', nom: 'Les golfes de Llívia', zone: 'pirineu', who: 'tots', pista: 'Entra a la casa i puja per l’escala de fusta',
@@ -843,9 +888,12 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
         }
   }
 
-  ponent({ L, w, H, P, box, cyl, wall, post, prop, coins, line, mushroom, van, bloc, totem });
+  const eines = { L, w, H, P, box, cyl, wall, post, prop, coins, line, mushroom, van, bloc, totem };
+  ponent(eines);
+  llunyPonent(eines);
   scatter(L, terrain, w, prop, post);
   boscPonent(L, terrain, w, prop, post);
+  boscGirona(L, terrain, w, prop, post);
   return L;
 }
 

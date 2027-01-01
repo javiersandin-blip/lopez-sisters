@@ -624,7 +624,7 @@ if (runs('mon')) {
     val('placa', s('placa'), 'a');
     val('garrotxa', s('garrotxa'), 'm');
     val('barcelona', s('barcelona'), 'a');
-    val('piscina', { ...g.layout.piscina, y: g.layout.piscina.y }, 'b');
+    val('piscina', { ...g.layout.piscines[0] }, 'b');
     val('ametlla', { x: -58, y: 9, z: 20 }, 'e');
     return Object.values(r).every((v) => v === true) || r;
   }));
@@ -728,7 +728,7 @@ if (runs('mon')) {
   }).then(async (r) => { await p.waitForTimeout(800); r.viatge = await p.evaluate(() => { robot.step(5); return !joc.cavalls.muntat && Math.hypot(joc.me.body.x - joc.layout.stops[0].out.x, joc.me.body.z - joc.layout.stops[0].out.z) < 2; }); return Object.values(r).every(Boolean) || r; }));
   await p.evaluate(() => { robot.fast(false); robot.settle(); });
   const marques = [];
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < 14; k++) {
     await p.click('#bMapa');
     await p.waitForSelector('.marca');
     const ids = await p.$$eval('.marca', (l) => l.map((q) => q.dataset.p));
@@ -737,7 +737,7 @@ if (runs('mon')) {
     await p.waitForTimeout(900);
     marques.push(await p.evaluate((id) => { const s = [...joc.layout.stops, ...joc.challenges.filter((c) => c.spot).map((c) => c.spot)].find((q) => q.id === id); const b = joc.me.body; return [id, Math.hypot(b.x - s.out.x, b.z - s.out.z) < 3 && !joc.paused]; }, ids[k]));
   }
-  check('mapa del mon', (marques.length === 10 && marques.every((q) => q[1])) || marques);
+  check('mapa del mon', (marques.length === 14 && marques.every((q) => q[1])) || marques);
   // the list of games: one button for everything there is to play
   const jocs = [];
   await p.click('#bMapa');

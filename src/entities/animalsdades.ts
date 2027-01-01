@@ -23,6 +23,12 @@ export const RAMATS: readonly Ramat[] = [
   { que: 'conill', com: 'salta', x: -188, z: 8, r: 6, n: 4, s: 1 },
   { que: 'gavina', com: 'volta', x: -190, z: 92, r: 13, n: 4, s: 1, y: 13 },
   { que: 'dofi', com: 'neda', x: -150, z: 108, r: 9, n: 3, s: 1.3 },
+  // Girona and the grandparents
+  { que: 'colom', com: 'pica', x: -262, z: -4.5, r: 3, n: 8, s: 0.75, colors: ['#ffffff', '#c9d0dc', '#aab6c8'] },
+  { que: 'ocell', com: 'volta', x: -286, z: -36, r: 15, n: 5, s: 1.4, y: 21, colors: ['#3b3f4c', '#5a5f70'] },
+  { que: 'ovella', com: 'pasta', x: -316, z: 58, r: 4.5, n: 4, s: 1 },
+  { que: 'conill', com: 'salta', x: -270, z: 78, r: 4, n: 4, s: 1 },
+  { que: 'papallona', com: 'papallona', x: -280, z: 66, r: 5, n: 7, s: 1, y: 1.1 },
   // the square
   { que: 'ocell', com: 'pica', x: 12, z: -12, r: 3.2, n: 7, s: 1.1, colors: ['#3fa7e8', '#ffd83d', '#8a6a4c'] },
   { que: 'papallona', com: 'papallona', x: 20, z: 8, r: 6, n: 7, s: 1, y: 1 },

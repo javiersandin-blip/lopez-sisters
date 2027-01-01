@@ -32,7 +32,7 @@ const TEMES: Record<string, Tema & Fons & { coses: Cosa[] }> = {
 /** Portraits that the lists need. */
 export const RETRATS = [...new Set(Object.values(TEMES).flatMap((t) => t.coses.map((c) => c.pic ?? c.m)))];
 export const LAMINES: readonly Tema[] = Object.values(TEMES);
-const GENT = [['mar', 'La Martina'], ['mir', 'La Mireia'], ['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta']] as const;
+const GENT = [['mar', 'La Martina'], ['mir', 'La Mireia'], ['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta'], ['avi', 'L’avi'], ['iai', 'La iaia']] as const;
 
 const barreja = <T>(l: readonly T[]): T[] => l.map((q) => [Math.random(), q] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 

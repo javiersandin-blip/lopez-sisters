@@ -33,8 +33,8 @@ export interface Nena {
   pops: number;
   /** treasures found with the kitten and with the puppy */
   mascotes: { gatet: number; gosset: number };
-  /** games finished with Papa, Mama, the uncle and the aunt */
-  papis: { pap: number; mam: number; tio: number; tia: number };
+  /** games finished with each of the family */
+  papis: { pap: number; mam: number; tio: number; tia: number; avi: number; iai: number };
   /** bought in the dressing room, and what she wears of it */
   compres: string[];
   posat: { cap: string; cara: string; esquena: string };
@@ -95,7 +95,7 @@ function nena(x: unknown): Nena {
     rastre: text(o.rastre),
     pops: int(o.pops),
     mascotes: { gatet: int(m.gatet), gosset: int(m.gosset) },
-    papis: { pap: int(p.pap), mam: int(p.mam), tio: int(p.tio), tia: int(p.tia) },
+    papis: { pap: int(p.pap), mam: int(p.mam), tio: int(p.tio), tia: int(p.tia), avi: int(p.avi), iai: int(p.iai) },
     compres,
     posat: { cap: seu(r.cap), cara: seu(r.cara), esquena: seu(r.esquena) },
   };

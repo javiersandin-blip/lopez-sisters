@@ -313,91 +313,191 @@ def tiles(m, x0, x1, y0, y1, z0, z1, axis_front=True):
 
 
 def casa():
+    """House of l'Ametlla: orange render, brick, a roof that falls to one side, garage with a basket, stairs to the door and a terrace."""
     m, e = M(), M()
-    W, ST, GL = H('#F7F3EA', .8), H('#D8C3A0', .85), H('#7FA6B8', .12)
-    DKF = H('#3A3D44', .45)
-    m.box((0, .2, .08), (10.4, 7.6, .16), H('#D9CFC0', .85), .03)   # paved base
-    # ground floor and first floor
-    m.box((0, .9, 1.55), (9.0, 5.0, 2.8), W, .05)
-    m.box((-2.0, 1.1, 4.0), (5.0, 4.4, 2.3), W, .05)
-    # stone corner
-    rnd = random.Random(8)
-    for r in range(8):
-        for k in range(5):
-            m.box((2.75 + k * .40 + (r % 2) * .12, -1.62, .34 + r * .34), (.40, .10, .32), mix(ST, H('#BFA57F', .9), rnd.random()), .03, seg=1)
-    # roofs
-    for s in (1, -1):
-        y = 1.1 + s * 2.55
-        tiles(m, -4.75, .75, y, 1.1, 5.12, 6.05)
-    m.tube([(-4.8, 1.1, 6.10), (.8, 1.1, 6.10)], [.13, .13], H('#B95732', .75), 8, 2)
-    m.box((-2.0, 1.1, 5.12), (5.3, 4.9, .14), H('#EFE8DA', .8), .03)
-    for s in (1, -1):  # gable ends
-        x = -2.0 + s * 2.46
-        m.add([(x, -1.1, 5.1), (x, 3.3, 5.1), (x, 1.1, 5.95), (x - s * .1, -1.1, 5.1), (x - s * .1, 3.3, 5.1), (x - s * .1, 1.1, 5.95)], [[0, 1, 2], [3, 5, 4], [0, 2, 5, 3], [1, 4, 5, 2], [0, 3, 4, 1]], W)
-    m.box((2.55, .9, 3.02), (4.1, 5.2, .16), H('#EFE8DA', .8), .03)      # terrace
-    for k in range(12):                                                   # railing
-        m.box((.62 + k * .355, -1.55, 3.45), (.04, .04, .72), DKF, .008, seg=1)
-    m.box((2.55, -1.55, 3.82), (4.05, .07, .06), DKF, .01, seg=1)
-    for k in range(3):
-        m.box((4.5, -.6 + k * 1.6, 3.45), (.04, .04, .72), DKF, .008, seg=1)
-    m.box((4.5, .9, 3.82), (.07, 4.9, .06), DKF, .01, seg=1)
-    # big glass doors: the living room with its black fireplace shines behind
-    m.box((-1.9, -1.62, 1.35), (3.9, .10, 2.35), DKF, .02)
-    e.box((-1.9, -1.68, 1.35), (3.7, .02, 2.15), H('#FFDFA0', .15), .004)
-    for x in (-3.13, -1.9, -.67):
-        m.box((x, -1.70, 1.35), (.07, .05, 2.2), DKF, .01, seg=1)
-    m.box((-2.5, -1.695, .62), (.90, .02, .60), BLACK, .01, seg=1)
-    m.add([(-2.95, -1.70, .92), (-2.05, -1.70, .92), (-2.32, -1.70, 1.55), (-2.68, -1.70, 1.55)], [[0, 1, 2, 3]], BLACK)
-    m.box((-2.5, -1.695, 1.98), (.30, .02, .90), BLACK, .01, seg=1)
-    e.box((-2.5, -1.715, .62), (.52, .01, .32), H('#FF7A2A', .3), .004)
-    for s in (1, -1):
-        m.box((-1.9 + s * 1.62, -1.70, 1.35), (.42, .03, 2.1), WHITE, .012, seg=1)
-    # front door, wood
-    m.box((1.45, -1.62, 1.22), (1.10, .10, 2.10), H('#8A5632', .55), .03)
+    OR, OR2 = H('#FFC08C', .96), H('#FBB07A', .96)
+    DK, GR, GR2 = H('#3A3D44', .45), H('#8C8680', .5), H('#75706B', .5)
+    PAV, PAV2 = H('#BEB8B0', .9), H('#A9A39B', .9)
+    BR = [H('#DDB087', .96), H('#CF9E75', .96), H('#E6BF98', .96)]
+    brick = lambda q: mix(BR[0], BR[1], .5 + .8 * noise.noise(q * 1.1))
+    render = lambda q: mix(OR, OR2, .5 + .6 * noise.noise(q * .8))
+    course = lambda c, s, k: m.box(c, s, BR[1 + k % 2], 0)
+
+    def brickwall(a, b, top, z0=.1):
+        """Brick wall from a to b whose top is a function of the place along it."""
+        a, b = Vector((*a, 0)), Vector((*b, 0))
+        nx, nz = max(2, round((b - a).length / .55)), 14
+        vs, fs = [], []
+        for j in range(nz + 1):
+            for i in range(nx + 1):
+                p = a + (b - a) * i / nx
+                vs.append((p.x, p.y, z0 + (top(p) - z0) * j / nz))
+        for j in range(nz):
+            for i in range(nx):
+                k = j * (nx + 1) + i
+                fs.append([k, k + 1, k + nx + 2, k + nx + 1])
+        m.add(vs, fs, brick)
+
+    m.box((0, .0, .08), (10.4, 8.0, .16), lambda q: mix(PAV, PAV2, .5 + noise.noise(q * 2)), .03)
+    fall = lambda p: 5.95 - (p.x + 4.5) * .24
+    # the part of the back, all in brick, under the big roof
+    for a, b in (((-4.5, .4), (4.5, .4)), ((4.5, .4), (4.5, 3.5)), ((4.5, 3.5), (-4.5, 3.5)), ((-4.5, 3.5), (-4.5, .4))):
+        brickwall(a, b, fall)
+    T = [H('#CF7048', .96), H('#DD8458', .96), H('#C0623C', .96)]
+    z = lambda x: 6.06 - (x + 4.5) * .24
+    m.add([(-4.75, .05, z(-4.75) - .05), (4.95, .05, z(4.95) - .05), (4.95, 3.85, z(4.95) - .05), (-4.75, 3.85, z(-4.75) - .05)] + [(x, y, z(x) - .17) for x, y in ((-4.75, .05), (4.95, .05), (4.95, 3.85), (-4.75, 3.85))],
+          [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], T[2])
+    for k in range(12):
+        y = .18 + k * .32
+        m.tube([(-4.78, y, z(-4.78)), (5.0, y, z(5.0))], [.115, .115], T[(k * 7 + 3) % 3], 7, 2, flat=.9, straight=True)
+    # courses of brick in relief, here and there
+    rnd = random.Random(4)
+    for k in range(46):
+        z1 = .5 + rnd.randrange(38) * .125
+        y = .7 + rnd.random() * 2.5
+        if z1 < fall(Vector((4.5, 0, 0))) - .2:
+            course((4.5, y, z1), (.03, .30, .09), k)
+        x = rnd.uniform(-4.2, 4.2)
+        if z1 < fall(Vector((x, 0, 0))) - .2:
+            course((x, 3.5, z1), (.30, .03, .09), k + 1)
+        if k < 22 and z1 < 3.3:
+            course((4.9, -2.4 + rnd.random() * 2.6, z1), (.03, .30, .09), k)
+            course((rnd.choice((1.95, 4.65)) + rnd.uniform(-.1, .1), -2.6, z1), (.28, .03, .09), k)
+    # solar panels on the roof
+    a = math.atan(.24)
+    for i in range(4):
+        for j in range(3):
+            x, y = -2.9 + i * 1.03, .95 + j * .98
+            p = (x, y, z(x) + .19)
+            m.box(p, (1.0, .93, .05), H('#B9C3CF', .4), 0, rot=(0, a, 0))
+            m.box((x + .006, y, z(x) + .215), (.94, .87, .03), lambda q: mix(H('#1E3A6E', .2), H('#2E5596', .2), .5 + .5 * math.sin(q.x * 3 + q.y * 2)), 0, rot=(0, a, 0))
+            for t in (-.16, .16):
+                m.box((x + t + .008, y, z(x) + .234 - .24 * t), (.018, .87, .006), H('#7F9CC6', .3), 0, rot=(0, a, 0))
+    for x, y in ((1.9, 1.0), (-3.9, 3.2)):  # chimneys of brick
+        m.box((x, y, z(x) + .3), (.40, .40, .9), brick, .02, seg=1)
+        m.box((x, y, z(x) + .78), (.54, .54, .08), T[0], .01, seg=1)
+    # orange side with its windows, as at the back
+    m.box((4.52, 2.0, 1.95), (.10, 1.9, 3.6), render, 0)
+    for zz in (1.25, 2.95):
+        m.box((4.58, 2.0, zz), (.06, 1.1, 1.1 if zz > 2 else 1.9), DK, .01, seg=1)
+        e.box((4.62, 2.0, zz), (.02, .94, .94 if zz > 2 else 1.74), H('#CFEAF7', .15), 0)
+    m.box((-.5, 3.52, 2.25), (4.2, .10, 4.2), render, 0)
+    for x in (-1.6, .6):
+        for zz in (1.35, 3.45):
+            m.box((x, 3.58, zz), (1.1, .06, 1.1), DK, .01, seg=1)
+            e.box((x, 3.62, zz), (.94, .02, .94), H('#CFEAF7', .15), 0)
+    # orange front with the terrace on top
+    m.box((-1.4, -.6, 2.1), (6.2, 2.05, 3.95), render, .03, seg=1)
+    for c, s in (((-1.4, -1.56, 4.22), (6.2, .14, .5)), ((-4.43, -.6, 4.22), (.14, 2.0, .5))):
+        m.box(c, s, render, .02, seg=1)
+    m.box((-1.4, -1.58, 4.49), (6.3, .24, .06), T[0], .01, seg=1)
+    m.box((-1.4, -.55, 4.09), (6.0, 1.9, .03), H('#C9906C', .85), 0)
+    # wide window of the terrace
+    m.box((-1.7, .35, 4.62), (2.5, .10, .78), DK, .02, seg=1)
+    e.box((-1.7, .29, 4.62), (2.3, .02, .62), H('#FFE2AE', .15), 0)
+    m.box((-1.7, .27, 4.62), (.05, .03, .62), DK, 0)
+    # garage with its basket
+    m.box((-2.75, -1.63, 1.22), (3.0, .08, 2.2), GR2, .01, seg=1)
+    for k in range(7):
+        m.box((-2.75, -1.68, .30 + k * .31), (2.84, .04, .27), GR, .012, seg=1)
+    m.box((-2.75, -1.70, 2.56), (.84, .05, .56), WHITE, .02, seg=1)
+    for c, s in (((-2.75, -1.735, 2.50), (.34, .015, .03)), ((-2.75, -1.735, 2.72), (.34, .015, .03)), ((-2.93, -1.735, 2.61), (.03, .015, .24)), ((-2.57, -1.735, 2.61), (.03, .015, .24))):
+        m.box(c, s, H('#F0484E', .5), 0)
+    m.torus((-2.75, -1.95, 2.38), .20, .022, H('#FF7A2A', .4), 18, 6)
+    for k in range(8):
+        a = TAU * k / 8
+        m.cap((-2.75 + math.cos(a) * .20, -1.95 + math.sin(a) * .20, 2.37), (-2.75 + math.cos(a + .5) * .12, -1.95 + math.sin(a + .5) * .12, 2.05), .010, .010, WHITE, 4)
+    # two windows with their shutters half down
+    for x in (-3.55, -1.75):
+        m.box((x, -1.63, 3.32), (1.02, .08, .98), DK, .02, seg=1)
+        e.box((x, -1.68, 3.16), (.84, .02, .56), H('#CFEAF7', .15), 0)
+        m.box((x, -1.69, 3.16), (.04, .02, .56), DK, 0)
+        for k in range(3):
+            m.box((x, -1.69, 3.52 + k * .10), (.86, .03, .085), GR2, 0)
+    # the front door, up the stairs
+    m.box((1.02, -1.63, 2.72), (.98, .08, 2.22), DK, .02, seg=1)
     for k in range(4):
-        m.box((1.45, -1.69, .50 + k * .46), (.90, .03, .38), H('#A56B40', .55), .015, seg=1)
-    m.ell((1.86, -1.73, 1.18), .045, GOLD, 10, 8)
-    m.box((1.45, -1.95, .10), (1.3, .6, .22), H('#C9BBA6', .85), .03)
-    e.ell((2.25, -1.74, 1.9), (.08, .06, .12), H('#FFD98A', .3), 10, 8)
-    # windows upstairs with green shutters
-    for x in (-3.4, -.7):
-        m.box((x, -1.12, 4.0), (1.05, .10, 1.25), WHITE, .02)
-        e.box((x, -1.18, 4.0), (.86, .02, 1.05), H('#CFEAF7', .15), .004)
-        m.box((x, -1.19, 4.0), (.05, .03, 1.05), WHITE, .008, seg=1)
-        for s in (1, -1):
-            m.box((x + s * .78, -1.15, 4.0), (.46, .06, 1.25), H('#5F9C86', .55), .015)
-            for k in range(6):
-                m.box((x + s * .78, -1.19, 3.52 + k * .19), (.38, .02, .10), H('#4E8A74', .55), .005, seg=1)
-        m.box((x, -1.24, 3.30), (1.2, .26, .16), H('#C8643C', .7), .03)
-        for q in range(5):
-            m.ell((x - .46 + q * .23, -1.27, 3.44 + .03 * (q % 2)), (.12, .11, .10), H('#4FA045', .7), 8, 6)
-            m.ell((x - .46 + q * .23, -1.35, 3.52 + .03 * (q % 2)), .055, [H('#FF5C7A', .5), H('#FFFFFF', .5)][q % 2], 8, 6)
+        e.box((1.20, -1.68, 2.02 + k * .42), (.17, .02, .17), H('#FFE2AE', .2), 0)
+    m.ell((.70, -1.70, 2.62), .04, STEEL, 8, 6)
+    e.ell((.28, -1.72, 3.30), (.07, .06, .11), H('#FFD98A', .3), 10, 8)
+    m.box((1.02, -2.08, .85), (1.24, .96, 1.42), render, .02, seg=1)
+    m.box((1.02, -2.08, 1.585), (1.30, .98, .06), T[1], .01, seg=1)
+    for k in range(4):
+        h = 1.25 - k * .32
+        m.box((1.02, -2.74 - k * .36, h / 2 + .12), (1.24, .38, h - .04), render, .01, seg=1)
+        m.box((1.02, -2.74 - k * .36, h + .12), (1.30, .40, .05), T[1], .01, seg=1)
+    for k in range(6):
+        y, h = (-1.75 - k * .30, 1.60) if k < 3 else (-2.74 - (k - 3) * .45, 1.37 - (k - 3) * .40)
+        m.box((.42, y, h + .42), (.03, .03, .86), DK, 0)
+    m.tube([(.42, -1.7, 2.46), (.42, -2.5, 2.44), (.42, -3.9, 1.22)], [.03, .03], DK, 6, 3, straight=True)
+    # the wing of the living room, in brick, with its own roof
+    for a, b in (((1.7, -2.6), (4.9, -2.6)), ((4.9, -2.6), (4.9, .5)), ((1.7, .5), (1.7, -2.6))):
+        brickwall(a, b, lambda p: 3.42)
+    m.box((3.3, -2.66, 1.62), (2.1, .10, 2.3), DK, .02, seg=1)
+    e.box((3.3, -2.72, 1.62), (1.92, .02, 2.1), H('#FFDFA0', .15), 0)
+    m.box((3.3, -2.735, 1.62), (.06, .03, 2.1), DK, 0)
     for s in (1, -1):
-        m.box((s * 4.53, 1.0, 1.7), (.08, 1.3, 1.1), WHITE, .02)
-        e.box((s * 4.58, 1.0, 1.7), (.02, 1.1, .9), H('#CFEAF7', .15), .004)
-    # pergola and the grey table of the garden
-    for x in (-4.1, .25):
-        m.box((x, -3.35, 1.32), (.14, .14, 2.4), H('#A9774A', .6), .02)
-    m.box((-1.92, -3.35, 2.56), (4.9, .14, .16), H('#A9774A', .6), .02)
-    for k in range(9):
-        m.box((-4.1 + k * .545, -2.55, 2.70), (.08, 2.1, .10), H('#B98555', .6), .015, seg=1)
+        m.box((3.3 + s * .80, -2.735, 1.62), (.26, .02, 2.05), WHITE, 0)
+    z0, sl, X, Y0, Y1 = 3.42, .52, 1.95, -2.95, .75
+    cx, hy, cy = 3.3, (Y1 - Y0) / 2, (Y0 + Y1) / 2
+    up = z0 + sl * hy
+    m.add([(cx - X, Y0, z0), (cx + X, Y0, z0), (cx + X, Y1, z0), (cx - X, Y1, z0), (cx - .1, cy, up), (cx + .1, cy, up)], [[0, 1, 5, 4], [2, 3, 4, 5], [1, 2, 5], [3, 0, 4], [3, 2, 1, 0]], T[2])
+    for k in range(13):
+        x = cx - X + .15 + k * .30
+        t = min(hy, X - abs(x - cx)) * .98
+        m.tube([(x, Y0 - .05, z0 + .03), (x, Y0 + t, z0 + .05 + sl * t)], [.11, .11], T[k % 3], 7, 2, flat=.9, straight=True)
+        y = Y0 + .15 + k * .285
+        t = min(X, hy - abs(y - cy)) * .98
+        for s in (1, -1):
+            m.tube([(cx + s * (X + .05), y, z0 + .03), (cx + s * (X - t), y, z0 + .05 + sl * t)], [.11, .11], T[(k + 1) % 3], 7, 2, flat=.9, straight=True)
+    m.box((cx + .5, cy + .5, up), (.42, .42, .8), brick, .02, seg=1)
+    m.box((cx + .5, cy + .5, up + .44), (.56, .56, .08), T[0], .01, seg=1)
+    # aerial, and pots beside the stairs
+    m.cap((-4.1, 1.2, 5.8), (-4.1, 1.2, 7.5), .025, .02, STEEL, 6)
+    for k in range(5):
+        m.box((-4.1, 1.2, 7.1 + k * .09), (.9 - k * .12, .02, .02), STEEL, 0)
+    for x, y, r in ((1.95, -3.05, .24), (-.55, -1.95, .26), (-.55, -1.95, 0)):
+        if r:
+            m.lathe([(.02, 0), (r * .7, 0), (r, .42), (r * .86, .42), (.02, .36)], H('#B85A34', .7), (x, y, .16), 16)
+            for k in range(7):
+                a = TAU * k / 7
+                m.ell((x + math.cos(a) * r * .5, y + math.sin(a) * r * .5, .72 + .08 * (k % 3)), (.16, .16, .15), H(('#4FA045', '#6DB855')[k % 2], .8), 8, 6)
+    # cream awning over the white loungers, in front of the living room
+    for x in (2.0, 4.6):
+        m.box((x, -5.35, 1.22), (.11, .11, 2.44), WHITE, .02, seg=1)
+    CR, CR2 = H('#F3E8D3', .9), H('#E2D3B8', .9)
+    for k in range(8):
+        y = -2.85 - k * .345
+        m.box((3.3, y - .16, 2.72 - k * .035), (3.0, .35, .05), (CR, CR2)[k % 2], 0, rot=(.10, 0, 0))
+    m.box((3.3, -5.56, 2.34), (3.0, .05, .26), CR, 0)
+    for s in (1, -1):
+        m.box((3.3 + s * .68, -4.15, .36), (.72, 1.7, .10), WHITE, .03, seg=1)
+        m.box((3.3 + s * .68, -3.32, .60), (.72, .09, .62), WHITE, .03, rot=(.5, 0, 0), seg=1)
+        m.box((3.3 + s * .68, -4.15, .18), (.60, 1.5, .24), H('#A7ABB2', .6), 0)
+        m.ell((3.3 + s * .68, -3.52, .50), (.24, .12, .08), (H('#6FB7C9', .8), H('#F2B544', .8))[s > 0], 10, 6)
+    # the blue sail of the side, over the grey table
+    bx, by = 6.15, 1.6
+    vs = [(4.6, by - 1.5, 2.85), (4.6, by + 1.5, 2.85), (7.5, by + 1.5, 2.25), (7.5, by - 1.5, 2.25), (6.0, by, 2.38)]
+    vs += [(x, y, h - .03) for x, y, h in vs]
+    m.add(vs, [[0, 4, 1], [1, 4, 2], [2, 4, 3], [3, 4, 0], [5, 6, 9], [6, 7, 9], [7, 8, 9], [8, 5, 9]][::1], H('#7FA3BE', .85))
+    for s in (1, -1):
+        m.cap((7.5, by + s * 1.5, 0), (7.5, by + s * 1.5, 2.3), .045, .045, STEEL, 7)
     G, G2 = H('#6F747C', .5), H('#8B9199', .5)
-    m.box((-2.9, -2.65, .86), (1.7, .85, .06), G2, .02)
+    m.box((bx, by, .76), (.85, 1.7, .06), G2, .02, seg=1)
     for a in (1, -1):
         for b in (1, -1):
-            m.box((-2.9 + a * .75, -2.65 + b * .34, .50), (.07, .07, .70), G, .01, seg=1)
-    for a in (1, -1):
-        m.box((-2.9 + a * .42, -3.28, .58), (.46, .42, .05), G, .02, seg=1)
-        for b in (1, -1):
-            m.box((-2.9 + a * .42 + b * .18, -3.28, .36), (.04, .36, .42), G, .01, seg=1)
-    m.lathe([(.02, 0), (.10, 0), (.13, .16), (.11, .16), (.02, .03)], H('#7FC8E8', .3), (-2.9, -2.65, .89), 14)
+            m.box((bx + a * .34, by + b * .75, .38), (.07, .07, .74), G, 0)
+            m.box((bx + a * .78, by + b * .42, .45), (.42, .46, .05), G, .02, seg=1)
+            for u in (1, -1):
+                m.box((bx + a * .78, by + b * .42 + u * .18, .22), (.36, .04, .42), G, 0)
+    m.lathe([(.02, 0), (.10, 0), (.13, .16), (.11, .16), (.02, .03)], H('#7FC8E8', .3), (bx, by, .79), 14)
     return m, e
 
 
 def piscina():
     """Raised pool to paddle in: 5.2 x 3.2 outside, the water at .36."""
     m, e = M(), M()
-    D = [H('#C99A66', .7), H('#D7AC7B', .7), H('#BD8C58', .7)]
+    D = [H('#F6F3EC', .7), H('#ECE7DC', .7), H('#FFFDF8', .7)]
     for s in (1, -1):
         for k in range(13):
             m.box((-2.4 + k * .4, s * 1.40, .24), (.385, .40, .48), D[(k * 5 + s) % 3], .02, seg=1)
@@ -433,6 +533,8 @@ def trampoli():
         a = TAU * k / 6
         x, y = math.cos(a) * 1.5, math.sin(a) * 1.5
         m.cap((x, y, .70), (x * 1.06, y * 1.06, .0), .04, .04, STEEL, 8)
+        m.cap((x * 1.07, y * 1.07, .70), (x * 1.07, y * 1.07, 2.5), .045, .045, H('#2F7FB5', .6), 7)
+    m.torus((0, 0, 2.5), 1.605, .03, H('#2A2C38', .6), 30, 5)
     return m
 
 

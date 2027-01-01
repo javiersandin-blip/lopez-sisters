@@ -73,6 +73,20 @@ export const CANCONS: Record<Canco, Escrita> = {
     b: 'Am | G | F | E | Am | G | F | G',
     mb: 'c6 - b5 a5 - . e5 . | b5 - a5 g5 - . d5 . | a5 - g5 f5 - . c5 . | g#5 - f5 e5 - . . . | c6 - b5 a5 - . c6 . | b5 - a5 g5 - . b5 . | a5 g5 f5 . a5 . c6 . | b5 . d6 . g5 - . .',
   },
+  girona: {
+    bpm: 100, swing: 0.12, per: 8, groove: 'saltiro', lead: ['clarinet', 'campanetes'], coixi: 'pizzicato', baix: 'baix',
+    a: 'G | D | Em | C | G | C | D | G',
+    ma: 'b4 . d5 . g5 - f#5 e5 | d5 . f#5 . a5 - . . | g5 f#5 e5 . b4 . e5 . | g5 - e5 - c5 - . . | b4 . d5 . g5 - a5 b5 | c6 . b5 a5 g5 - e5 . | f#5 . a5 . d5 - f#5 . | g5 - . d5 g5 - . .',
+    b: 'Em | Bm | C | G | Am | Em | A | D',
+    mb: 'e5 - g5 . b5 - g5 . | d5 - f#5 . b5 - . . | e5 g5 c6 - b5 - g5 . | d5 - g5 - b5 - . . | c6 - b5 a5 - . e5 . | g5 - f#5 e5 - . b4 . | c#5 . e5 . a5 . g5 . | f#5 . e5 . d5 - . .',
+  },
+  bigues: {
+    bpm: 112, swing: 0.2, per: 8, groove: 'polca', lead: ['flauta', 'pizzicato'], coixi: 'ukulele', baix: 'baix',
+    a: 'F | C | F | Bb | F | Dm | Gm C | F',
+    ma: 'a4 . c5 . f5 . e5 f5 | g5 . e5 . c5 - . . | a5 . g5 f5 c5 . f5 . | d5 - f5 - bb5 - . . | a5 . c6 . a5 . f5 . | a5 . f5 . d5 - f5 . | g5 . bb5 . g5 . e5 . | f5 . a5 . f5 - . .',
+    b: 'Bb | F | C | Dm | Bb | F | G | C',
+    mb: 'd5 f5 bb5 . a5 . f5 . | c5 f5 a5 . g5 . f5 . | e5 . g5 . c6 . g5 . | a5 - f5 - d5 - . . | bb5 . a5 . f5 . d5 . | c5 . f5 . a5 - . . | b5 . g5 . d5 . g5 . | e5 . g5 . c6 - . .',
+  },
   fira: {
     bpm: 172, swing: 0, per: 6, groove: 'vals', lead: ['acordio', 'campanetes'], coixi: 'acordio', baix: 'tuba',
     a: 'C | C | G | G | G | G | C | C',

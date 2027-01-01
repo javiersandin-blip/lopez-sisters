@@ -4,6 +4,7 @@
  *
  * On the way: they come waving, a hug, and a game. Papa: "you can't catch me", three touches. Mama: "red light, green light".
  * Both together: a snack that gives strength. At home (Llivia, l'Ametlla) they wait for the girls with a hug.
+ * The grandparents wait in Bigues i Riells. Grandpa hides a treasure: cold, warm, hot. Grandma: clap, that is, jump, when she says so.
  * Uncle: "now I catch you", run until he is tired. Aunt: "jump when I say so", five times. Both together: a photo.
  */
 import { hyp } from '../engine/math.ts';
@@ -11,13 +12,13 @@ import type { Body, PhysicsWorld } from '../engine/physics.ts';
 import type { Permis } from './mascotes.ts';
 import { cami, Caminant, FAN, pla, turn } from './caminant.ts';
 
-export type Qui = 'pap' | 'mam' | 'tio' | 'tia';
-export type Familia = 'papis' | 'tiets';
+export type Qui = 'pap' | 'mam' | 'tio' | 'tia' | 'avi' | 'iai';
+export type Familia = 'papis' | 'tiets' | 'avis';
 export type Visita = 'ell' | 'ella' | 'tots';
 const VISITES: readonly Visita[] = ['ell', 'ella', 'tots'];
 export type Gest = 'normal' | 'saluda' | 'abraca' | 'compta' | 'mira' | 'riu' | 'festa';
-type Estat = 'fora' | 'arriba' | 'espera' | 'abraca' | 'segueix' | 'atrapa' | 'paret' | 'empaita' | 'salta' | 'berenar' | 'final' | 'casa' | 'adeu';
-export type FetPapis = 'arriba' | 'casa' | 'crida' | 'abraca' | 'amic' | 'comença' | 'pillat' | 'un' | 'dos' | 'tres' | 'mira' | 'vista' | 'tocada' | 'pessigolles' | 'cansat' | 'ara' | 'salt' | 'berenar' | 'premi' | 'adeu' | 'puf';
+type Estat = 'fora' | 'arriba' | 'espera' | 'abraca' | 'segueix' | 'atrapa' | 'paret' | 'empaita' | 'salta' | 'busca' | 'berenar' | 'final' | 'casa' | 'adeu';
+export type FetPapis = 'arriba' | 'casa' | 'crida' | 'abraca' | 'amic' | 'comença' | 'pillat' | 'un' | 'dos' | 'tres' | 'mira' | 'vista' | 'tocada' | 'pessigolles' | 'cansat' | 'ara' | 'salt' | 'fred' | 'tebi' | 'calent' | 'berenar' | 'premi' | 'adeu' | 'puf';
 export interface Llar { x: number; y: number; z: number; yaw: number; dins: boolean }
 
 /** seconds between visits */
@@ -28,6 +29,9 @@ export const SALTS = 5;
 const CANSAT = 22;
 /** and he also stops after this many tickles */
 const COPS = 5;
+/** metres to the hidden treasure: on top of it, hot, warm */
+export const TRESOR = [1.3, 3.6, 7] as const;
+const PARELLA: Record<Familia, readonly [Qui, Qui]> = { papis: ['pap', 'mam'], tiets: ['tio', 'tia'], avis: ['avi', 'iai'] };
 
 export class Papi extends Caminant {
   readonly qui: Qui;
@@ -73,10 +77,11 @@ export class Papis {
   constructor(llars: readonly Llar[] = [], familia: Familia = 'papis') {
     this.llars = llars;
     this.familia = familia;
-    this.ell = new Papi(familia === 'papis' ? 'pap' : 'tio');
-    this.ella = new Papi(familia === 'papis' ? 'mam' : 'tia');
-    // the two couples do not come one after the other
+    this.ell = new Papi(PARELLA[familia][0]);
+    this.ella = new Papi(PARELLA[familia][1]);
+    // the couples do not come one after the other
     if (familia === 'tiets') this.wait = 40;
+    if (familia === 'avis') this.wait = 190;
   }
   get aqui() { return this.estat !== 'fora'; }
   /** the one who leads, and the other one when they come together */
@@ -84,7 +89,9 @@ export class Papis {
   get b() { return this.qui === 'tots' ? this.ella : null; }
   /** Mama is looking: nobody moves */
   get mirant() { return this.estat === 'paret' && this.pas === 2; }
-  get jugant() { return this.estat === 'atrapa' || this.estat === 'paret' || this.estat === 'empaita' || this.estat === 'salta'; }
+  get jugant() { return this.estat === 'atrapa' || this.estat === 'paret' || this.estat === 'empaita' || this.estat === 'salta' || this.estat === 'busca'; }
+  /** where the treasure of grandpa is, while they look for it */
+  get tresor() { return this.estat === 'busca' ? this.spot : null; }
   private set(e: Estat) {
     this.estat = e;
     this.t = this.beat = 0;
@@ -123,7 +130,18 @@ export class Papis {
     this.n = 0;
     this.pas = 0;
     this.far = 0;
-    if (this.familia === 'tiets') {
+    if (this.familia === 'avis' && this.qui === 'ell') {
+      // somewhere that can be reached walking, neither close nor far
+      let best = { a: yaw, l: 0 };
+      for (let i = 0; i < 5 && best.l < 8; i++) {
+        const q = cami(w, me.x, me.y, me.z, 8 + Math.random() * 5);
+        if (q.l > best.l) best = q;
+      }
+      this.spot.x = me.x + Math.sin(best.a) * Math.max(2, best.l - 0.3);
+      this.spot.z = me.z + Math.cos(best.a) * Math.max(2, best.l - 0.3);
+      this.pas = -1;
+      this.set('busca');
+    } else if (this.familia !== 'papis') {
       this.pausa = this.qui === 'ell' ? 2.2 : 1.8;
       this.set(this.qui === 'ell' ? 'empaita' : 'salta');
     } else if (this.qui === 'ell') {
@@ -255,6 +273,9 @@ export class Papis {
       case 'salta':
         this.salta(dt, w, me, d);
         break;
+      case 'busca':
+        this.busca(dt, w, me, d);
+        break;
       case 'berenar':
         along = false;
         this.gest('riu');
@@ -372,6 +393,32 @@ export class Papis {
     }
     a.fast = (d > 7 ? 0.95 : 0.74) * pressa;
     a.go(w, me.x, me.z, dt, 0.3);
+  }
+
+  /** Grandpa walks beside her and says cold, warm or hot. If it takes long he goes there himself. */
+  private busca(dt: number, w: PhysicsWorld, me: Body, d: number) {
+    const a = this.a;
+    const m = hyp(me.x - this.spot.x, me.z - this.spot.z);
+    this.beat -= dt;
+    a.gest = m < TRESOR[1] ? 'festa' : 'normal';
+    if (this.t > 30) a.go(w, this.spot.x, this.spot.z, dt, 1);
+    else if (d > 2.4) a.go(w, me.x, me.z, dt, 1.8);
+    else {
+      a.stop(dt);
+      a.face(me.x, me.z, dt);
+    }
+    if (m < TRESOR[0] && this.t > 0.6) {
+      this.set('final');
+      this.fet('premi');
+      return;
+    }
+    const k = m < TRESOR[1] ? 2 : m < TRESOR[2] ? 1 : 0;
+    if (this.beat < 0 && (k !== this.pas || this.beat < -3)) {
+      this.pas = k;
+      this.beat = 1.1;
+      this.fet((['fred', 'tebi', 'calent'] as const)[k]!);
+    }
+    if (this.t > 75 || m > 32) this.marxa(w, me);
   }
 
   /** Jump when the aunt says so. There is no way to lose: a missed one comes again. */

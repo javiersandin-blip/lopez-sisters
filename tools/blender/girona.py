@@ -14,10 +14,10 @@ STEEL, GLOW = H('#C5CCDA', .25), H('#FFCF78', .3)
 W1, W2, W3 = H('#B8794A', .7), H('#8E5732', .75), H('#D79A62', .7)
 CAL, CAL2 = H('#F3E4C6', .85), H('#E4CFA6', .85)
 TILE, TILE2, TILE3 = H('#C4643A', .7), H('#DA8350', .7), H('#A94E2C', .7)
-NAMES = ('masia', 'masia_tapa', 'masia_porta', 'masia_dins', 'telescopi', 'pintor', 'pou', 'galliner', 'gallina', 'brot', 'tomaquera', 'carbassera', 'pastanaga',
+NAMES = ('mur_blanc', 'piscina_avis', 'masia', 'masia_tapa', 'masia_porta', 'masia_dins', 'telescopi', 'pintor', 'pou', 'galliner', 'gallina', 'brot', 'tomaquera', 'carbassera', 'pastanaga',
          'onyar', 'pont_ferro', 'catedral', 'muralla', 'torre_muralla', 'lleona', 'piano_cua', 'ritmes', 'testos',
          'cloissa', 'cloissa_t', 'pop', 'cavall_mar', 'estrella_mar', 'manta', 'peix', 'morena', 'corall', 'corall2', 'posidonia', 'vaixell', 'amfora', 'sub_ulleres', 'sub_ampolla', 'sub_aleta', 'sub_penjador')
-LOD = {'masia': .3, 'masia_tapa': .2, 'galliner': .3, 'pou': .3, 'onyar': .22, 'pont_ferro': .4, 'catedral': .2, 'muralla': .4, 'torre_muralla': .35,
+LOD = {'mur_blanc': .3, 'piscina_avis': .35, 'masia': .3, 'masia_tapa': .2, 'galliner': .3, 'pou': .3, 'onyar': .22, 'pont_ferro': .4, 'catedral': .2, 'muralla': .4, 'torre_muralla': .35,
        'lleona': .25, 'piano_cua': .25, 'testos': .25, 'corall': .25, 'corall2': .25, 'vaixell': .3, 'posidonia': .4, 'tomaquera': .3, 'carbassera': .3}
 FL = .35
 
@@ -80,69 +80,162 @@ def disc(m, c, r, h, col, seg=18):
 
 def models(asset):
     # ================================================================= CASA DELS AVIS
+    CALC, CALC2 = H('#FBF8F1', .96), H('#ECE5D8', .96)
+    SHUT, SHUT2 = H('#B9482C', .6), H('#9E3B24', .6)
+    TEU = [H('#A98468', .96), H('#BD9878', .96), H('#94705A', .96)]
+    PED = [H('#8D7866', .96), H('#A89078', .96), H('#75665A', .96), H('#B59C80', .96)]
+
+    def socol(q):
+        """Base of rough brown stones."""
+        c = Vector((q.x * 3.1, q.y * 3.1, q.z * 4.0))
+        return mix(PED[int(abs(math.floor(c.x) * 7 + math.floor(c.z) * 3 + math.floor(c.y) * 5)) % 4], PED[1], .25)
+
     def wall_col(q):
-        n = noise.noise(q * 1.3)
-        return mix(mix(CAL, CAL2, .5 + n), stone(q * 1.2), smooth(1.25, .75, q.z + .5 * noise.noise(q * 2.3)))
+        return mix(CALC, CALC2, .5 + noise.noise(q * 1.3))
+
+    def pedres(m, a, b, n, z1=1.16, skip=None):
+        """Low facing of irregular stones on a wall from a to b that looks to n."""
+        a, b = Vector((*a, 0)), Vector((*b, 0))
+        L = (b - a).length
+        d = (b - a) / L
+        rnd = random.Random(int(L * 100))
+        z, r = .26, 0
+        while z < z1:
+            h = rnd.uniform(.20, .30)
+            t = -rnd.random() * .2
+            while t < L:
+                w = rnd.uniform(.26, .55)
+                u0, u1 = max(0, t), min(L, t + w)
+                if u1 - u0 > .08 and not (skip and skip((u0 + u1) / 2)):
+                    p = a + d * (u0 + u1) / 2 + Vector((*n, 0)) * .02
+                    s = (u1 - u0 - .02, .10 + rnd.random() * .05) if abs(d.x) > .5 else (.10 + rnd.random() * .05, u1 - u0 - .02)
+                    m.box((p.x, p.y, z + h / 2), (*s, h - .02), mix(PED[rnd.randrange(4)], PED[1], rnd.random() * .5), 0)
+                t += w
+            z += h
+
+    def porticons(m, c, w, h, s, along_y=False):
+        """Closed shutters with their panels, on a wall that looks to -Y (or to the side, s)."""
+        x, y, z = c
+        for k in (1, -1):
+            for o, a, b, col in ((0, w / 2 - .02, h, SHUT), (.035, w / 2 - .22, h * .36, SHUT2)):
+                for zz in ((0,) if not o else (h * .23, -h * .23)):
+                    size = (.06, a, b) if along_y else (a, .06, b)
+                    p = (x + s * o, y + k * w / 4, z + zz) if along_y else (x + k * w / 4, y - o, z + zz)
+                    m.box(p, size, col, .012, seg=1)
 
     @asset('masia', .7, .5, angle=45, rays=16)
     def masia():
         m, e = M(), M()
-        m.box((0, .2, .12), (9.6, 9.4, .30), lambda q: stone(q, .8), .05)
+        m.box((0, .2, .12), (9.6, 9.4, .30), lambda q: mix(H('#C98F68', .96), H('#B5764F', .96), .5 + .5 * math.sin(math.floor(q.x * 2.2) * 5 + math.floor(q.y * 2.2) * 3)), .04)
         for i in range(11):  # clay floor
             for j in range(8):
-                m.box((-3.70 + i * .74, -1.75 + j * .70, .30), (.73, .69, .10), mix(H('#C26B45', .6), H('#DB8C62', .6), abs(math.sin(i * 5.3 + j * 3.1))), 0)
+                m.box((-3.70 + i * .74, -1.75 + j * .70, .30), (.73, .69, .10), mix(H('#C26B45', .96), H('#DB8C62', .96), abs(math.sin(i * 5.3 + j * 3.1))), 0)
         for s in (1, -1):
-            mur(m, (s * 4.1, -1.85), (s * 4.1, 3.6), .2, 3.66, .30, wall_col, .45)
-        mur(m, (-4.25, 3.45), (4.25, 3.45), .2, 3.66, .30, wall_col, .45)
-        m.poly([(-4.25, 3.64), (4.25, 3.64), (0, 5.42)], .30, CAL, (0, 3.45, 0))
+            mur(m, (s * 4.1, -1.85), (s * 4.1, 3.6), .2, 3.56, .30, wall_col, .45)
+            pedres(m, (s * 4.25, -2.1), (s * 4.25, 3.6), (s, 0))
+        mur(m, (-4.25, 3.45), (4.25, 3.45), .2, 3.56, .30, wall_col, .45)
         for s in (1, -1):
-            for f in (1, -1):
-                m.box((s * (4.1 + f * .16), .6, 2.0), (.08, 1.4, 1.3), W2, .02, seg=1)
-                e.box((s * (4.1 + f * .21), .6, 2.0), (.02, 1.15, 1.05), GLOW, 0)
-                m.box((s * (4.1 + f * .225), .6, 2.0), (.03, .07, 1.05), W2, 0)
+            for y in (-.5, 2.1):
+                porticons(m, (s * 4.28, y, 2.25), 1.15, 1.2, s, True)
+            e.box((s * 3.93, .8, 2.1), (.02, .9, .9), GLOW, 0)
+            m.box((s * 3.91, .8, 2.1), (.03, .06, .9), W2, 0)
         # bench by the door and firewood at the side
         m.box((2.55, -2.62, .62), (1.9, .46, .10), W3, .03, seg=1)
         for x in (1.85, 3.25):
             m.box((x, -2.62, .42), (.12, .38, .34), W2, .02, seg=1)
         for k in range(15):
             r = .13
-            m.cap((-4.42 - .02 * (k % 3), .3 + (k % 5) * .29 + .14 * (k // 5 % 2), .42 + (k // 5) * .25), (-4.95, .3 + (k % 5) * .29 + .14 * (k // 5 % 2), .42 + (k // 5) * .25), r, r, (W1, W2, W3)[k % 3], 8)
+            m.cap((-4.42 - .02 * (k % 3), .3 + (k % 5) * .29 + .14 * (k // 5 % 2), .42 + (k // 5) * .25), (-4.95, .3 + (k % 5) * .29 + .14 * (k // 5 % 2), .42 + (k // 5) * .25), r, r, (W1, W2, W3)[k % 3], 7)
+        # paved way for the car
+        m.box((6.5, -.4, .015), (2.9, 9.6, .05), lambda q: mix(H('#CFCCC6', .9), H('#B7B3AC', .9), .5 + noise.noise(q * 1.5)), 0)
+        # bougainvillea in the corner of the porch
+        rnd = random.Random(5)
+        m.tube([(4.75, -4.75, 0), (4.85, -4.7, 1.4), (4.6, -4.65, 2.6)], [.07, .05, .03], W2, 6, 8)
+        for k in range(34):
+            t = rnd.random()
+            p = Vector((4.75 + rnd.uniform(-.55, .75) * (1.1 - .3 * t), -4.75 + rnd.uniform(-.40, .30), .45 + 2.9 * t))
+            m.ell(p, (.30, .24, .25), mix(H('#4E8A3E', .85), H('#76AE50', .85), rnd.random()) if k % 3 == 0 else mix(H('#E8263C', .7), H('#FF5A6E', .7), rnd.random()), 7, 5)
+        # two columns of cactus, with their ribs, and the trimmed bushes
+        for x, y, h in ((-3.1, -6.0, 5.2), (-2.72, -6.25, 4.3)):
+            m.lathe([(.02, 0), (.15, .02), (.17, h * .5), (.15, h - .25), (.09, h - .06), (.01, h)], lambda q, x=x, y=y: mix(H('#5E8F5A', .8), H('#9CBB7E', .8), .5 + .5 * math.cos(math.atan2(q.y - y, q.x - x) * 7)), (x, y, 0), 14)
+        for x, y, r in ((-4.2, -5.7, .55), (1.2, -5.65, .50), (2.1, -5.75, .36)):
+            m.ell((x, y, r * .75), (r, r, r * .85), lambda q: mix(H('#4D8A3A', .9), H('#7DB24E', .9), .5 + noise.noise(q * 4)), 14, 9)
+        m.ell((2.1, -5.75, .82), (.24, .24, .22), H('#6FA848', .9), 10, 7)
+        for k in range(9):
+            a = k * 2.4
+            m.ell((-3.3 + math.cos(a) * (.5 + .1 * (k % 3)), -5.95 + math.sin(a) * .42, .08), (.17, .14, .12), PED[k % 4], 7, 5)
         return m, e
+
+    def teulat(m, hx, hy, cy, z0, s):
+        """Roof with four slopes: curved tiles from the ridge to the eaves."""
+        up = z0 + s * hy
+        r = hx - hy
+        m.add([(-hx, cy - hy, z0), (hx, cy - hy, z0), (hx, cy + hy, z0), (-hx, cy + hy, z0), (-r, cy, up), (r, cy, up)], [[0, 1, 5, 4], [2, 3, 4, 5], [1, 2, 5], [3, 0, 4]], TEU[2])
+        for k in range(int(2 * hx / .36) + 1):
+            x = -hx + .1 + k * .36
+            t = min(hy, hx - abs(x)) * .99
+            for f in (1, -1):
+                m.tube([(x, cy - f * (hy + .05), z0 + .04), (x, cy - f * (hy - t), z0 + .06 + s * t)], [.125, .115], TEU[(k * 5 + f) % 3], 6, 2, straight=True)
+        for k in range(int(2 * hy / .36) + 1):
+            y = -hy + .1 + k * .36
+            t = min(hx, hy - abs(y)) * .99
+            for f in (1, -1):
+                m.tube([(f * (hx + .05), cy + y, z0 + .04), (f * (hx - t), cy + y, z0 + .06 + s * t)], [.125, .115], TEU[(k * 5 + f) % 3], 6, 2, straight=True)
+        for a in (1, -1):
+            for b in (1, -1):
+                m.tube([(a * hx, cy + b * hy, z0 + .1), (a * r, cy, up + .1)], [.13, .13], TEU[1], 7, 2, straight=True)
+        m.tube([(-r, cy, up + .12), (r, cy, up + .12)], [.14, .14], TEU[1], 7, 2, straight=True)
+        for c, q in (((0, cy - hy, z0 - .06), (2 * hx + .1, .10, .14)), ((0, cy + hy, z0 - .06), (2 * hx + .1, .10, .14)), ((hx, cy, z0 - .06), (.10, 2 * hy, .14)), ((-hx, cy, z0 - .06), (.10, 2 * hy, .14))):
+            m.box(c, q, H('#7A4A36', .5), 0)
+        m.box((0, cy, z0 - .05), (2 * hx - .1, 2 * hy - .1, .06), CALC2, 0)
 
     @asset('masia_tapa', .7, .5, ground=False, angle=45, rays=16)
     def tapa():
         m, e = M(), M()
-        # front with its stone arch, a small window over it and two at the sides
-        mur(m, (-4.25, -2.0), (4.25, -2.0), .2, 3.66, .30, wall_col, .4, lambda t, z: abs(t - 3.70) < .92 and z < 2.75)
-        m.poly([(-4.25, 3.64), (4.25, 3.64), (0, 5.42)], .30, CAL, (0, -2.0, 0))
+        Y = -4.25
+        # wall of the porch with the arch of the door, and the big shutters
+        mur(m, (-4.25, -2.0), (4.25, -2.0), .2, 3.5, .30, wall_col, .4, lambda t, z: abs(t - 3.70) < .92 and z < 2.75)
+        pedres(m, (-4.25, -2.15), (4.25, -2.15), (0, -1), 1.05, lambda t: abs(t - 3.70) < 1.15)
+        pedres(m, (.66, Y - .15), (3.89, Y - .15), (0, -1), .84)
         for k in range(11):  # voussoirs
             a = math.pi * k / 10
-            m.box((-.55 + math.cos(a) * 1.02, -2.13, 1.72 + math.sin(a) * 1.02), (.34, .22, .30), mix(H('#D9B98A', .9), H('#C29F70', .9), k % 2), .03, rot=(0, -a, 0), seg=1)
+            m.box((-.55 + math.cos(a) * 1.02, -2.13, 1.72 + math.sin(a) * 1.02), (.34, .22, .30), PED[k % 4], .03, rot=(0, -a, 0), seg=1)
         for s in (1, -1):
             for k in range(4):
-                m.box((-.55 + s * 1.02, -2.13, .52 + k * .34), (.32, .22, .32), mix(H('#D9B98A', .9), H('#C29F70', .9), k % 2), .03, seg=1)
-        finestra(m, e, 2.5, -2.15, 1.95, .95, 1.15, 1, H('#4E7E5B', .7))
-        finestra(m, e, -2.95, -2.15, 1.95, .80, 1.05, 1, H('#4E7E5B', .7))
-        finestra(m, e, 0, -2.15, 4.15, .60, .72, 1, None)
-        # sundial
-        m.lathe([(.02, 0), (.44, 0), (.44, .03), (.02, .035)], WHITE, (2.3, -2.16, 3.35), 24, rot=(math.pi / 2, 0, 0))
-        for k in range(7):
-            a = math.pi * (.08 + .14 * k)
-            m.box((2.3 - math.cos(a) * .32, -2.20, 3.35 - math.sin(a) * .32), (.10, .02, .025), TILE3, 0, rot=(0, a, 0))
-        m.cap((2.3, -2.18, 3.42), (2.3, -2.42, 3.24), .014, .010, BLACK, 5)
-        rajoles(m, 4.75, -2.75, 4.0, 3.5, .42, 5.62)
-        m.box((2.6, 1.6, 5.35), (.75, .75, 1.5), wall_col, .03, seg=1)
-        m.box((2.6, 1.6, 6.16), (.95, .95, .12), TILE, .02, seg=1)
-        # wisteria over the door
-        rnd = random.Random(5)
-        m.tube([(1.15, -2.25, .3), (1.05, -2.28, 1.6), (.75, -2.30, 2.7), (-.5, -2.34, 3.12), (-1.9, -2.32, 2.9)], [.055, .05, .04, .03, .015], W2, 7, 20)
-        for k in range(26):
-            t = k / 25
-            p = Vector((1.05 - 2.95 * t, -2.42 - rnd.random() * .12, 2.35 + .75 * math.sin(t * 2.4 + .5) + rnd.random() * .22))
-            if k % 2:
-                m.ell(p, (.20, .15, .15), mix(H('#5E9B45', .8), H('#86BE5A', .8), rnd.random()), 8, 6)
-            else:
-                m.lathe([(.01, -.34), (.05, -.24), (.09, -.08), (.07, .03), (.01, .05)], mix(H('#8E74D0', .7), H('#C3A8EE', .7), rnd.random()), p, 7)
+                m.box((-.55 + s * 1.02, -2.13, .52 + k * .34), (.32, .22, .32), PED[(k + s) % 4], .03, seg=1)
+        porticons(m, (2.55, -2.19, 2.0), 1.9, 1.7, 1)
+        porticons(m, (-3.05, -2.19, 2.0), 1.0, 1.3, 1)
+        # porch: three square columns and two low arches
+        for x in (-4.1, .45, 4.1):
+            m.box((x, Y, 1.68), (.42, .42, 2.8), CALC, .02, seg=1)
+            m.box((x, Y, .58), (.50, .50, .66), socol, .02, seg=1)
+        for x0, x1 in ((-3.89, .24), (.66, 3.89)):
+            n = 12
+            pts = [(x1, 3.5), (x0, 3.5)] + [(x0 + (x1 - x0) * i / n, 2.52 + .50 * math.sin(math.pi * i / n) ** .8) for i in range(n + 1)]
+            vs = [(x, Y + f * .15, z) for f in (-1, 1) for x, z in pts[2:]] + [(x, Y + f * .15, 3.5) for f in (-1, 1) for x, _ in pts[2:]]
+            N = n + 1
+            fs = []
+            for i in range(n):
+                fs += [[i, i + 1, 2 * N + i + 1, 2 * N + i], [N + i + 1, N + i, 3 * N + i, 3 * N + i + 1], [i + 1, i, N + i, N + i + 1]]
+            m.add(vs, fs, CALC)
+        for s in (1, -1):  # sides of the porch
+            m.box((s * 4.1, -3.1, 3.2), (.30, 2.1, .6), CALC, .02, seg=1)
+        # iron railing over a stone step, and the lantern
+        m.box((2.28, Y, .58), (3.25, .30, .62), socol, .02, seg=1)
+        for k in range(15):
+            m.cap((.80 + k * .212, Y, .88), (.80 + k * .212, Y, 1.55), .014, .014, BLACK, 4)
+        m.box((2.28, Y, 1.56), (3.25, .05, .04), BLACK, 0)
+        m.cap((-1.8, Y + .3, 3.45), (-1.8, Y + .3, 2.95), .012, .012, BLACK, 4)
+        e.lathe([(.05, 0), (.10, .05), (.12, .24), (.04, .30)], H('#FFDFA0', .2), (-1.8, Y + .3, 2.66), 6)
+        m.lathe([(.14, 0), (.03, .12), (.01, .13)], BLACK, (-1.8, Y + .3, 2.95), 6)
+        teulat(m, 4.85, 4.35, -.35, 3.5, .33)
+        # stone chimney, wider at its foot, with a little roof of tiles
+        m.lathe([(.62, 3.5), (.56, 4.6), (.42, 5.7), (.42, 5.9)], socol, (-2.7, 2.2, 0), 4, rot=(0, 0, math.pi / 4))
+        for k in (1, -1):
+            m.box((-2.7 + k * .24, 2.2, 6.02), (.10, .6, .24), PED[0], 0)
+        for k in range(4):
+            m.cap((-3.06 + k * .24, 1.80, 6.20), (-3.06 + k * .24, 2.60, 6.20), .13, .13, TEU[k % 3], 6)
+        m.lathe([(.16, 4.0), (.16, 5.15), (.22, 5.15), (.22, 5.25), (.02, 5.3)], PED[1], (1.6, .6, 0), 10)
         return m, e
 
     @asset('masia_porta', .3, .4, ground=False, angle=45)
@@ -159,6 +252,41 @@ def models(asset):
         m.torus((w - .28, -.10, 1.12), .075, .016, BLACK, 14, 6, rot=(math.pi / 2, 0, 0))
         return m
 
+    @asset('mur_blanc', .5, .5, angle=60)
+    def mur_blanc():
+        """Three metres of low white wall with a trimmed hedge on top."""
+        m = M()
+        rnd = random.Random(9)
+        m.box((0, 0, .32), (3.02, .30, .74), lambda q: mix(CALC, CALC2, .5 + 1.2 * noise.noise(q * 5)), .03, seg=1)
+        m.box((0, 0, 1.02), (2.98, .46, .72), lambda q: mix(H('#3F7A36', .9), H('#7CB04C', .9), .5 + .9 * noise.noise(q * 6)), .08)
+        for k in range(46):
+            f = rnd.choice((1, -1))
+            m.ell((rnd.uniform(-1.45, 1.45), f * .22, rnd.uniform(.72, 1.34)), (.13, .06, .10), mix(H('#4A863C', .9), H('#86B955', .9), rnd.random()), 6, 4)
+        return m
+
+    def ronyo(a, k=0.0):
+        x = (2.8 + k) * math.cos(a)
+        return x, (1.5 + k) * math.sin(a) + .11 * x * x - .4
+
+    @asset('piscina_avis', .4, .5, angle=45)
+    def piscina_avis():
+        """Pool in the shape of a bean, with its white edge and clay paving. The water at .36, as in the other one."""
+        m, e = M(), M()
+        n = 36
+        ring = lambda k, z: [(*ronyo(TAU * i / n, k), z) for i in range(n)]
+        vs = ring(.95, .0) + ring(.95, .06) + ring(.40, .07)
+        quads = lambda a, b: [[a + i, a + (i + 1) % n, b + (i + 1) % n, b + i] for i in range(n)]
+        m.add(vs, quads(0, n) + quads(n, 2 * n), lambda q: mix(H('#C98F68', .965), H('#DCA980', .85), .5 + .5 * math.sin(math.floor(q.x * 2.5) * 5 + math.floor(q.y * 2.5) * 3)))
+        m.add(ring(.40, .0) + ring(.40, .46) + ring(.36, .48) + ring(.02, .48) + ring(0, .46) + ring(0, .05), [f for j in range(5) for f in quads(j * n, j * n + n)], lambda q: mix(WHITE, H('#E5DFD3', .6), .5 + .5 * math.sin(math.atan2(q.y, q.x) * 18)))
+        m.add(ring(0, .06), [list(range(n))], H('#7FD6E8', .3))
+        rings = [(0, 0)] + [(*ronyo(TAU * i / n, -1.5 * (1 - r)),) for r in (.34, .67, 1) for i in range(n)]
+        fs = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [f for j in range(2) for f in quads(1 + j * n, 1 + j * n + n)]
+        rings[0] = (0, -.4)
+        e.add([(x, y, .355 + .01 * math.sin(x * 5 + y * 3)) for x, y in rings], fs, lambda q: mix(H('#2FA9E8', .08), H('#9CE6F5', .08), max(0, noise.noise(Vector((q.x * 1.6, q.y * 1.6, 3))) * 1.6 + .25)))
+        for s in (0, .5):  # ladder
+            m.tube([(-.25 + s, 1.0, .2), (-.25 + s, 1.05, .95), (-.25 + s, 1.35, .95), (-.25 + s, 1.45, .48)], [.03, .03], STEEL, 6, 12)
+        return m, e
+
     @asset('masia_dins', .6, .5, ground=False, angle=45, rays=18)
     def dins():
         """Sitting room with many framed pictures, the fireplace, the table with a cake and the wooden armchair."""
@@ -168,7 +296,7 @@ def models(asset):
         for s in (1, -1):
             m.box((-2.7 + s * .82, 3.05, FL + .86), (.28, .56, .86), lambda q: stone(q, 1.6), .03, seg=1)
         m.box((-2.7, 3.02, FL + 1.36), (2.1, .70, .16), W2, .03, seg=1)
-        m.lathe([(.78, FL + 1.44), (.34, FL + 2.5), (.30, 4.6)], CAL, (-2.7, 3.14, 0), 4, rot=(0, 0, 0))
+        m.lathe([(.78, FL + 1.44), (.34, FL + 2.5), (.32, 3.75)], CAL, (-2.7, 3.14, 0), 4, rot=(0, 0, 0))
         m.box((-2.7, 3.26, FL + .84), (1.36, .08, .80), H('#3A302C', .9), 0)
         for k in range(3):
             m.cap((-3.05, 2.92 + k * .09, FL + .50), (-2.35, 2.98 - k * .07, FL + .52 + k * .05), .06, .06, W2, 7)

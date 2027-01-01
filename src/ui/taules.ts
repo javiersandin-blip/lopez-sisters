@@ -3,50 +3,19 @@ import type { Sis } from '../entities/control.ts';
 import { Joc, perque, pes, type Fitxa, type Nivell } from '../entities/fitxes.ts';
 import { Memory, PARELLES } from '../entities/memory.ts';
 import { ACUDITS } from './acudits.ts';
-import { ICONES, type Icona } from './icones.ts';
-import type { UI } from './ui.ts';
+import type { Icona } from './icones.ts';
+import { cap, ic, Panells, type TaulaCfg } from './panells.ts';
 
-export type Medalla = 'or' | 'plata' | 'bronze' | 'si';
-/** done(null): she left before the end */
-export interface TaulaCfg { sis: Sis; done: (m: Medalla | null) => void }
 /** A plate to look at: the picture, and where each thing to find can be seen (0..1). */
 export interface Lamina { img: string; ratio: number; /** how much can be seen of the most hidden one, 0..1 */ vist: number; coses: { nom: string; pic: string; x: number; y: number; w: number; h: number }[] }
 export interface Tema { id: string; nom: string; pic: string }
 
-const ic = (n: Icona) => `<i class="ic">${ICONES[n]}</i>`;
 const JUGA = { mar: 'la Martina', mir: 'la Mireia', mam: 'la mama', pap: 'el papa' } as const;
 const altra = (s: Sis): Sis => (s === 'mar' ? 'mir' : 'mar');
-const cap = (h: string, extra = '') => `<header><h2>${h}</h2>${extra}<button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>`;
 
-export class Taules {
-  private readonly ui: UI;
+export class Taules extends Panells {
   /** page of the book of jokes, so that they do not come back too soon */
   private pagina = { mar: 0, mir: 0 };
-  constructor(ui: UI) {
-    this.ui = ui;
-  }
-  private els(s: string) {
-    return [...this.ui.panel.querySelectorAll<HTMLElement>(s)];
-  }
-  /** Later, only if the same panel is still open. */
-  private despres(ms: number, el: HTMLElement, f: () => void) {
-    setTimeout(() => {
-      if (!this.ui.panel.hidden && this.ui.panel.contains(el)) f();
-    }, ms);
-  }
-  private tanca(c: TaulaCfg, m: Medalla | null) {
-    this.ui.close();
-    c.done(m);
-  }
-  /** Big end card: play again or finish with the star. */
-  private final(c: TaulaCfg, titol: string, text: string, m: Medalla, again: () => void) {
-    this.ui.audio.play('festa');
-    this.ui.open(`taula fi ${c.sis}`, `<div class="full"><img class="qui-guanya" src="${this.ui.pics[`${c.sis}Cos`] ?? ''}" alt=""><h2>${titol}</h2><p class="nota">${text}</p>
-      <div class="menu"><button class="pr" id="ja" data-focus>${ic('estrella')}Molt bé!</button><button class="sec" id="mes">${ic('refer')}Una altra</button></div></div>`, () => this.tanca(c, m));
-    this.ui.confetti(this.els('h2')[0]!, c.sis);
-    this.ui.on('#ja', () => this.tanca(c, m));
-    this.ui.on('#mes', again);
-  }
 
   // ------------------------------------------------------------------ memory
   memory(c: TaulaCfg) {

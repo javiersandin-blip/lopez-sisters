@@ -79,7 +79,9 @@ export function ponent(x: number, z: number): number {
   // la Garrotxa: round green hills
   const g = smooth(-2, 26, n);
   const turons = fbm(x * 0.03 + 7, z * 0.03 + 21, 3);
-  h += g * (1.2 + 9 * turons * turons) + smooth(78, 108, n) * 6 * turons;
+  // beyond the balloons the land is flat: there is Girona
+  const pla = smooth(-246, -228, x);
+  h += (g * (1.2 + 9 * turons * turons) + smooth(78, 108, n) * 6 * turons) * (0.12 + 0.88 * pla);
   // the volcano, with a soft edge
   const d = hyp(x - VOLCA.x, z - VOLCA.z);
   const vora = 17.5;
@@ -91,6 +93,6 @@ export function ponent(x: number, z: number): number {
   h = lerp(h, -7, smooth(108, 122, n + 5 * (noise(x * 0.06, 9) - 0.5)));
   h = lerp(h, -7, smooth(86, 104, z));
   h = lerp(h, -7, smooth(-121, -107, x + 7 * smooth(33, 41, z) * smooth(62, 54, z) + 4 * (noise(z * 0.06, 7) - 0.5)));
-  h = lerp(h, -7, smooth(236, 250, -x + 4 * (noise(z * 0.05, 5) - 0.5)));
+  h = lerp(h, -7, smooth(333, 347, -x + 5 * (noise(z * 0.05, 5) - 0.5)));
   return h;
 }

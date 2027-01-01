@@ -20,7 +20,7 @@ export type Outfit = 'a' | 'e' | 'm' | 'n' | 'b';
 export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny' | 'abraca' | 'compta' | 'mira' | 'riu';
 /** What the picture needs to know: a Mover, or one of the parents. */
 export interface Cos { readonly body: Body; readonly yaw: number; readonly speed: number; readonly t: { readonly speed: number }; readonly floating: boolean; readonly pounding: number; readonly hook: unknown; readonly jumps: number }
-export type Persona = Sis | 'pap' | 'mam' | 'tio' | 'tia';
+export type Persona = Sis | 'pap' | 'mam' | 'tio' | 'tia' | 'avi' | 'iai';
 
 export class SisterView {
   readonly root = new THREE.Group();

@@ -19,7 +19,8 @@ import { WorldView } from '../worlds/build.ts';
 import { Nav } from '../worlds/nav.ts';
 import { ZONA, type Joc, type UI } from '../ui/ui.ts';
 import { alRepte, arribada, grup } from '../worlds/arribada.ts';
-import { aMapa, pinta } from '../ui/mapa.ts';
+import { aPunt, llocDe, LLOCS, RAO, situa } from '../ui/catalunya.ts';
+import { pinta } from '../ui/mapa.ts';
 import { MARTINA, MIREIA } from '../ui/preguntes.ts';
 import { makeChallenge, Flors, Monedes, Rajoles, WHO_COLOR, type Action, type Challenge } from './challenges.ts';
 import { Mover, other, type Command, type MoveEvent, type Sis } from './control.ts';
@@ -58,13 +59,18 @@ import type { Canco } from '../audio/musica.ts';
 import type { Icona } from '../ui/icones.ts';
 import { Boles, Davallada, NinotNeu, Neu } from './neu.ts';
 import type { Opcions } from './kart.ts';
+import { Escala, Gallines, Hort, QuadresCasa } from './bigues.ts';
+import { Quadres } from '../engine/quadres.ts';
+import { ArtUI } from '../ui/art.ts';
+import { MusicaUI } from '../ui/musica.ts';
 import { Pilot, type Point } from './pilot.ts';
 import { SisterView, type Outfit } from './sister.ts';
 
 interface Pet { id: string; nom: string; o: THREE.Group; x: number; y: number; z: number; yaw: number; saved: boolean; t: number; home: Point; bub: THREE.Mesh }
 interface Flight { m: Mover; v: SisterView; from: THREE.Vector3; to: Point; t: number; len: number; then: (() => void) | null }
 
-const QUI: readonly Qui[] = ['pap', 'mam', 'tio', 'tia'];
+const QUI: readonly Qui[] = ['pap', 'mam', 'tio', 'tia', 'avi', 'iai'];
+const pera = <T>(f: (q: Qui) => T) => Object.fromEntries(QUI.map((q) => [q, f(q)])) as Record<Qui, T>;
 const present = (v: Papis) => v.aqui;
 const running = (c: Challenge) => c.running;
 const FULL = new THREE.Color('#ffffff');
@@ -82,7 +88,7 @@ function gift(color: string): THREE.BufferGeometry {
 }
 
 /** Pictures of the newest games in the list beside the map. */
-const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola', xoc: 'auto', avio: 'avio', tirolina: 'tirolina', corda: 'corda', explora: 'lupa' };
+const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola', xoc: 'auto', avio: 'avio', tirolina: 'tirolina', corda: 'corda', explora: 'lupa', escala: 'nota', hort: 'regadora', gallines: 'gallina', busseig: 'ulleres' };
 
 export class Game {
   readonly scene = new THREE.Scene();
@@ -134,7 +140,8 @@ export class Game {
   private readonly mascotaBlob: THREE.Mesh;
   readonly papis: Papis;
   readonly tiets: Papis;
-  /** the two couples that visit: one at a time */
+  readonly avis: Papis;
+  /** the couples that visit: one at a time */
   readonly visites: readonly Papis[];
   readonly papiViews: Record<Qui, SisterView>;
   private readonly papiBlobs: Record<Qui, THREE.Mesh>;
@@ -179,7 +186,7 @@ export class Game {
   private readonly blobs: Record<Sis, THREE.Mesh>;
   private readonly hooks: THREE.Group[] = [];
   private readonly rope: THREE.Mesh;
-  private cine = 0;
+  cine = 0;
   private partyT = 0;
   zone: Zone = 'placa';
   private zoneT = 0;
@@ -215,6 +222,7 @@ export class Game {
     this.scene.environment = this.sky.environment(r);
     this.scene.environmentIntensity = 0.6;
     this.layout = buildLayout(this.terrain, this.world);
+    this.bassa = this.layout.piscines[0]!;
     const detail = detailTexture();
     this.view = new WorldView(this.assets, this.layout, this.terrain, this.world, detail, this.quality.grass);
     this.scene.add(this.view.group, makeSea(this.terrain, detail, this.sky));
@@ -273,11 +281,12 @@ export class Game {
     this.mascota.onFet = (f, x, y, z) => this.onMascota(f, x, y, z);
     this.papis = new Papis(this.layout.papis);
     this.tiets = new Papis(this.layout.tiets, 'tiets');
-    this.visites = [this.papis, this.tiets];
+    this.avis = new Papis(this.layout.avis, 'avis');
+    this.visites = [this.papis, this.tiets, this.avis];
     for (const v of this.visites) v.onFet = (f, p) => this.onVisita(v, f, p);
     const gran = (q: Qui) => new SisterView(this.assets, q, this.view.toySkin);
-    this.papiViews = { pap: gran('pap'), mam: gran('mam'), tio: gran('tio'), tia: gran('tia') };
-    this.papiBlobs = { pap: this.fx.blob(), mam: this.fx.blob(), tio: this.fx.blob(), tia: this.fx.blob() };
+    this.papiViews = pera(gran);
+    this.papiBlobs = pera(() => this.fx.blob());
     this.cavalls = new Cavalls(this.layout.quadres);
     this.cavallViews = { mar: new CavallView(this.view, 'mar'), mir: new CavallView(this.view, 'mir') };
     for (const s of QUI) {
@@ -292,6 +301,7 @@ export class Game {
     this.goldenBlob.visible = false;
     this.scene.add(this.goldenView.group);
     this.golden.onFet = (f) => this.onGolden(f);
+    this.quadres = new QuadresCasa(this);
     this.secrets = new Secrets(this);
     this.soap.onPop = (x, y, z, r) => this.popped(x, y, z, r);
     this.scene.add(this.soap.mesh);
@@ -429,7 +439,7 @@ export class Game {
       v.root.position.set(0, 0, 0);
       v.root.rotation.y = 0;
       v.root.updateMatrixWorld(true);
-      const y = { pap: 1.44, mam: 1.35, tio: 1.45, tia: 1.34 }[k];
+      const y = { pap: 1.44, mam: 1.35, tio: 1.45, tia: 1.34, avi: 1.4, iai: 1.27 }[k];
       shot(v.root, k, new THREE.Box3(new THREE.Vector3(-0.2, y - 0.2, -0.2), new THREE.Vector3(0.2, y + 0.2, 0.2)), 0.25, 0.08, 1.02);
       v.root.visible = seen;
       parent?.add(v.root);
@@ -616,7 +626,7 @@ export class Game {
   }
 
   quiz(c: Challenge) {
-    const z = c.g.zone as Exclude<Zone, 'placa' | 'andorra'>;
+    const z = c.g.zone as Exclude<Zone, 'placa' | 'andorra' | 'bigues'>;
     const mar = this.active === 'mar';
     this.setPaused(true);
     this.ui.quiz({
@@ -648,19 +658,33 @@ export class Game {
     this.refreshHud();
   }
   private taules: Taules | null = null;
+  private musicaUI: MusicaUI | null = null;
+  private artUI: ArtUI | null = null;
+  private readonly quadres: QuadresCasa;
   jugaTaula(c: Taula) {
-    const t = (this.taules ??= new Taules(this.ui));
+    const { que } = c.g;
     this.setPaused(true);
     const sis = this.active;
     const cfg = {
       sis,
       done: (m: 'or' | 'plata' | 'bronze' | 'si' | null) => {
         this.setPaused(false);
+        this.audio.calla = false;
         if (m) this.award(c, m);
       },
     };
-    if (c.g.que === 'busca') t.busca(cfg, LAMINES, (id) => dibuixa(this, id, sis));
-    else t[c.g.que](cfg);
+    if (que === 'piano' || que === 'ritmes') return (this.musicaUI ??= new MusicaUI(this.ui))[que](cfg);
+    if (que === 'estrelles' || que === 'pintura') {
+      this.artUI ??= new ArtUI(this.ui);
+      this.artUI.penja = (s, img) => {
+        Quadres.desa(s, img);
+        this.quadres.posa(s, img);
+      };
+      return this.artUI[que](cfg);
+    }
+    const t = (this.taules ??= new Taules(this.ui));
+    if (que === 'busca') t.busca(cfg, LAMINES, (id) => dibuixa(this, id, sis));
+    else t[que](cfg);
   }
 
   party(c: Challenge) {
@@ -716,18 +740,27 @@ export class Game {
   /** The whole world from above, drawn the first time it is asked for. */
   openMap() {
     if (this.cine) return;
-    if (!this.mapImg) {
-      const c = pinta(this.terrain, this.world, this.layout);
-      this.mapImg = { img: c.toDataURL('image/jpeg', 0.86), ratio: c.height / c.width };
+    this.mapImg ||= pinta().toDataURL('image/jpeg', 0.88);
+    const { stops } = this.layout;
+    const llocs = stops.map((s) => ({ ...s, zone: zoneAt(s.x, s.z) }));
+    const spots: Parada[] = [...stops, ...this.challenges.filter((c): c is Volta => c instanceof Volta).map((c) => c.spot)];
+    const fetes: Record<string, [number, number]> = {};
+    for (const q of this.layout.goals) {
+      const n = (fetes[q.kind === 'kart' ? q.id : llocDe(q.at, q.zone, llocs).id] ??= [0, 0]);
+      n[0] += this.feta(q) ? 1 : 0;
+      n[1]++;
     }
-    const spots: Parada[] = [...this.layout.stops, ...this.challenges.filter((c): c is Volta => c instanceof Volta).map((c) => c.spot)];
     const b = this.karts.mine?.body ?? this.me.body;
     this.ui.mon(
       {
-        ...this.mapImg,
-        marques: spots.map((s) => ({ id: s.id, nom: s.nom, ...aMapa(s.x, s.z), petit: !this.layout.stops.some((q) => q.id === s.id) })),
-        jo: { ...aMapa(b.x, b.z), sis: this.active },
-        estrelles: this.layout.goals.map((g) => ({ ...aMapa(g.at.x, g.at.z), feta: this.feta(g) })),
+        img: this.mapImg,
+        ratio: RAO,
+        marques: spots.map((s) => {
+          const l = LLOCS[s.id]!;
+          const p = aPunt(l.geo);
+          return { id: s.id, nom: s.nom, x: l.pin[0], y: l.pin[1], px: p.x, py: p.y, petit: !stops.some((q) => q.id === s.id), fetes: fetes[s.id] ?? [0, 0] };
+        }),
+        jo: { ...situa(b, stops), sis: this.active },
         jocs: this.jocs(),
       },
       (id) => this.travel(spots.find((s) => s.id === id)!),
@@ -756,6 +789,10 @@ export class Game {
       case 'tirolina': return new GranTirolina(this, g);
       case 'corda': return new CordaFluixa(this, g);
       case 'explora': return new Explora(this, g);
+      case 'escala': return new Escala(this, g);
+      case 'hort': return new Hort(this, g);
+      case 'gallines': return new Gallines(this, g);
+      case 'busseig': throw new Error(g.id);
       default: return makeChallenge(this, g);
     }
   }
@@ -823,7 +860,7 @@ export class Game {
       }
     });
   }
-  private mapImg: { img: string; ratio: number } | null = null;
+  private mapImg = '';
   settleFlights() {
     this.finishFlights();
     this.crumbs = [];
@@ -933,7 +970,7 @@ export class Game {
       this.fx.burst(b.x, 0.1, b.z, { n: 26, color: ['#ffffff', '#b7f1f5'], speed: 2.6, up: 4.5, size: 0.2, gravity: 12 });
     } else if (e === 'step') {
       if (this.moll && mine) {
-        this.fx.burst(b.x, this.layout.piscina.y, b.z, { n: 7, color: ['#ffffff', '#b7f1f5'], speed: 1.4, up: 2.6, size: 0.16, gravity: 11, life: 0.5 });
+        this.fx.burst(b.x, this.bassa.y, b.z, { n: 7, color: ['#ffffff', '#b7f1f5'], speed: 1.4, up: 2.6, size: 0.16, gravity: 11, life: 0.5 });
         if (sound) this.audio.play('esquitx', 0, 0, 0.35);
         return;
       }
@@ -1508,7 +1545,7 @@ export class Game {
     this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p, h);
     this.scene.environmentIntensity = this.sky.entorn;
     this.view.update(t, dt, p, this.quality.grassDist, this.playing ? b.x : 0, this.playing ? b.z : 6);
-    this.view.nits.update(shared.uNit.value, this.dins < 0 && (this.zone === 'garrotxa' || this.zone === 'placa' || (this.zone === 'pirineu' && b.y < 20)), b.x, b.y, b.z, dt);
+    this.view.nits.update(shared.uNit.value, this.dins < 0 && (this.zone === 'garrotxa' || this.zone === 'placa' || this.zone === 'bigues' || (this.zone === 'pirineu' && b.y < 20)), b.x, b.y, b.z, dt);
     this.audio.nit = shared.uNit.value > 0.6 && this.dins < 0;
     this.view.house(this.playing ? this.dins : -1, b.x, b.z, p, dt);
     if (this.playing) {
@@ -1761,6 +1798,7 @@ export class Game {
   /** Houses, the garden of l'Ametlla, the ice cream shop and the pool. */
   private updateLlocs(dt: number) {
     const b = this.me.body;
+    this.quadres.update(b.x, b.z);
     const m = this.dins < 0 ? 0 : 0.35;
     this.dins = this.ocupada ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
     const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : this.alParc(b) ? 'El parc d’atraccions' : hyp(b.x - AVENTURA.x, b.z - AVENTURA.z) < 15 ? 'El parc d’aventures' : '';
@@ -1772,11 +1810,13 @@ export class Game {
     this.gelT -= dt;
     if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
     // the beds upstairs: to sleep until it is night, or until morning
-    if (!this.act && !this.cine && b.grounded && this.dins >= 0 && b.y > this.layout.cases[this.dins]!.y0 + 2) this.act = { label: this.esNit ? 'Desperta’t de dia' : 'Espera que es faci de nit', icon: 'casa', run: () => this.passaHores() };
-    const p = this.layout.piscina;
+    if (!this.act && !this.cine && b.grounded && this.dins >= 0 && this.layout.cases[this.dins]!.model !== 'masia' && b.y > this.layout.cases[this.dins]!.y0 + 2) this.act = { label: this.esNit ? 'Desperta’t de dia' : 'Espera que es faci de nit', icon: 'casa', run: () => this.passaHores() };
+    for (const p of this.layout.piscines) if (hyp(b.x - p.x, b.z - p.z) < hyp(b.x - this.bassa.x, b.z - this.bassa.z)) this.bassa = p;
+    const p = this.bassa;
     this.moll = b.y < p.y && b.y > p.y - 0.6 && Math.abs(b.x - p.x) < p.hw && Math.abs(b.z - p.z) < p.hd;
   }
-  /** paddling in the pool of l'Ametlla */
+  /** the nearest pool, and whether she is paddling in it */
+  private bassa!: Layout['piscines'][number];
   private moll = false;
   private readonly gelat = () => {
     const b = this.me.body;
@@ -1798,12 +1838,13 @@ export class Game {
   /** The clothes for where they are: snow suit, life jacket at sea and in the pool, summer, mountain or adventure. */
   private roba(): Outfit {
     const b = this.me.body;
-    const p = this.layout.piscina;
+    const p = this.bassa;
     if (this.mar.ocupada) return 'b';
     // in the pool, and until she walks away from it
     if (!this.ocupada && hyp(b.x - p.x, b.z - p.z) < 16 && (this.moll || (this.outfit.mar === 'b' && Math.abs(b.x - p.x) < p.hw + 2.5 && Math.abs(b.z - p.z) < p.hd + 2.5))) return 'b';
     if (this.zone === 'andorra' || this.karts.race?.g.id === 'kartPirineu') return 'n';
     if (this.zone === 'pirineu' || this.zone === 'garrotxa') return 'm';
+    if (this.zone === 'bigues') return 'e';
     return this.zone === 'platja' || this.lloc === 'Casa a l’Ametlla' ? 'e' : 'a';
   }
   private robaT = 0;
@@ -1972,7 +2013,7 @@ export class Game {
     this.fx.burst(x, y, z, { n: 10, color: ['#ffd83d', '#fff2b0'], kind: 1, size: 0.24, speed: 1.4, up: 2, life: 0.9 });
     this.tip(1, x, y, z);
   }
-  private tip(n: number, x: number, y: number, z: number) {
+  tip(n: number, x: number, y: number, z: number) {
     this.save.guanya(n);
     this.audio.play('llumeta', n);
     this.fx.burst(x, y + 0.5, z, { n: n * 4, color: '#ffe27a', kind: 1, size: 0.24, speed: 2.2, up: 4, life: 0.9 });
@@ -2165,13 +2206,16 @@ export class Game {
         this.ui.count('Quieta!');
         break;
       case 'vista': this.audio.play('riu', 1, pan); break;
+      case 'fred':
+      case 'tebi':
+      case 'calent': this.audio.play('nota', { fred: 0, tebi: 3, calent: 6 }[f]); break;
       case 'tocada':
         this.audio.play('be');
         conf(16);
         break;
       case 'berenar':
         this.audio.play('regal', 0, pan);
-        if (p.familia === 'papis') this.fx.burst(x, y + 1.1, z, { n: 14, color: ['#e8a03c', '#f0484e', '#8a5a3c'], size: 0.2, speed: 1.6, up: 3, life: 0.9, gravity: 7 });
+        if (p.familia !== 'tiets') this.fx.burst(x, y + 1.1, z, { n: 14, color: ['#e8a03c', '#f0484e', '#8a5a3c'], size: 0.2, speed: 1.6, up: 3, life: 0.9, gravity: 7 });
         break;
       case 'premi': {
         if (p.a) d.papis[p.a.qui]++;

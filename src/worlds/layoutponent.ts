@@ -8,7 +8,7 @@ import { Rails } from './rusa.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 type Extra = Partial<Solid> & { yaw?: number };
-interface Eines {
+export interface Eines {
   L: Layout;
   w: PhysicsWorld;
   H: (x: number, z: number) => number;

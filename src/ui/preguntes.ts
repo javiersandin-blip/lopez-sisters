@@ -14,7 +14,7 @@ const col = (color: string, t: string): Opcio => ({ color, t });
 const f = (forma: 'cercle' | 'quadrat' | 'triangle' | 'estrella' | 'cor', t: string): Opcio => ({ forma, t });
 const n = (k: number, i: string, t: string): Opcio => ({ n: k, img: i, t });
 
-type Banc = Record<Exclude<Zone, 'placa' | 'andorra'>, Pregunta[]>;
+type Banc = Record<Exclude<Zone, 'placa' | 'andorra' | 'bigues'>, Pregunta[]>;
 
 /** Five-year-olds: read aloud, answered with pictures. */
 export const MARTINA: Banc = {
@@ -67,6 +67,16 @@ export const MARTINA: Banc = {
     { q: 'Quina forma té una pilota?', o: [f('cercle', 'Cercle'), f('triangle', 'Triangle'), f('quadrat', 'Quadrat')], be: 'Rodona, i per això rodola!' },
     { q: 'Quina llum ens diu que podem passar?', o: [col('#52C46A', 'Verda'), col('#F0484E', 'Vermella'), col('#3FA7E8', 'Blava')], be: 'Verd: passem, i mirant als dos costats!' },
     { q: 'Quin nombre és més gran?', o: ['8', '3', '5'], be: 'El vuit és el més gran!' },
+  ],
+  girona: [
+    { q: 'Quin instrument té tecles blanques i negres?', o: [img('piano_cua', 'Piano'), img('campana', 'Campana'), img('pilota', 'Pilota')], be: 'El piano! Ves a tocar-lo a la plaça!' },
+    { q: 'On és la catedral?', o: [img('catedral', 'Catedral'), img('cabana', 'Cabana'), img('far', 'Far')], be: 'I té moltes escales!' },
+    { q: 'De quin color és el pont de ferro?', o: [col('#E8434A', 'Vermell'), col('#3FA7E8', 'Blau'), col('#52C46A', 'Verd')], be: 'Vermell! L’has travessat?' },
+    { q: 'Què hi ha als rius?', o: [img('peix', 'Peixos'), img('vaca', 'Vaques'), img('mussol', 'Mussols')], be: 'Els peixos neden pel riu!' },
+    { q: 'On hi ha tres flors?', o: [n(3, 'flor', 'Tres'), n(5, 'flor', 'Cinc'), n(1, 'flor', 'Una')], be: 'Una, dues i tres!' },
+    { q: 'Quina forma té un graó vist de davant?', o: [f('quadrat', 'Quadrat'), f('cercle', 'Cercle'), f('cor', 'Cor')], be: 'Té els costats ben rectes!' },
+    { q: 'Quin animal fa de guardià a Girona?', o: [img('lleona', 'Lleona'), img('conill', 'Conill'), img('cranc', 'Cranc')], be: 'La lleona! Fes-li un petó!' },
+    { q: 'Un, dos, tres, quatre… Quin nombre ve després?', o: ['5', '3', '8'], be: 'Cinc! Molt ben comptat!' },
   ],
 };
 
@@ -132,5 +142,17 @@ export const MIREIA: Banc = {
     { q: 'Quina força fa baixar la muntanya russa?', o: ['La gravetat', 'El magnetisme', 'El vent'], be: 'Primer puja amb una cadena i després cau sola.' },
     { q: 'La sínia té 10 cabines i a cada una hi caben 4 persones. Quantes n’hi caben?', o: ['40', '14', '44'], be: '10 × 4 = 40.' },
     { q: 'Quina paraula porta accent?', o: ['Música', 'Cadira', 'Taula'], be: 'Música és esdrúixola.' },
+  ],
+  girona: [
+    { q: 'Com es diu el riu que passa entre les cases de colors de Girona?', o: ['L’Onyar', 'L’Ebre', 'El Segre'], be: 'I a la mateixa ciutat s’ajunta amb el Ter.' },
+    { q: 'Què diu la tradició que has de fer a la lleona de Girona?', o: ['Un petó', 'Una cançó', 'Una carrera'], be: 'Per tornar sempre a Girona.' },
+    { q: 'Quina empresa va construir el pont de ferro vermell de Girona?', o: ['La de Gustave Eiffel', 'La d’Antoni Gaudí', 'La de Salvador Dalí'], be: 'La mateixa de la torre Eiffel de París.' },
+    { q: 'Com es diu la festa en què Girona s’omple de flors?', o: ['Temps de Flors', 'La Patum', 'El Carnaval'], be: 'És al maig.' },
+    { q: 'Quantes tecles té un piano normal?', o: ['88', '50', '120'], be: '52 de blanques i 36 de negres.' },
+    { q: 'Quina nota ve després de «sol»?', o: ['La', 'Fa', 'Mi'], be: 'Do, re, mi, fa, sol, la, si.' },
+    { q: 'Per a què servia una muralla?', o: ['Per defensar la ciutat', 'Per guardar l’aigua', 'Per fer-hi ombra'], be: 'Ara hi passegem per dalt.' },
+    { q: 'Una escala té 90 graons. En puges 54. Quants en queden?', o: ['36', '46', '34'], be: '90 − 54 = 36.' },
+    { q: 'Com es diu el conjunt de cinc línies on s’escriu la música?', o: ['Pentagrama', 'Hexàgon', 'Partida'], be: '«Penta» vol dir cinc.' },
+    { q: 'Quin d’aquests instruments és de vent?', o: ['El clarinet', 'El violí', 'El tambor'], be: 'Sona quan hi bufes.' },
   ],
 };

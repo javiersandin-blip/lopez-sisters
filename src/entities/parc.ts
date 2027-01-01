@@ -151,7 +151,7 @@ export class Parc implements Mode {
   // ------------------------------------------------------------------ mode: wheel and swings
   get ocupada() { return !!this.que; }
   get asseguda() { return true; }
-  get zona(): Zone { return this.que?.tipus === 'gronx' && this.que.g.c.x > -101 ? (this.que.g.c.z < -22 ? 'pirineu' : 'placa') : this.que?.tipus === 'gronx' && this.que.g.c.z < -3 ? 'garrotxa' : 'barcelona'; }
+  get zona(): Zone { return this.que?.tipus === 'gronx' && this.que.g.c.x < -246 ? 'bigues' : this.que?.tipus === 'gronx' && this.que.g.c.x > -101 ? (this.que.g.c.z < -22 ? 'pirineu' : 'placa') : this.que?.tipus === 'gronx' && this.que.g.c.z < -3 ? 'garrotxa' : 'barcelona'; }
   get dist() { return this.que?.tipus === 'roda' ? 8.5 : 5.8; }
   readonly segueix = 0;
   get pressa() { return 0; }
@@ -164,8 +164,19 @@ export class Parc implements Mode {
     if (prop({ ...r, z: r.z + 1.2 }, 3)) return { label: 'Puja a la sínia', icon: 'sinia', run: () => this.pujaRoda() };
     for (const g of this.gronxs) if (prop(g.c, 2.3)) return { label: 'Gronxa’t', icon: 'joc', run: () => this.pujaGronx(g) };
     for (const a of this.arbres) if (a.ple <= 0 && prop(a.c, 2)) return { label: a.c.que === 'ametller' ? 'Sacseja l’ametller' : 'Sacseja el taronger', icon: 'ma', run: () => this.sacseja(a) };
+    for (const c of this.game.layout.coses) if (c.que === 'lleona' && this.peto <= 0 && prop(c, 1.9)) return { label: 'Fes-li un petó', icon: 'cor', run: () => this.besa(c) };
     if (this.ball <= 0 && prop(this.font, 6.2)) return { label: 'Fes ballar la font', icon: 'ruixat', run: () => this.balla() };
     return null;
+  }
+  /** seconds until the lioness of Girona wants another kiss */
+  private peto = 0;
+  private besa(c: Cosa) {
+    const { game: g } = this;
+    this.peto = 6;
+    g.me.yaw = Math.atan2(c.x - g.me.body.x, c.z - g.me.body.z);
+    g.audio.play('abraca');
+    g.fx.burst(c.x, c.y + 2, c.z, { n: 20, color: ['#ff6fa8', '#ff9ac4', '#f0484e'], kind: 3, size: 0.34, speed: 1.4, up: 3, life: 1.4, gravity: -0.4 });
+    g.say('Muac! Qui fa un petó a la lleona torna sempre a Girona', 3600);
   }
   private entra() {
     const { game: g } = this;
@@ -326,6 +337,7 @@ export class Parc implements Mode {
     if (d > 60) return;
     const festa = this.ball > 0;
     this.ball -= dt;
+    this.peto -= dt;
     if ((this.raig -= dt) < 0) {
       this.raig = festa ? 0.07 : 0.16;
       const u = 14 - this.ball;

@@ -2,6 +2,7 @@ import { clamp, fbm, lerp, noise, smooth, hyp } from '../engine/math.ts';
 import type { Ground } from '../engine/physics.ts';
 import { andorra } from './pistes.ts';
 import { MIG, PADS_P, PATHS_P, ponent } from './ponent.ts';
+import { LLEVANT, PADS_G, PATHS_G, riuAt, TALL } from './riu.ts';
 
 /** Flat clearing: x, z, radius, height, blend width. */
 export interface Pad { x: number; z: number; r: number; y: number; b: number }
@@ -30,6 +31,7 @@ export const PATHS: Path[] = [
   // plaza -> bridge to the islands
   { pts: [[12, 0, 4], [24, 0, 4], [36, 0, 4]], w: 2.8, b: 6, kind: 'pedra' },
   ...PATHS_P,
+  ...PATHS_G,
 ];
 
 export const PADS: Pad[] = [
@@ -53,10 +55,11 @@ export const PADS: Pad[] = [
   { x: -14, z: -108, r: 7, y: 31, b: 2.6 },
   { x: -58, z: -20, r: 10, y: 6.5, b: 7 },
   ...PADS_P,
+  ...PADS_G,
 ];
 
 /** the whole world: corner and size in metres */
-export const MON = { x: -256, z: -128, w: 384, d: 256 } as const;
+export const MON = { x: -358.4, z: -128, w: 486.4, d: 256 } as const;
 
 function base(x: number, z: number): number {
   if (x < -101) return ponent(x, z);
@@ -104,6 +107,7 @@ export function rawHeight(x: number, z: number): number {
     const d = hyp(x - c.x, z - c.z);
     if (d < c.r + c.b) h = lerp(h, c.y, 1 - smooth(c.r, c.r + c.b, d));
   }
+  if (x < LLEVANT) h = riuAt(x, z, h);
   const a = andorra(x, z);
   if (a) {
     // the old paths keep their place at the foot of the mountain
@@ -116,9 +120,9 @@ export function rawHeight(x: number, z: number): number {
 
 export class Terrain implements Ground {
   /** cells along x and z, and the corner */
-  readonly nx = 300;
+  readonly nx = 380;
   readonly nz = 200;
-  readonly cell = MON.w / 300;
+  readonly cell = MON.w / 380;
   readonly x0 = MON.x;
   readonly z0 = MON.z;
   readonly h: Float32Array;
@@ -147,9 +151,10 @@ export class Terrain implements Ground {
   }
 }
 
-export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes' | 'andorra' | 'garrotxa' | 'barcelona';
+export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes' | 'andorra' | 'garrotxa' | 'barcelona' | 'girona' | 'bigues';
 
 export function zoneAt(x: number, z: number): Zone {
+  if (x < LLEVANT) return z < TALL ? 'girona' : 'bigues';
   if (x < -101) return z < MIG ? 'garrotxa' : 'barcelona';
   const a = x > 30 && z < -42 ? andorra(x, z) : null;
   if (a && (x > 76 || (a.k > 0.6 && (x > 62 || z < -84)))) return 'andorra';

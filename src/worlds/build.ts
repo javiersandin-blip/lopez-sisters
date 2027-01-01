@@ -11,7 +11,7 @@ import type { PhysicsWorld, Solid } from '../engine/physics.ts';
 import type { Block, Layout, Prop } from './layout.ts';
 import { andorra } from './pistes.ts';
 import { PLACA_BCN, VOLCA } from './ponent.ts';
-import { MON, nearestPath, type Terrain } from './terrain.ts';
+import { nearestPath, type Terrain } from './terrain.ts';
 
 const SECTOR = 48;
 const C = (h: string) => new THREE.Color(h);
@@ -19,7 +19,7 @@ const C = (h: string) => new THREE.Color(h);
 interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number; max?: number }
 
 /** Buildings that are looked at from far away: they keep their detail longer. */
-const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma']);
+const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma', 'masia', 'onyar', 'pont_ferro', 'catedral', 'muralla', 'torre_muralla', 'piano_cua']);
 export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();
@@ -59,15 +59,15 @@ export class WorldView {
     this.blocks(layout.blocks);
     this.props(layout.props);
     for (const c of layout.cases) {
-      const x = (c.x0 + c.x1) / 2;
-      const z = c.z1 - 1.9;
+      const { x, z } = c;
+      const m = c.model;
       const put = (g: THREE.Group, px: number, py: number, pz: number) => {
         g.position.set(px, py, pz);
         this.group.add(g);
         return g;
       };
       const at = new THREE.Vector3(x, c.y0 + 2, z);
-      this.cases.push({ tapa: put(this.mesh('cabana_tapa', { obra: true }), x, c.y0, z), lluny: put(this.mesh('cabana_tapa', { low: true, shadow: false, obra: true }), x, c.y0, z), dins: put(this.mesh('cabana_dins', { obra: true }), x, c.y0, z), porta: put(this.mesh('cabana_porta', { obra: true }), c.porta.x, c.porta.y, c.porta.z), at, k: 0 });
+      this.cases.push({ tapa: put(this.mesh(`${m}_tapa`, { obra: true }), x, c.y0, z), lluny: put(this.mesh(`${m}_tapa`, { low: true, shadow: false, obra: true }), x, c.y0, z), dins: put(this.mesh(`${m}_dins`, { obra: true }), x, c.y0, z), porta: put(this.mesh(`${m}_porta`, { obra: true }), c.porta.x, c.porta.y, c.porta.z), at, k: 0 });
     }
     for (const s of layout.bouncers) {
       const m = this.mesh('bolet');
@@ -379,6 +379,11 @@ export class WorldView {
         const t = new THREE.Color();
         const cold = s.y1 > 21 ? C('#f4f9ff') : C('#9fc46a');
         list.push(paint(g, (x, y, z) => t.copy(a).lerp(c, noise(x * 2 + s.x * 3, z * 2 + y * 2)).lerp(cold, y > -0.05 ? 0.75 : 0), 0.85));
+      } else if (b.look === 'grao') {
+        const a = C('#d8c39b');
+        const c = C('#f0e0bd');
+        const t = new THREE.Color();
+        list.push(paint(g, (x, y, z) => t.copy(a).lerp(c, noise(x * 1.3 + s.x * 3, z * 2 + y * 2 + s.z)).multiplyScalar(y > -0.05 ? 1 : 0.86), 0.8));
       } else {
         list.push(paint(g, b.color, 0.32));
         const t = new RoundedBoxGeometry(s.hw * 2 - 0.35, 0.06, s.hd * 2 - 0.35, 2, 0.03);
@@ -502,7 +507,7 @@ export class WorldView {
   private props(list: Prop[]) {
     const groups = new Map<string, Prop[]>();
     for (const p of list) {
-      if (p.a === 'cabana_tapa' || p.a === 'cabana_dins') continue; // these ones come off: see cases
+      if (/^(cabana|masia)_(tapa|dins)$/.test(p.a)) continue; // these ones come off: see cases
       const k = `${p.a}|${Math.floor(p.x / SECTOR)}|${Math.floor(p.z / SECTOR)}`;
       const g = groups.get(k);
       if (g) g.push(p);
@@ -599,7 +604,7 @@ export class WorldView {
     };
     // the first part is the land of always, as it was; the rest goes to the west
     for (let i = 0; i < amount * 1.55; i++) {
-      const x = i < amount ? (r() - 0.5) * 190 : MON.x + 18 + r() * 134;
+      const x = i < amount ? (r() - 0.5) * 190 : (i % 3 ? -238 : -345) + r() * (i % 3 ? 134 : 104);
       const z = (r() - 0.5) * 200 - 22;
       const h = t.heightAt(x, z);
       if (h < 2.7 || h > 19 || hyp(x, z) < 13.4 || hyp(x - PLACA_BCN.x, z - PLACA_BCN.z) < 14.5) continue;

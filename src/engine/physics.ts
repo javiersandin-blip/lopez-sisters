@@ -99,7 +99,7 @@ export class PhysicsWorld {
   private readonly sup: { y: number; solid: Solid | null; water: boolean } = { y: 0, solid: null, water: false };
   readonly terrain: Ground;
   /** the playable part of the world */
-  readonly bound = { x0: -249, x1: 122, z0: -122, z1: 122 };
+  readonly bound = { x0: -345, x1: 122, z0: -122, z1: 122 };
 
   constructor(terrain: Ground) {
     this.terrain = terrain;

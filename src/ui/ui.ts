@@ -31,10 +31,10 @@ export interface Hooks extends VestidorHooks {
   map(): void;
 }
 /** Place on the map, in per cent of the picture. */
-export interface Marca { id: string; nom: string; x: number; y: number; petit?: boolean }
+export interface Marca { id: string; nom: string; x: number; y: number; /** the town */ px: number; py: number; petit: boolean; /** stars done, and how many there are */ fetes: [number, number] }
 /** One button of the list of games beside the map. */
 export interface Joc { id: string; nom: string; grup: Grup; icona: Icona; who: Goal['who']; feta: boolean }
-export interface Mapa { jocs: Joc[]; img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis }; estrelles: { x: number; y: number; feta: boolean }[] }
+export interface Mapa { jocs: Joc[]; img: string; ratio: number; marques: Marca[]; jo: { x: number; y: number; sis: Sis } }
 export interface CursaCfg {
   sis: Sis; o: Opcions; tria: string;
   pistes: { id: string; nom: string; feta: boolean; volta: number; len: number; x: Float32Array; z: Float32Array }[];
@@ -51,7 +51,7 @@ const tracat = (x: Float32Array, z: Float32Array) => {
 };
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
-export const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge', garrotxa: 'La Garrotxa', barcelona: 'Barcelona' };
+export const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge', garrotxa: 'La Garrotxa', barcelona: 'Barcelona', girona: 'Girona', bigues: 'Bigues i Riells' };
 const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
 const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
 const FORMA: Record<string, [string, string]> = {
@@ -516,7 +516,7 @@ export class UI {
     const d = this.save.de(sis);
     const st = d.stars;
     const meves = seves(this.goals, sis);
-    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'garrotxa', 'barcelona', 'illes'];
+    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'garrotxa', 'girona', 'bigues', 'barcelona', 'illes'];
     const card = (g: Goal) => {
       const m = st[g.id];
       const best = d.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
@@ -535,7 +535,7 @@ export class UI {
          const ok = d.friends.includes(f.id);
          return `<figure class="${ok ? 'ok' : ''}"><img src="${this.pics[f.id] ?? ''}" alt=""><figcaption>${ok ? f.nom : 'Per trobar'}</figcaption></figure>`;
        }).join('')}</div></section>
-       <section><h3>Visites <small>jocs i tresors</small></h3><div class="amics">${([['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta'], ['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
+       <section><h3>Visites <small>jocs i tresors</small></h3><div class="amics">${([['pap', 'El papa'], ['mam', 'La mama'], ['tio', 'El tiet'], ['tia', 'La tieta'], ['avi', 'L’avi'], ['iai', 'La iaia'], ['gatet', 'El gatet'], ['gosset', 'El gosset']] as const).map(([k, nom]) => {
          const n = k === 'gatet' || k === 'gosset' ? d.mascotes[k] : d.papis[k];
          return `<figure class="${n ? 'ok' : ''}"><img src="${this.pics[k] ?? this.pics[`${k}_cap`] ?? ''}" alt=""><figcaption>${n ? `${nom} · ${n}` : 'Vindrà de visita'}</figcaption></figure>`;
        }).join('')}</div></section>
@@ -682,8 +682,9 @@ export class UI {
     this.open(
       'mon',
       `<div class="full" style="--k:${m.ratio.toFixed(4)}"><div class="mon-dibuix"><img src="${m.img}" alt="">
-        ${m.estrelles.map((s) => `<i class="ic est ${s.feta ? 'feta' : ''}" style="${pos(s)}">${ICONES.estrella}</i>`).join('')}
-        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''} ${s.id === 'parc' || s.id === 'placa' ? 'amunt' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b></button>`).join('')}
+        <svg class="fils" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${m.marques.map((s) => `<line x1="${s.px}" y1="${s.py}" x2="${s.x}" y2="${s.y}"/>`).join('')}</svg>
+        ${m.marques.map((s) => `<i class="punt" style="left:${s.px}%;top:${s.py}%"></i>`).join('')}
+        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b><small class="${s.fetes[0] === s.fetes[1] ? 'totes' : ''}" aria-label="${s.fetes[0]} de ${s.fetes[1]} estrelles">${ic('estrella')}${s.fetes[0]}/${s.fetes[1]}</small></button>`).join('')}
         <span class="jo" style="${pos(m.jo)}"><img src="${this.pics[m.jo.sis] ?? ''}" alt="Ets aquí"></span></div>
         <aside><header><h2>On anem?</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
         <p>Toca un lloc del mapa o tria un joc.</p>
@@ -859,4 +860,4 @@ export class UI {
     ask();
   }
 }
-const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', garrotxa: 'ermita', barcelona: 'temple', parc: 'portalada', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
+const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', garrotxa: 'ermita', barcelona: 'temple', girona: 'catedral', bigues: 'masia', parc: 'portalada', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };

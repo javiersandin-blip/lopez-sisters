@@ -95,14 +95,14 @@ export class Assets {
       const g = b64
         ? await loader.parseAsync(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, '')
         : await loader.loadAsync(`${base}models/${f}.glb`);
-      onProgress(++done / 3);
+      onProgress(++done / 4);
       return g.scene;
     };
-    const [people, world, terres] = await Promise.all([get('personatges'), get('mon'), get('terres'), MeshoptSimplifier.ready, capes(inside?.detalls ? `data:image/webp;base64,${inside.detalls}` : `${base}textures/detalls.webp`)]);
+    const [people, ...mons] = await Promise.all([get('personatges'), get('mon'), get('terres'), get('girona'), MeshoptSimplifier.ready, capes(inside?.detalls ? `data:image/webp;base64,${inside.detalls}` : `${base}textures/detalls.webp`)]);
     this.people = people;
-    world.updateMatrixWorld(true);
-    terres.updateMatrixWorld(true);
-    for (const root of [...world.children, ...terres.children]) {
+    const mapes = mons.slice(0, 3) as THREE.Group[];
+    for (const m of mapes) m.updateMatrixWorld(true);
+    for (const root of mapes.flatMap((m) => m.children)) {
       const parts: Record<string, THREE.BufferGeometry> = {};
       const inv = root.matrixWorld.clone().invert();
       root.traverse((o) => {
