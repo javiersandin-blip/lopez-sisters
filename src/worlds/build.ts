@@ -2,19 +2,22 @@
 import { mysteryBox } from './roadview.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { damp, fbm, noise, rng, smooth, hyp } from '../engine/math.ts';
+import { clamp, damp, fbm, noise, rng, smooth, hyp } from '../engine/math.ts';
 import { glowMaterial, paint, shared, terrainMaterial, toyMaterial } from '../engine/materials.ts';
 import { merge, type Assets } from '../engine/assets.ts';
 import type { PhysicsWorld, Solid } from '../engine/physics.ts';
 import type { Block, Layout, Prop } from './layout.ts';
 import { andorra } from './pistes.ts';
-import { nearestPath, type Terrain } from './terrain.ts';
+import { PLACA_BCN, VOLCA } from './ponent.ts';
+import { MON, nearestPath, type Terrain } from './terrain.ts';
 
 const SECTOR = 48;
 const C = (h: string) => new THREE.Color(h);
 
-interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number }
+interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number; max?: number }
 
+/** Buildings that are looked at from far away: they keep their detail longer. */
+const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda']);
 export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();
@@ -118,11 +121,11 @@ export class WorldView {
     const deep = C('#c9b98c');
     const col = new THREE.Color();
     const tmp = new THREE.Color();
-    const n = t.n + 1;
-    const nor = new Float32Array(n * n * 3);
-    const cols = new Float32Array(n * n * 3);
-    const at = (i: number, j: number) => t.h[Math.max(0, Math.min(t.n, j)) * n + Math.max(0, Math.min(t.n, i))]!;
-    for (let j = 0; j < n; j++)
+    const n = t.nx + 1;
+    const nor = new Float32Array(t.h.length * 3);
+    const cols = new Float32Array(t.h.length * 3);
+    const at = (i: number, j: number) => t.h[Math.max(0, Math.min(t.nz, j)) * n + Math.max(0, Math.min(t.nx, i))]!;
+    for (let j = 0; j <= t.nz; j++)
       for (let i = 0; i < n; i++) {
         const k = (j * n + i) * 3;
         const nx = at(i - 1, j) - at(i + 1, j);
@@ -131,8 +134,8 @@ export class WorldView {
         nor[k] = nx / l;
         nor[k + 1] = (2 * t.cell) / l;
         nor[k + 2] = nz / l;
-        const x = i * t.cell - 128;
-        const z = j * t.cell - 128;
+        const x = i * t.cell + t.x0;
+        const z = j * t.cell + t.z0;
         const h = at(i, j);
         const steep = 1 - nor[k + 1]!;
         const f = fbm(x * 0.05, z * 0.05);
@@ -140,11 +143,17 @@ export class WorldView {
         col.copy(g0).lerp(g1, smooth(0.35, 0.7, f)).lerp(g2, 0.35 * f2);
         const north = smooth(-22, -44, z);
         col.lerp(tmp.copy(alp).lerp(C('#c9a94e'), 0.35 * f2 * smooth(40, 70, -z)), north * 0.75);
-        const beach = Math.max(smooth(3.1, 2.1, h + (f - 0.5) * 1.6), smooth(27, 36, z + (f2 - 0.5) * 5) * smooth(4.2, 2.9, h));
+        const west = x < -101;
+        if (west && z < 4) {
+          // under the beeches the ground is full of leaves, and the earth of the volcano is dark red
+          col.lerp(tmp.set('#d98a3a').lerp(C('#e8b64a'), f2), 0.75 * smooth(15, 8, Math.abs(z + 17 - 3 * Math.sin(x * 0.1))) * smooth(-146, -152, x) * smooth(-206, -198, x));
+          col.lerp(tmp.set('#9a5a44'), smooth(12, 17, h) * smooth(0.10, 0.2, steep) * smooth(44, 36, hyp(x - VOLCA.x, z - VOLCA.z)));
+        }
+        const beach = Math.max(smooth(3.1, 2.1, h + (f - 0.5) * 1.6), west ? 0 : smooth(27, 36, z + (f2 - 0.5) * 5) * smooth(4.2, 2.9, h));
         col.lerp(sand, beach);
         col.lerp(rock, smooth(0.12, 0.26, steep) * (1 - beach * 0.6));
         col.lerp(rock2, smooth(0.3, 0.55, steep) * f2);
-        col.lerp(snow, smooth(20.5, 25.5, h + (f - 0.5) * 7) * smooth(0.5, 0.22, steep));
+        if (!west) col.lerp(snow, smooth(20.5, 25.5, h + (f - 0.5) * 7) * smooth(0.5, 0.22, steep));
         const neu = z < -36 && x > 40 ? andorra(x, z) : null;
         if (neu) {
           // groomed runs show the lines of the machine, the rest is deep snow with rocks where it is steep
@@ -155,6 +164,8 @@ export class WorldView {
         if (pk > 0 && h < 22) col.lerp(p.kind === 'sorra' ? tmp.copy(sand).lerp(dirt, 0.25) : p.kind === 'pedra' ? stone : p.kind === 'neu' ? path : dirt, pk * (p.kind === 'sorra' && beach > 0.8 ? 0.2 : 0.92));
         col.lerp(wet, smooth(0.5, 0.05, h) * smooth(-1, 0, h) * 0.8);
         col.lerp(deep, smooth(0, -2.5, h));
+        const pb = hyp(x - PLACA_BCN.x, z - PLACA_BCN.z);
+        if (pb < 14) col.lerp(tmp.set((i + j) % 2 ? '#e9dcc6' : '#d8c5a6'), smooth(14, 13, pb));
         const pr = hyp(x, z);
         if (pr < 13.6) col.lerp(tmp.set('#cdb48e'), smooth(13.6, 12.9, pr));
         // soft occlusion in hollows
@@ -165,8 +176,8 @@ export class WorldView {
         cols[k + 2] = col.b * ao;
       }
     const q = 20;
-    for (let cj = 0; cj < t.n; cj += q)
-      for (let ci = 0; ci < t.n; ci += q) {
+    for (let cj = 0; cj < t.nz; cj += q)
+      for (let ci = 0; ci < t.nx; ci += q) {
         const v = (q + 1) * (q + 1);
         const pos = new Float32Array(v * 3);
         const no = new Float32Array(v * 3);
@@ -176,9 +187,9 @@ export class WorldView {
           for (let i = 0; i <= q; i++) {
             const a = (j * (q + 1) + i) * 3;
             const b = ((cj + j) * n + ci + i) * 3;
-            pos[a] = (ci + i) * t.cell - 128;
+            pos[a] = (ci + i) * t.cell + t.x0;
             pos[a + 1] = t.h[b / 3]!;
-            pos[a + 2] = (cj + j) * t.cell - 128;
+            pos[a + 2] = (cj + j) * t.cell + t.z0;
             // the paving stones lie on a bed a little lower than the walking height
             if (hyp(pos[a]!, pos[a + 2]!) < 12.3) pos[a + 1]! -= 0.12;
             top = Math.max(top, pos[a + 1]!);
@@ -387,6 +398,9 @@ export class WorldView {
     return p;
   }
 
+  /** things too small to be told apart from far away are not drawn: the bigger, the farther */
+  private readonly petits: { l: THREE.Object3D[]; c: THREE.Vector3; d: number }[] = [];
+
   private props(list: Prop[]) {
     const groups = new Map<string, Prop[]>();
     for (const p of list) {
@@ -397,7 +411,7 @@ export class WorldView {
       else groups.set(k, [p]);
     }
     const o = new THREE.Object3D();
-    const sway = new Set(['pi', 'arbre', 'palmera', 'pineu']);
+    const sway = new Set(['pi', 'arbre', 'palmera', 'pineu', 'faig']);
     for (const [k, ps] of groups) {
       const name = k.split('|')[0]!;
       const a = this.assets.get(name);
@@ -445,10 +459,18 @@ export class WorldView {
         far.instanceMatrix = near.instanceMatrix;
         far.visible = false;
         this.group.add(far);
-        const big = name === 'cabana' || name === 'casa' || name === 'poble' || name === 'torre' || name === 'casarbre' || name === 'far' || name === 'furgoneta';
+        const big = GRANS.has(name);
         this.lods.push({ near, far, c: near.boundingSphere!.center.clone(), d: (big ? 32 : 22) + near.boundingSphere!.radius * 0.8 });
       }
-      if (a.glow) this.group.add(make(a.glow, this.glowMany, false));
+      const glow = a.glow ? make(a.glow, this.glowMany, false) : null;
+      if (glow) this.group.add(glow);
+      const s = near.boundingSphere!;
+      a.toy.computeBoundingSphere();
+      const reach = clamp(60 + a.toy.boundingSphere!.radius * 42, 85, 260);
+      const l: THREE.Object3D[] = glow ? [glow] : [];
+      if (two) this.lods.at(-1)!.max = reach + s.radius;
+      else l.push(near);
+      if (l.length) this.petits.push({ l, c: s.center.clone(), d: reach + s.radius });
     }
   }
 
@@ -477,11 +499,12 @@ export class WorldView {
         tufts.set(k, l);
       }
     };
-    for (let i = 0; i < amount; i++) {
-      const x = (r() - 0.5) * 190;
+    // the first part is the land of always, as it was; the rest goes to the west
+    for (let i = 0; i < amount * 1.55; i++) {
+      const x = i < amount ? (r() - 0.5) * 190 : MON.x + 18 + r() * 134;
       const z = (r() - 0.5) * 200 - 22;
       const h = t.heightAt(x, z);
-      if (h < 2.7 || h > 19 || hyp(x, z) < 13.4) continue;
+      if (h < 2.7 || h > 19 || hyp(x, z) < 13.4 || hyp(x - PLACA_BCN.x, z - PLACA_BCN.z) < 14.5) continue;
       if (Math.abs(t.heightAt(x + 0.7, z) - h) + Math.abs(t.heightAt(x, z + 0.7) - h) > 0.7) continue;
       const p = nearestPath(x, z);
       if (p.d < p.w * 1.15) continue;
@@ -622,9 +645,13 @@ export class WorldView {
   }
   update(t: number, dt: number, cam: THREE.Vector3, detailDist: number) {
     for (const l of this.lods) {
-      const near = l.c.distanceTo(cam) < l.d;
-      l.near.visible = near;
-      l.far.visible = !near;
+      const d = l.c.distanceTo(cam);
+      l.near.visible = d < l.d;
+      l.far.visible = d >= l.d && d < (l.max ?? Infinity);
+    }
+    for (const q of this.petits) {
+      const on = q.c.distanceTo(cam) < q.d;
+      for (const o of q.l) o.visible = on;
     }
     for (const d of this.decor) {
       const b = (d as THREE.InstancedMesh).boundingSphere!;

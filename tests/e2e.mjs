@@ -93,6 +93,49 @@ await p.evaluate(async () => {
       step(60);
       return (has(c.g.id) && near(c.g.at, 3) && g.me.body.grounded && g.outfit.mar === 'e') || `${has(c.g.id)} ${g.outfit.mar} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
     },
+    melodia(c) {
+      put(c.g.at);
+      for (let k = 0; k < 40 && c.seguent; k++) {
+        const s = c.seguent, n = c.pas;
+        bot.target = { x: s.x, y: s.y1, z: s.z };
+        if (!until(() => c.pas !== n || !c.seguent, 12)) return `pedra ${n}: ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+      }
+      bot.target = null;
+      if (!until(() => c.star, 20)) return 'no surt l’estrella';
+      return go(c.g.at, 8, 0.3) && until(() => has(c.g.id), 4);
+    },
+    fulles(c) {
+      if (g.active !== 'mar') g.swap(true);
+      for (let k = 0; k < 12 && c.falta.length; k++) {
+        const q = c.falta[0], n = c.falta.length;
+        put({ x: q.x + 3, y: q.y, z: q.z });
+        bot.target = q;
+        if (!until(() => c.falta.length < n, 6)) return `cap eriçó a ${q.x},${q.z}`;
+      }
+      bot.target = null;
+      return new Promise((r) => setTimeout(() => { settle(); r(has('fulles')); }, 1300));
+    },
+    viatge(c, s, fi) {
+      begin(c);
+      if (!c.running || !g.ocupada) return `no comença: ${g.act?.label}`;
+      if (!until(() => { if (!c.running) return true; if (c.sim) fi(c.sim); return false; }, s)) { c.abort(); return 'no acaba'; }
+      settle();
+      step(20);
+      return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(c.g.at, 4)) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    vol(c) { return play.viatge(c, 220, (v) => { const q = v.propera; if (q) { c.dx = q.x - v.x - v.vx * 0.6; c.dz = q.z - v.z - v.vz * 0.6; c.foc = v.y + v.vy * 0.6 < q.y; } }); },
+    russa(c) { return play.viatge(c, 110, (u) => { const e = u.propera; const ara = e && e.s - u.s < 4; c.cmdX = ara ? e.lloc : 0; c.cmdUp = !!ara && e.lloc === 0; }); },
+    cavallets(c) { return play.viatge(c, 110, (a) => { if (a.aprop) a.prova(); }); },
+    gols(c) { return play.viatge(c, 200, (s) => { if (s.estat !== 'quieta' || c.cursa >= 0) return; s.aim = s.porter > 0 ? -0.78 : 0.78; if (s.k > 0.5 && Math.abs(s.porter) > 0.8) c.pica(0.6); }); },
+    equilibri(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        step(10);
+        r.push(play.viatge(c, 240, (t) => { const q = t.guia(); const v = k === 'mar' ? 1.6 : 1.9; c.dx = q ? (q.x - t.x) * v - t.vx * 0.75 : 0; c.dz = q ? (q.z - t.z) * v - t.vz * 0.75 : 0; }));
+      }
+      return r.every((q) => q === true) || r;
+    },
     golf(c) {
       begin(c);
       if (!c.running || !g.ocupada) return 'no comença';
@@ -298,9 +341,9 @@ await p.evaluate(async () => {
   };
   window.robot = {
     fast(on) { g.renderer.setAnimationLoop(null); g.renderer.render = on ? () => {} : draw; },
-    play(id) {
+    async play(id) {
       const c = g.challenges.find((q) => q.g.id === id);
-      const r = play[c.g.kind](c);
+      const r = await play[c.g.kind](c);
       settle();
       bot.target = null;
       return r;
@@ -346,9 +389,9 @@ if (runs('retos')) for (const l of await p.evaluate(() => robot.bot.kart ?? []))
 
 // quizzes: real clicks on the real interface
 await p.evaluate(() => { robot.fast(false); joc.renderer.setAnimationLoop(() => joc.frame(1 / 60)); });
-for (const id of ['quizPlatja', 'quizPirineu', 'quizIlles']) {
+for (const id of ['quizPlatja', 'quizPirineu', 'quizIlles', 'quizGarrotxa', 'quizBarcelona']) {
   if (!runs('preguntes') || pick) continue;
-  const mar = id !== 'quizPirineu';
+  const mar = id !== 'quizPirineu' && id !== 'quizBarcelona';
   await p.evaluate(([i, mar]) => {
     robot.settle();
     if ((joc.active === 'mar') !== mar) joc.swap(true);
@@ -429,6 +472,11 @@ if (runs('mon')) {
     at('ampolla', 1.4); g.act.run(); document.querySelector('[data-back]').click(); robot.step(5);
     at('ieti', 3); g.act.run(); robot.step(20);
     at('bolets', 0.5); robot.step(30);
+    at('campana', 1.5); for (let i = 0; i < 3; i++) { if (g.act?.label !== 'Toca la campana') return `campana: ${g.act?.label}`; g.act.run(); robot.step(30); }
+    at('drac', -1.5); g.act?.run(); robot.step(30);
+    at('gegants', 4); robot.step(240);
+    at('castellers', 3.4); g.act?.run(); robot.step(440);
+    at('minairons', 1.6); g.act?.run(); robot.step(560);
     at('unicorn', 2);
     const normal = g.cavallViews[g.active];
     if (g.act?.label !== 'Puja a l’unicorn') return g.act?.label ?? 'unicorn sense botó';
@@ -538,6 +586,8 @@ if (runs('mon')) {
     val('pirineu', s('pirineu'), 'm');
     val('platja', s('platja'), 'e');
     val('placa', s('placa'), 'a');
+    val('garrotxa', s('garrotxa'), 'm');
+    val('barcelona', s('barcelona'), 'a');
     val('piscina', { ...g.layout.piscina, y: g.layout.piscina.y }, 'b');
     val('ametlla', { x: -58, y: 9, z: 20 }, 'e');
     return Object.values(r).every((v) => v === true) || r;
@@ -569,7 +619,7 @@ if (runs('mon')) {
   }).then(async (r) => { await p.waitForTimeout(800); r.viatge = await p.evaluate(() => { robot.step(5); return !joc.cavalls.muntat && Math.hypot(joc.me.body.x - joc.layout.stops[0].out.x, joc.me.body.z - joc.layout.stops[0].out.z) < 2; }); return Object.values(r).every(Boolean) || r; }));
   await p.evaluate(() => { robot.fast(false); robot.settle(); });
   const marques = [];
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 10; k++) {
     await p.click('#bMapa');
     await p.waitForSelector('.marca');
     const ids = await p.$$eval('.marca', (l) => l.map((q) => q.dataset.p));
@@ -578,7 +628,7 @@ if (runs('mon')) {
     await p.waitForTimeout(900);
     marques.push(await p.evaluate((id) => { const s = [...joc.layout.stops, ...joc.challenges.filter((c) => c.spot).map((c) => c.spot)].find((q) => q.id === id); const b = joc.me.body; return [id, Math.hypot(b.x - s.out.x, b.z - s.out.z) < 3 && !joc.paused]; }, ids[k]));
   }
-  check('mapa del mon', (marques.length === 8 && marques.every((q) => q[1])) || marques);
+  check('mapa del mon', (marques.length === 10 && marques.every((q) => q[1])) || marques);
   // the list of games: one button for everything there is to play
   const jocs = [];
   await p.click('#bMapa');
@@ -605,7 +655,7 @@ if (runs('mon')) {
   check('copa de karts', (new Set(copa).size === 3 && copa.every((q) => q.startsWith('kart')) && await p.evaluate(() => !joc.race && !joc.karts.copa && !joc.paused && Object.keys(joc.save.data.best).filter((q) => q.startsWith('volta:')).length === 3)) || copa);
   check('dreceres als jocs', (jocs.every((q) => q[1]) && await p.evaluate((l) => joc.layout.goals.every((g) => l.includes(g.id)), llista)) || jocs);
   await p.evaluate(() => robot.fast(true));
-  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters-2')); return (new Set([...Object.keys(d.nenes.mar.stars), ...Object.keys(d.nenes.mir.stars)]).size === joc.layout.goals.length && d.comu.friends.length === 9) || d; }));
+  check('partida desada', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lopez-sisters-2')); return (new Set([...Object.keys(d.nenes.mar.stars), ...Object.keys(d.nenes.mir.stars)]).size === joc.layout.goals.length && d.comu.friends.length === 11) || d; }));
 }
 
 // each sister has her own game; the dressing room; copies. It opens the page again, so it is always the last

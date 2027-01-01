@@ -259,6 +259,8 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
   .logo p { margin-top: 14px; font-size: 17px; }
   .menu { gap: 8px; }
   #ui .sec { min-height: 48px; }
+  /* two short lines at most, so that it does not cover the game */
+  .avis { bottom: calc(var(--b) + 2px); max-width: 52vw; padding: 7px 16px; font-size: 15px; line-height: 1.2; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

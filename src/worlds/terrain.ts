@@ -1,6 +1,7 @@
 import { clamp, fbm, lerp, noise, smooth, hyp } from '../engine/math.ts';
 import type { Ground } from '../engine/physics.ts';
 import { andorra } from './pistes.ts';
+import { MIG, PADS_P, PATHS_P, ponent } from './ponent.ts';
 
 /** Flat clearing: x, z, radius, height, blend width. */
 export interface Pad { x: number; z: number; r: number; y: number; b: number }
@@ -28,6 +29,7 @@ export const PATHS: Path[] = [
   { pts: [[53, -57.5, 12.9], [58, -53.5, 12.4], [66, -51, 12], [76, -50, 12], [86, -51, 12], [97, -52, 12], [106, -53.5, 12]], w: 2.2, b: 4, kind: 'neu' },
   // plaza -> bridge to the islands
   { pts: [[12, 0, 4], [24, 0, 4], [36, 0, 4]], w: 2.8, b: 6, kind: 'pedra' },
+  ...PATHS_P,
 ];
 
 export const PADS: Pad[] = [
@@ -50,9 +52,14 @@ export const PADS: Pad[] = [
   { x: -3, z: -80, r: 7.5, y: 20, b: 2.6 },
   { x: -14, z: -108, r: 7, y: 31, b: 2.6 },
   { x: -58, z: -20, r: 10, y: 6.5, b: 7 },
+  ...PADS_P,
 ];
 
+/** the whole world: corner and size in metres */
+export const MON = { x: -256, z: -128, w: 384, d: 256 } as const;
+
 function base(x: number, z: number): number {
+  if (x < -101) return ponent(x, z);
   let h = 4 + 1.6 * (fbm(x * 0.035 + 3, z * 0.035 + 8) - 0.5);
   const n = -z;
   // mountains
@@ -108,23 +115,26 @@ export function rawHeight(x: number, z: number): number {
 }
 
 export class Terrain implements Ground {
-  readonly size = 256;
-  readonly n = 200;
-  readonly cell = 256 / 200;
+  /** cells along x and z, and the corner */
+  readonly nx = 300;
+  readonly nz = 200;
+  readonly cell = MON.w / 300;
+  readonly x0 = MON.x;
+  readonly z0 = MON.z;
   readonly h: Float32Array;
 
   constructor() {
-    const n = this.n + 1;
-    this.h = new Float32Array(n * n);
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) this.h[j * n + i] = rawHeight(i * this.cell - 128, j * this.cell - 128);
+    const n = this.nx + 1;
+    this.h = new Float32Array(n * (this.nz + 1));
+    for (let j = 0; j <= this.nz; j++)
+      for (let i = 0; i < n; i++) this.h[j * n + i] = rawHeight(i * this.cell + this.x0, j * this.cell + this.z0);
   }
 
   /** Exactly the surface of the rendered triangles. */
   heightAt(x: number, z: number): number {
-    const n = this.n + 1;
-    const fx = clamp((x + 128) / this.cell, 0, this.n - 1e-4);
-    const fz = clamp((z + 128) / this.cell, 0, this.n - 1e-4);
+    const n = this.nx + 1;
+    const fx = clamp((x - this.x0) / this.cell, 0, this.nx - 1e-4);
+    const fz = clamp((z - this.z0) / this.cell, 0, this.nz - 1e-4);
     const i = Math.floor(fx);
     const j = Math.floor(fz);
     const u = fx - i;
@@ -137,9 +147,10 @@ export class Terrain implements Ground {
   }
 }
 
-export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes' | 'andorra';
+export type Zone = 'placa' | 'platja' | 'pirineu' | 'illes' | 'andorra' | 'garrotxa' | 'barcelona';
 
 export function zoneAt(x: number, z: number): Zone {
+  if (x < -101) return z < MIG ? 'garrotxa' : 'barcelona';
   const a = x > 30 && z < -42 ? andorra(x, z) : null;
   if (a && (x > 76 || (a.k > 0.6 && (x > 62 || z < -84)))) return 'andorra';
   if (x > 44 && z > -48) return 'illes';

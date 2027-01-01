@@ -18,11 +18,13 @@ export const INSIGNIES: Insignia[] = [
   { id: 'bombolles', nom: 'Caçabombolles', com: 'Peta 30 bombolles de sabó', color: '#49c3dc', ok: (d) => d.pops >= 30 },
   { id: 'amics', nom: 'Amiga dels animals', com: 'Troba tres amics', color: '#52c46a', ok: (d) => d.friends.length >= 3 },
   { id: 'or', nom: 'Llampec', com: 'Guanya una medalla d’or', color: '#ff9a2e', ok: (d) => ors(d) >= 1 },
-  { id: 'savia', nom: 'Gran sàvia', com: 'Respon els tres tòtems', color: '#8d6be0', ok: totes('quizPlatja', 'quizPirineu', 'quizIlles') },
+  { id: 'savia', nom: 'Gran sàvia', com: 'Respon tots els tòtems', color: '#8d6be0', ok: totes('quizPlatja', 'quizPirineu', 'quizIlles', 'quizGarrotxa', 'quizBarcelona') },
   { id: 'platja', nom: 'Reina de la platja', com: 'Totes les teves estrelles de la platja', color: '#ffb02e', ok: zona('platja') },
   { id: 'pirineu', nom: 'Muntanyenca', com: 'Totes les teves estrelles del Pirineu', color: '#3fa7e8', ok: zona('pirineu') },
   { id: 'andorra', nom: 'Reina de la neu', com: 'Totes les teves estrelles d’Andorra', color: '#6fc3ee', ok: zona('andorra') },
   { id: 'illes', nom: 'Viatgera', com: 'Totes les teves estrelles de les illes', color: '#a78be8', ok: zona('illes') },
+  { id: 'garrotxa', nom: 'Caminant de volcans', com: 'Totes les teves estrelles de la Garrotxa', color: '#e07f22', ok: zona('garrotxa') },
+  { id: 'barcelona', nom: 'De ciutat', com: 'Totes les teves estrelles de Barcelona', color: '#ff8fb8', ok: zona('barcelona') },
   { id: 'karts', nom: 'Pilot de karts', com: 'Acaba els tres circuits de karts', color: '#ff6fa8', ok: totes('kartPlatja', 'kartPirineu', 'kartIlles') },
   { id: 'copa', nom: 'Campiona', com: 'Guanya una copa de karts', color: '#e0a100', ok: (d) => d.copes > 0 },
   { id: 'peluts', nom: 'Amiga peluda', com: 'Troba un tresor amb el gatet i un amb el gosset', color: '#e9a95a', ok: (d) => d.mascotes.gatet > 0 && d.mascotes.gosset > 0 },
@@ -32,9 +34,11 @@ export const INSIGNIES: Insignia[] = [
   { id: 'marinera', nom: 'Marinera', com: 'Tots els teus jocs al mar de Calonge', color: '#2bb3c9', ok: totes('aneguets', 'rem', 'dofins') },
   { id: 'golf', nom: 'Bon cop', com: 'Acaba el minigolf del mar', color: '#52c46a', ok: (d) => !!d.stars.minigolf },
   { id: 'taula', nom: 'Reina dels jocs', com: 'Fitxes, memory, acudits i llibre de buscar', color: '#ff7a4a', ok: totes('fitxes', 'memory', 'acudits', 'busca') },
+  { id: 'firaire', nom: 'Reina de la fira', com: 'Muntanya russa, cavallets i bola a la fira', color: '#ffd83d', ok: totes('russa', 'cavallets', 'equilibri') },
+  { id: 'ramadera', nom: 'Mans suaus', com: 'Acarona sis menes d’animals', color: '#7ccb55', ok: (d) => d.tocats.length >= 6 },
   { id: 'curiosa', nom: 'Curiosa', com: 'Descobreix tres secrets', color: '#b06be0', ok: (d) => d.secrets.length >= 3 },
   { id: 'exploradora', nom: 'Gran exploradora', com: 'Descobreix tots els secrets', color: '#ff4fa0', ok: (d) => d.secrets.length >= SECRETS.length },
-  { id: 'tots', nom: 'Cor gran', com: 'Troba els nou amics', color: '#f0484e', ok: (d) => d.friends.length >= 9 },
+  { id: 'tots', nom: 'Cor gran', com: 'Troba els onze amics', color: '#f0484e', ok: (d) => d.friends.length >= 11 },
 ];
 
 /** Badges just won. Adds them to the saved data. */

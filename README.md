@@ -28,7 +28,11 @@ estrelles que tenen entre les dues. Les llumetes es gasten al **vestidor**: toca
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 47 estrelles, nou amics i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 58 estrelles, onze amics, dotze secrets i tres circuits de karts, que també s’obren des del menú de pausa.
+
+A l’altra banda del riu, pel pont vell, hi ha **la Garrotxa** (un volcà amb una ermita a dins, la fageda amb eriçons, el poble dalt del cingle, pedres que canten) i **Barcelona** (la plaça de la font que balla, el temple, el parc del drac, la platja i la fira, amb muntanya russa, sínia, cavallets, globus, penals i la bola tramposa, un joc d’equilibri amb tres taulers per a cada germana). Per tot el món hi ha animals que es poden acariciar o fer volar, gronxadors, pilotes grans, pianos de terra i munts de fulles.
+
+Cada zona té la seva cançó, escrita per al joc, i també la fira, les curses, els cavalls i els jocs de taula.
 
 Al final del moll de Calonge hi ha un minigolf de cinc forats. A la casa de Llívia, un racó de jocs: les fitxes de colors, el memory, el llibre d’acudits i el llibre de buscar, amb làmines diferents cada vegada. Tots tenen un nivell per a cada germana. I hi ha set secrets que el mapa no diu: l’àlbum només n’ensenya la silueta.
 

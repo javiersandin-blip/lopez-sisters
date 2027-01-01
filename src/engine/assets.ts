@@ -94,13 +94,14 @@ export class Assets {
       const g = b64
         ? await loader.parseAsync(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, '')
         : await loader.loadAsync(`${base}models/${f}.glb`);
-      onProgress(++done / 2);
+      onProgress(++done / 3);
       return g.scene;
     };
-    const [people, world] = await Promise.all([get('personatges'), get('mon'), MeshoptSimplifier.ready]);
+    const [people, world, terres] = await Promise.all([get('personatges'), get('mon'), get('terres'), MeshoptSimplifier.ready]);
     this.people = people;
     world.updateMatrixWorld(true);
-    for (const root of world.children) {
+    terres.updateMatrixWorld(true);
+    for (const root of [...world.children, ...terres.children]) {
       const parts: Record<string, THREE.BufferGeometry> = {};
       const inv = root.matrixWorld.clone().invert();
       root.traverse((o) => {

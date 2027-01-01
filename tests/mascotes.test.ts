@@ -94,7 +94,7 @@ test('mascotes: segueix la nena quan salta lluny i no cau mai a l’aigua', () =
 });
 
 test('insígnia de les mascotes: cal jugar amb totes dues', () => {
-  const d = { stars: {}, friends: [], pops: 0, insignies: [], secrets: [], mascotes: { gatet: 2, gosset: 0 }, papis: { pap: 0, mam: 0 } } as unknown as SaveData;
+  const d = { stars: {}, friends: [], pops: 0, insignies: [], tocats: [], secrets: [], mascotes: { gatet: 2, gosset: 0 }, papis: { pap: 0, mam: 0 } } as unknown as SaveData;
   assert.deepEqual(noves(d, []).map((q) => q.id).filter((q) => q === 'peluts'), []);
   d.mascotes.gosset = 1;
   assert.ok(noves(d, []).some((q) => q.id === 'peluts'));

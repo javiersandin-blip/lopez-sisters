@@ -36,7 +36,7 @@ function run(sis: Sis, route: Point[], start = route[0]!, limit = 14, munta = fa
       const d = p.drive(m, w, to, DT, 0.3);
       m.update(w, p.cmd, DT);
       t += DT;
-      if (d < 0.75 && bounced && L.bouncers.some((b) => Math.hypot(b.x - to.x, b.z - to.z) < 0.5)) break;
+      if (d < 0.75 && bounced && [...L.bouncers, ...L.vents].some((b) => Math.hypot(b.x - to.x, b.z - to.z) < 0.5)) break;
       if (d < 0.75 && m.body.grounded && Math.abs(m.body.y - to.y) < 1.7) break;
       if (process.env.TRACE && i === +process.env.TRACE && Math.round(t * 60) % 6 === 0) console.log(m.body.x.toFixed(2), m.body.y.toFixed(2), m.body.z.toFixed(2), 'vy', m.body.vy.toFixed(1), 'j', m.jumps, m.body.grounded);
       if (m.lost || (m.body.swimming && to.y > 0.2 && t - t0 > 4)) return { ok: false, t, at: i, why: 'water', b: m.body, to };
@@ -129,6 +129,6 @@ test('identificadors unics i repartiment', () => {
   assert.equal(new Set(L.goals.map((g) => g.id)).size, L.goals.length);
   const n = (w: string) => L.goals.filter((g) => g.who === w).length;
   console.log(`   ${L.goals.length} estrelles: Martina ${n('mar')}, Mireia ${n('mir')}, totes dues ${n('tots')}; ${L.coins.length} llumetes; ${L.friends.length} amics`);
-  assert.equal(L.goals.length, 47);
-  assert.equal(L.friends.length, 9);
+  assert.equal(L.goals.length, 58);
+  assert.equal(L.friends.length, 11);
 });

@@ -11,6 +11,8 @@ const MOODS: Record<Zone, Mood> = {
   pirineu: { top: '#3a76cc', mid: '#a4c6ea', low: '#fbe6cd', sun: '#ffdfb0', sunK: 3.4, sky: '#cddcf6', ground: '#a8a07a', hemi: 0.68, near: 48, far: 215 },
   illes: { top: '#4d5fd8', mid: '#a9b4f5', low: '#ffd9e6', sun: '#ffe6c8', sunK: 3.3, sky: '#dcd6ff', ground: '#8fb8d8', hemi: 0.79, near: 70, far: 260 },
   andorra: { top: '#2f74d2', mid: '#93c4ef', low: '#e9f3fd', sun: '#fff3df', sunK: 2.9, sky: '#c4dcfa', ground: '#b9cbe4', hemi: 0.62, near: 60, far: 240 },
+  garrotxa: { top: '#3f82cf', mid: '#a9cfe6', low: '#fdeccb', sun: '#ffe0a8', sunK: 3.5, sky: '#d8e6ee', ground: '#b9a066', hemi: 0.72, near: 55, far: 235 },
+  barcelona: { top: '#2783e2', mid: '#8ccdf4', low: '#fff0dc', sun: '#ffeec4', sunK: 3.6, sky: '#dcefff', ground: '#d6c49c', hemi: 0.76, near: 65, far: 255 },
 };
 
 export const SUN_DIR = new THREE.Vector3(0.46, 0.80, 0.52).normalize();

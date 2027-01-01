@@ -23,7 +23,7 @@ function aPeu() {
     const y = seen.get(`${x},${z}`)!;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const [a, b] = [x + dx, z + dz];
-      if (seen.has(`${a},${b}`) || Math.abs(a) > 140 || Math.abs(b) > 160) continue;
+      if (seen.has(`${a},${b}`) || a < -245 || a > 140 || Math.abs(b) > 160) continue;
       const s = w.support(a, b, y + 0.7);
       if (s.water || Math.abs(s.y - y) > 0.7) continue;
       if (w.query(a, b, 0.35).some((o) => o.y1 > s.y + 0.6 && o.y0 < s.y + 1.4 && overlaps(o, a, b, 0.35))) continue;

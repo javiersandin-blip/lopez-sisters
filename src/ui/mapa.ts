@@ -1,4 +1,5 @@
 /** The map of the world, seen from above and drawn from the real ground: heights, beach, paths, trees, houses and circuits. */
+import { Rails } from '../worlds/rusa.ts';
 import { clamp, hyp, smooth } from '../engine/math.ts';
 import type { PhysicsWorld } from '../engine/physics.ts';
 import type { Layout } from '../worlds/layout.ts';
@@ -6,7 +7,7 @@ import { andorra, PISTES_NEU } from '../worlds/pistes.ts';
 import { PATHS, type Terrain } from '../worlds/terrain.ts';
 
 /** what the picture shows, in metres */
-export const VISTA = { x: -125, z: -125, w: 250, h: 250 };
+export const VISTA = { x: -250, z: -125, w: 375, h: 250 };
 export const aMapa = (x: number, z: number) => ({ x: ((x - VISTA.x) / VISTA.w) * 100, y: ((z - VISTA.z) / VISTA.h) * 100 });
 type C = readonly [number, number, number];
 const mix = (a: C, b: C, k: number): C => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -31,11 +32,14 @@ export function color(h: number, nx: number, nz: number, z: number, neu = 0): C 
   return [c[0] * k, c[1] * k, c[2] * k];
 }
 
-const ARBRES: Record<string, string> = { arbre: '#4f9a45', pi: '#3f8a4a', pineu: '#2f7650', palmera: '#6cb84c', ametller: '#ffd3e1' };
-const CASES: Record<string, [number, number, string]> = { cabana: [9.4, 9, '#4a525c'], casa: [9.4, 6, '#d2703f'], poble: [12.4, 4.6, '#e9a878'], casarbre: [5, 5, '#b3683a'], refugi: [6, 5, '#b3683a'] };
+const ARBRES: Record<string, string> = { arbre: '#4f9a45', pi: '#3f8a4a', pineu: '#2f7650', palmera: '#6cb84c', ametller: '#ffd3e1', faig: '#e2902f' };
+const CASES: Record<string, [number, number, string]> = { cabana: [9.4, 9, '#4a525c'], casa: [9.4, 6, '#d2703f'], poble: [12.4, 4.6, '#e9a878'], casarbre: [5, 5, '#b3683a'], refugi: [6, 5, '#b3683a'],
+  ermita: [4, 6, '#d2703f'], casabcn1: [6.8, 5.4, '#e58fb4'], casabcn2: [6.8, 5.4, '#7fb7c9'], temple: [9, 12, '#c9a06a'], estacio_rus: [5, 7, '#f0484e'], quiosc: [2.6, 2.2, '#ff7fb2'], roda: [18, 1.6, '#f0484e'] };
+/** round things, seen from above: radius, colour and how many slices */
+const RODONES: Record<string, [number, string, string]> = { carrusel: [5, '#ff8fb8', '#fff7ef'], drac: [1.6, '#3fa7e8', '#ffb62e'], globus: [3.4, '#8d6be0', '#ffd83d'] };
 
-export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1100): HTMLCanvasElement {
-  const n = 440;
+export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1500): HTMLCanvasElement {
+  const n = 660;
   const m = Math.round((n * VISTA.h) / VISTA.w);
   const px = new ImageData(n, m);
   const step = VISTA.w / n;
@@ -104,7 +108,16 @@ export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1100): HTML
     g.fillRect(-s.hw * k, -s.hd * k, 2 * s.hw * k, 2 * s.hd * k);
     g.restore();
   }
-  for (const p of [...L.props].sort((a, b) => a.z - b.z)) {
+  const { carrusel: cr, roda: rd, globus: gl } = L.fira;
+  const via = new Rails();
+  g.strokeStyle = '#f0484e';
+  g.lineWidth = 1.1 * k;
+  g.beginPath();
+  for (let s = 0; s <= via.len; s += 2) { const q = via.at(s); g.lineTo(X(q.x), Z(q.z)); }
+  g.closePath();
+  g.stroke();
+  const fira = [{ a: 'carrusel', ...cr }, { a: 'roda', ...rd }, { a: 'globus', ...gl }].map((q) => ({ ...q, yaw: 0, s: 1 }));
+  for (const p of [...L.props, ...fira].sort((a, b) => a.z - b.z)) {
     const c = ARBRES[p.a];
     if (c) {
       g.fillStyle = 'rgb(20 50 40 / 0.28)';
@@ -116,6 +129,15 @@ export function pinta(t: Terrain, w: PhysicsWorld, L: Layout, size = 1100): HTML
       g.arc(X(p.x), Z(p.z), 1.5 * p.s * k, 0, 7);
       g.fill();
     }
+    const r = RODONES[p.a];
+    if (r)
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle = r[i % 2 ? 1 : 2];
+        g.beginPath();
+        g.moveTo(X(p.x), Z(p.z));
+        g.arc(X(p.x), Z(p.z), r[0] * k, (i / 12) * 6.284, ((i + 1.05) / 12) * 6.284);
+        g.fill();
+      }
     const h = CASES[p.a];
     if (!h) continue;
     g.save();

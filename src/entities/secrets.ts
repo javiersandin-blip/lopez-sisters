@@ -15,7 +15,7 @@ const PLE = 60;
 
 export class Secrets {
   private readonly game: Game;
-  private readonly o = {} as Record<Exclude<SecretId, 'unicorn' | 'bolets'>, THREE.Group>;
+  private readonly o = {} as Record<'tio' | 'balena' | 'ampolla' | 'ieti' | 'aneguet', THREE.Group>;
   private readonly bolets: THREE.Group[] = [];
   private readonly uni: CavallView;
   private readonly arc: THREE.Mesh;

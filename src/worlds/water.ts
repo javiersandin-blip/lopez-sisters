@@ -5,10 +5,10 @@ import type { Terrain } from './terrain.ts';
 
 /** Stylised sea: depth tint, sky reflection by Fresnel, sun glitter, caustics and shore foam. */
 export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THREE.Mesh {
-  const n = terrain.n + 1;
-  const px = new Uint8Array(n * n);
+  const n = terrain.nx + 1;
+  const px = new Uint8Array(terrain.h.length);
   for (let i = 0; i < px.length; i++) px[i] = Math.max(0, Math.min(255, (-terrain.h[i]! / 7) * 255));
-  const depth = new THREE.DataTexture(px, n, n, THREE.RedFormat);
+  const depth = new THREE.DataTexture(px, n, terrain.nz + 1, THREE.RedFormat);
   depth.magFilter = depth.minFilter = THREE.LinearFilter;
   depth.unpackAlignment = 1;
   depth.needsUpdate = true;
@@ -20,6 +20,7 @@ export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THRE
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: shared.uTime,
       uDepth: { value: depth },
+      uMon: { value: new THREE.Vector4(terrain.x0, terrain.z0, terrain.nx * terrain.cell, terrain.nz * terrain.cell) },
       uDetail: { value: detail },
       uTop: sky.u.uTop,
       uMid: sky.u.uMid,
@@ -39,11 +40,11 @@ export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THRE
       }`,
     fragmentShader: `
       varying vec3 vW; uniform float uTime; uniform sampler2D uDepth, uDetail;
-      uniform vec3 uTop, uMid, uLow, uSun;
+      uniform vec3 uTop, uMid, uLow, uSun; uniform vec4 uMon;
       #include <common>
       #include <fog_pars_fragment>
       void main(){
-        vec2 uv = (vW.xz + 128.) / 256.;
+        vec2 uv = (vW.xz - uMon.xy) / uMon.zw;
         float inside = step(0., uv.x) * step(uv.x, 1.) * step(0., uv.y) * step(uv.y, 1.);
         float d = mix(7., texture2D(uDepth, clamp(uv, 0., 1.)).r * 7., inside);
         vec2 p = vW.xz;

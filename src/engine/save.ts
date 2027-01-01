@@ -27,6 +27,8 @@ export interface Nena {
   regals: string[];
   /** hidden surprises found */
   secrets: string[];
+  /** kinds of animals she has stroked */
+  tocats: string[];
   rastre: string;
   pops: number;
   /** treasures found with the kitten and with the puppy */
@@ -89,7 +91,7 @@ function nena(x: unknown): Nena {
     best: mapa(o.best, esNum),
     fantasmes: mapa(o.fantasmes, (v): v is number[] => Array.isArray(v) && v.length < 20000 && v.every((n) => typeof n === 'number' && Number.isFinite(n))),
     copes: int(o.copes),
-    seen: llista(o.seen), insignies: llista(o.insignies), regals: llista(o.regals), secrets: llista(o.secrets),
+    seen: llista(o.seen), insignies: llista(o.insignies), regals: llista(o.regals), secrets: llista(o.secrets), tocats: llista(o.tocats),
     rastre: text(o.rastre),
     pops: int(o.pops),
     mascotes: { gatet: int(m.gatet), gosset: int(m.gosset) },

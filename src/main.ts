@@ -40,7 +40,7 @@ async function boot() {
   ui.goals = game.layout.goals;
   ui.friends = game.layout.friends;
   ui.pics = game.portraits([
-    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap', 'uni_cap', 'tio', 'balena', ...RETRATS, ...PECES.filter((p) => p.lloc !== 'rastre').map(model)]),
+    ...new Set([...game.layout.friends.map((f) => f.id), 'palmera', 'pi', 'bolet', 'petxina', 'barca', 'cabana', 'banc', 'parasol', 'pilota', 'castell', 'far', 'flor', 'caixa', 'fanal', 'furgoneta', 'totem', 'estrella', 'globus', 'tanca', 'font', 'pineu', 'nuvol', 'casa', 'poble', 'gatet_cap', 'gosset_cap', 'uni_cap', 'ermita', 'temple', 'vaca', 'ovella', 'conill', 'erico', 'colom', 'campana', 'porteria', 'tio', 'balena', ...RETRATS, ...PECES.filter((p) => p.lloc !== 'rastre').map(model)]),
   ]);
   progress(0.92);
   await nextFrame();

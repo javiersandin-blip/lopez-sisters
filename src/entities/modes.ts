@@ -12,7 +12,12 @@ export interface Mode {
   readonly segueix: number;
   readonly pressa: number;
   /** what the camera looks at instead of her */
-  readonly mira?: { x: number; z: number };
+  readonly mira?: { x: number; y?: number; z: number };
+  /** angles that the camera keeps by itself; without them it is moved with the finger */
+  readonly pitch?: number;
+  readonly rumb?: number;
+  /** up in the air or over a table: nothing stands in the way of the camera */
+  readonly volant?: boolean;
   action(): Action | null;
   /** reads the controls; true while it is on */
   control(): boolean;

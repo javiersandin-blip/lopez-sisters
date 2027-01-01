@@ -18,7 +18,7 @@ function oneFile(): Plugin {
           delete bundle[name];
         }
       const models = Object.fromEntries(
-        ['personatges', 'mon'].map((m) => [m, readFileSync(join(import.meta.dirname, `public/models/${m}.glb`), 'base64')]),
+        ['personatges', 'mon', 'terres'].map((m) => [m, readFileSync(join(import.meta.dirname, `public/models/${m}.glb`), 'base64')]),
       );
       const head = `document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));globalThis.LOPEZ_MODELS=${JSON.stringify(models)};\n`;
       for (const f of Object.values(bundle)) if (f.type === 'chunk') f.code = head + f.code;

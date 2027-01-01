@@ -4,7 +4,7 @@
 
 ## 1. Resum
 
-- **El joc és ara un híbrid de plataformes, karts i jocs petits.** Té 47 estrelles, 9 amics, 7 secrets, tres circuits i 55 preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
+- **El joc és ara un híbrid de plataformes, karts i jocs petits.** Té 58 estrelles, 11 amics, 12 secrets, tres circuits i preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
 - **Va més lleuger que abans, tot i tenir més coses.** De mitjana fa un 30 % menys de crides de dibuix i un 22 % menys de temps per imatge que la versió auditada.
 - **Els models s'han refet amb Blender** i les germanes ocupen menys que les d'abans.
 - **Recomanació de tecnologia: continuar amb la web.** Unreal no aporta a l'iPad el que el fa famós i obliga a passar per Xcode i per Apple.
@@ -201,3 +201,18 @@ Surten de mirar com treballen altres jocs. No n'hi ha cap de feta.
 | **Dibuixos amb pistes:** un quadre ensenya un lloc, i allà hi ha un tresor | [Mario Odyssey](https://www.mariowiki.com/Hint_Art) |
 | **Flors meravella:** en tocar-ne una, el lloc canvia del tot durant mig minut | [Mario Wonder](https://www.nintendo.com/sg/interview/aqmx/03.html) |
 | **Dues jugadores alhora** a la mateixa pantalla, sense que cap es quedi enrere | [Figment 2](https://gamedeveloper.com/design/deep-dive-how-one-design-decision-totally-reinvented-co-op-in-figment-2) |
+
+## Zones noves, música i animals (1 de gener de 2027)
+
+- **Dues zones més a ponent:** la Garrotxa i Barcelona, amb 11 estrelles, 2 amics i 5 secrets. El món fa 384 × 256 m.
+- **Fitxes de colors:** cada toc tornava a obrir tot el tauler i parpellejava. Ara les fitxes s'arrosseguen o es toquen, i el joc explica per què una jugada no val.
+- **Música:** onze cançons escrites per al joc (set zones, fira, curses, cavalls i taula), amb el volum mesurat i igualat. No s'ha pogut escoltar durant el desenvolupament: només s'ha analitzat.
+- **Dibuix:** el que és petit i lluny ja no es dibuixa, ni els animals que no es veuen.
+
+| Mesura, mitjana d'una volta de càmera | Resultat |
+| --- | --- |
+| Crides de dibuix, segons la zona | de 119 a 287 |
+| Pitjor vista | 437 (el port) |
+| Proves automàtiques | 260, totes passen |
+
+Les mesures són d'aquest ordinador, no d'un iPad.

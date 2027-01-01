@@ -51,7 +51,7 @@ const tracat = (x: Float32Array, z: Float32Array) => {
 };
 export interface QuizCfg { sis: Sis; bank: Pregunta[]; n: number; done: (ok: boolean) => void }
 
-const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge' };
+export const ZONA: Record<Zone, string> = { placa: 'La plaça', platja: 'Platja de Calonge', pirineu: 'El Pirineu', andorra: 'La neu d’Andorra', illes: 'Les illes de viatge', garrotxa: 'La Garrotxa', barcelona: 'Barcelona' };
 const QUI = { mar: 'Martina', mir: 'Mireia', tots: 'Totes dues' } as const;
 const COLOR = { mar: 'var(--mar)', mir: 'var(--mir)', tots: 'var(--sol)' } as const;
 const FORMA: Record<string, [string, string]> = {
@@ -307,11 +307,11 @@ export class UI {
     this.timerEl.children[1]!.textContent = small;
   }
   /** Buttons change with the kart: drift instead of jump, get off instead of swapping. */
-  drive(k: '' | 'lliure' | 'cursa' | 'golf') {
+  drive(k: '' | 'lliure' | 'cursa' | 'golf', icona: Icona = 'golf', diu = 'Mantén premut per donar força') {
     if (k === 'golf') {
       document.body.dataset.kart = 'cursa';
-      this.jump.querySelector('span')!.innerHTML = ic('golf');
-      this.jump.setAttribute('aria-label', 'Mantén premut per donar força');
+      this.jump.querySelector('span')!.innerHTML = ic(icona);
+      this.jump.setAttribute('aria-label', diu);
       return;
     }
     document.body.dataset.kart = k;
@@ -516,7 +516,7 @@ export class UI {
     const d = this.save.de(sis);
     const st = d.stars;
     const meves = seves(this.goals, sis);
-    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'illes'];
+    const zones: Zone[] = ['placa', 'platja', 'pirineu', 'andorra', 'garrotxa', 'barcelona', 'illes'];
     const card = (g: Goal) => {
       const m = st[g.id];
       const best = d.best[g.kind === 'kart' ? `volta:${g.id}` : g.id];
@@ -853,4 +853,4 @@ export class UI {
     ask();
   }
 }
-const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
+const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', garrotxa: 'ermita', barcelona: 'temple', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };

@@ -13,6 +13,7 @@ import type { Regata } from '../entities/aigua.ts';
 import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
+import { boscPonent, ponent } from './layoutponent.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
 
 export type Look = 'fusta' | 'illa' | 'nuvol' | 'pedra' | 'joc' | 'sorra' | 'engranatge' | 'res';
@@ -54,6 +55,19 @@ export type Goal = GoalBase &
     | { kind: 'golf'; forats: Forat[]; or: number; plata: number }
     /** a panel with a table game: things that are seen (model, x, y, z, yaw, scale) and how close to be */
     | { kind: 'taula'; que: 'memory' | 'fitxes' | 'acudits' | 'busca'; coses: [string, number, number, number, number, number][]; r: number }
+    /** columns that sing: step on them in the order of the tune */
+    | { kind: 'melodia'; tiles: Solid[] }
+    /** hedgehogs under some of the piles of leaves */
+    | { kind: 'fulles'; piles: Point[]; n: number }
+    /** in the balloon, through the hoops */
+    | { kind: 'vol'; portes: Point[]; or: number; plata: number }
+    /** roller coaster and merry-go-round of the fair */
+    | { kind: 'russa' }
+    | { kind: 'cavallets'; n: number }
+    /** shots at goal, with somebody who stops them */
+    | { kind: 'gols'; pilota: Point; porta: Point; n: number }
+    /** a ball on a board that tilts */
+    | { kind: 'equilibri'; taula: Point }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -63,6 +77,8 @@ export interface Parada { id: string; nom: string; x: number; y: number; z: numb
 export interface Stop extends Parada { zone: Zone; mira?: { x: number; z: number } }
 /** House that can be entered: seen from the front, without its roof, while somebody is in. */
 export interface Casa { nom: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; porta: Point }
+/** Things to play with that are not a challenge: swings, piles of leaves, trees to shake… */
+export interface Cosa { que: 'gronxador' | 'munt' | 'pilota' | 'piano' | 'taronger' | 'ametller' | 'font'; x: number; y: number; z: number; yaw: number; solid?: Solid }
 export type Sorpresa = 'llumetes' | 'bombolles' | 'sabates';
 export interface Layout {
   blocks: Block[];
@@ -92,6 +108,11 @@ export interface Layout {
   bouncers: Solid[];
   /** surprise blocks: hit them from below or dive onto them */
   blocs: { solid: Solid; que: Sorpresa }[];
+  /** holes in the rock where the air comes out */
+  vents: Solid[];
+  coses: Cosa[];
+  /** where the rides of the fair stand, and the field where the balloon lands */
+  fira: { roda: Point; carrusel: Point; globus: Point };
   roads: Road[];
   /** karts parked for driving around */
   karts: (Point & { yaw: number })[];
@@ -101,7 +122,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscina: { x: 0, y: 0, z: 0, hw: 0, hd: 0 }, clar: [], papis: [], tiets: [], quadres: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -809,13 +830,14 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
         }
   }
 
+  ponent({ L, w, H, P, box, cyl, wall, post, prop, coins, line, mushroom, van, bloc, totem });
   scatter(L, terrain, w, prop, post);
+  boscPonent(L, terrain, w, prop, post);
   return L;
 }
 
-/** Trees, rocks, bushes. Everything keeps away from paths, solids and goals. */
-function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string, x: number, z: number, yaw?: number, s?: number) => void, post: (x: number, z: number, y0: number, y1: number, r: number, thin?: boolean) => Solid) {
-  const r = rng(2026);
+/** Places that trees leave free. */
+export function ocupat(L: Layout): { x: number; z: number; r: number }[] {
   const keep: { x: number; z: number; r: number }[] = [];
   for (const g of L.goals) {
     keep.push({ x: g.at.x, z: g.at.z, r: g.kind === 'punt' ? 3 : 6.5 });
@@ -827,6 +849,14 @@ function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string,
   for (const k of L.karts) keep.push({ x: k.x, z: k.z, r: 4 });
   for (const c of L.clar) keep.push({ x: c.x, z: c.z, r: c.r ?? 3 });
   for (const c of L.coins) keep.push({ x: c.x, z: c.z, r: 1.5 });
+  // the toys of the old land stand where no tree ever grew: nothing there changes its place
+  for (const c of L.coses) if (c.x < -101) keep.push({ x: c.x, z: c.z, r: 3 });
+  return keep;
+}
+/** Trees, rocks, bushes. Everything keeps away from paths, solids and goals. */
+function scatter(L: Layout, terrain: Terrain, w: PhysicsWorld, prop: (a: string, x: number, z: number, yaw?: number, s?: number) => void, post: (x: number, z: number, y0: number, y1: number, r: number, thin?: boolean) => Solid) {
+  const r = rng(2026);
+  const keep = ocupat(L);
   const slope = (x: number, z: number) => hyp(terrain.heightAt(x + 1, z) - terrain.heightAt(x - 1, z), terrain.heightAt(x, z + 1) - terrain.heightAt(x, z - 1)) / 2;
   let placed = 0;
   for (let i = 0; i < 5200 && placed < 430; i++) {

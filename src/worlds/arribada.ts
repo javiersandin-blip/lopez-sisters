@@ -5,10 +5,10 @@ import type { Goal, Parada } from './layout.ts';
 import type { Point } from '../entities/pilot.ts';
 
 /** Families of the list of games, in the order they are shown. */
-export const GRUPS = { motor: 'Karts i cavalls', curses: 'Curses', neu: 'A la neu', mar: 'A la platja i al mar', jocs: 'Jocs i enigmes', taula: 'Llibres i jocs de taula', preguntes: 'Preguntes', aventures: 'Aventures' } as const;
+export const GRUPS = { motor: 'Karts i cavalls', curses: 'Curses', neu: 'A la neu', mar: 'A la platja i al mar', jocs: 'Jocs i enigmes', taula: 'Llibres i jocs de taula', fira: 'A la fira', preguntes: 'Preguntes', aventures: 'Aventures' } as const;
 export type Grup = keyof typeof GRUPS;
 export const grup = (g: Goal): Grup =>
-  g.zone === 'andorra' ? 'neu' : g.kind === 'aigua' || g.kind === 'torres' || g.kind === 'golf' ? 'mar' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'taula' ? 'taula' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
+  g.kind === 'russa' || g.kind === 'cavallets' || g.kind === 'vol' || g.kind === 'gols' || g.kind === 'equilibri' ? 'fira' : g.zone === 'andorra' ? 'neu' : g.kind === 'aigua' || g.kind === 'torres' || g.kind === 'golf' ? 'mar' : g.kind === 'kart' || (g.kind === 'cursa' && g.munta) ? 'motor' : g.kind === 'cursa' ? 'curses' : g.kind === 'taula' ? 'taula' : g.kind === 'quiz' ? 'preguntes' : g.kind === 'punt' || g.kind === 'monedes' || g.kind === 'arc' ? 'aventures' : 'jocs';
 
 /** The place itself for games and races. Stars to be reached are not given away: those begin at the foot of the way. */
 const inici = (g: Goal): Point => (g.kind === 'punt' && g.route[0]) || g.at;

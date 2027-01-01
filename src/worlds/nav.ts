@@ -2,6 +2,7 @@
 import type { PhysicsWorld } from '../engine/physics.ts';
 import type { Point } from '../entities/pilot.ts';
 import type { Layout } from './layout.ts';
+import { DRECERES, PONT } from './ponent.ts';
 import { PATHS, type Terrain } from './terrain.ts';
 import { hyp } from '../engine/math.ts';
 
@@ -32,7 +33,7 @@ export class Nav {
       for (let i = 1; i < l.length; i++) this.link(l[i - 1]!, l[i]!, 1);
     };
     // the paths, with a point every few metres
-    for (const p of PATHS) {
+    for (const p of [...PATHS, ...DRECERES.map((pts) => ({ pts }))]) {
       const l: Point[] = [];
       for (let i = 1; i < p.pts.length; i++) {
         const a = p.pts[i - 1]!;
@@ -51,6 +52,11 @@ export class Nav {
     chain([...ring, ring[0]!]);
     // the bridge to the islands, then every climb of the map
     chain([{ x: 35, y: 4, z: 0 }, { x: 44, y: 4.9, z: 0 }, { x: 53, y: 6, z: 0 }, { x: 57, y: 6, z: 0 }]);
+    // the old bridge to the west
+    chain(Array.from({ length: 9 }, (_, i) => {
+      const x = PONT.half * (1 - i / 4);
+      return { x: PONT.x + x, y: PONT.y + PONT.alt * (Math.cos((Math.PI * x) / PONT.half) * 0.5 + 0.5), z: PONT.z };
+    }));
     for (const g of L.goals) if ((g.kind !== 'cursa' || g.id === 'muntanya') && g.route.length) chain(g.route);
     // up with the chairlift, much shorter than on foot
     const { a: down, b: up } = L.telecadira;

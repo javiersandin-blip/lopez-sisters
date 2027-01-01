@@ -96,8 +96,8 @@ export class PhysicsWorld {
   private readonly near: Solid[] = [];
   private readonly sup: { y: number; solid: Solid | null; water: boolean } = { y: 0, solid: null, water: false };
   readonly terrain: Ground;
-  /** half size of the playable square */
-  bound = 122;
+  /** the playable part of the world */
+  readonly bound = { x0: -249, x1: 122, z0: -122, z1: 122 };
 
   constructor(terrain: Ground) {
     this.terrain = terrain;
@@ -248,8 +248,8 @@ export class PhysicsWorld {
     const dist = hyp(b.vx, b.vz) * dt;
     const n = Math.max(1, Math.ceil(dist / (b.r * 0.6)));
     for (let i = 0; i < n; i++) this.slide(b, (b.vx * dt) / n, (b.vz * dt) / n);
-    b.x = Math.max(-this.bound, Math.min(this.bound, b.x));
-    b.z = Math.max(-this.bound, Math.min(this.bound, b.z));
+    b.x = Math.max(this.bound.x0, Math.min(this.bound.x1, b.x));
+    b.z = Math.max(this.bound.z0, Math.min(this.bound.z1, b.z));
 
     // vertical
     const was = b.grounded;
