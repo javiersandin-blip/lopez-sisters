@@ -1,19 +1,12 @@
 /** Everything is synthesised: effects, music and ambience. No audio files to download. */
 import type { Zone } from '../worlds/terrain.ts';
+import { Banda } from './banda.ts';
+import type { Canco } from './musica.ts';
 
 type Voice = 'marimba' | 'campana' | 'flauta' | 'baix';
 const NOTE = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
-interface Song { bpm: number; chords: number[][]; scale: number[]; lead: Voice; dens: number; swing: number }
-const SONGS: Record<Zone, Song> = {
-  placa: { bpm: 112, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]], scale: [72, 74, 76, 79, 81, 84], lead: 'marimba', dens: 0.55, swing: 0.12 },
-  platja: { bpm: 104, chords: [[62, 66, 69], [67, 71, 74], [59, 62, 66], [69, 73, 76]], scale: [74, 76, 78, 81, 83, 86], lead: 'marimba', dens: 0.6, swing: 0.2 },
-  pirineu: { bpm: 88, chords: [[55, 59, 62], [60, 64, 67], [52, 55, 59], [62, 66, 69]], scale: [67, 69, 71, 74, 76, 79], lead: 'flauta', dens: 0.4, swing: 0 },
-  illes: { bpm: 98, chords: [[65, 69, 72], [64, 67, 71], [62, 65, 69], [60, 64, 67]], scale: [77, 79, 81, 84, 86, 88], lead: 'campana', dens: 0.5, swing: 0.08 },
-  andorra: { bpm: 116, chords: [[67, 71, 74], [64, 67, 71], [60, 64, 67], [62, 66, 69]], scale: [79, 81, 83, 86, 88, 91], lead: 'campana', dens: 0.62, swing: 0.16 },
-};
-
-const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55, andorra: 0.6 };
+const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, illes: 0.55, andorra: 0.6, garrotxa: 0.6, barcelona: 0.4 };
 
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -29,10 +22,10 @@ export class Audio {
   private readonly halls = new Map<Zone, AudioBuffer>();
   private readonly loops = new Map<string, { g: GainNode; p: StereoPannerNode; at: number }>();
   private zone: Zone = 'placa';
-  private step = 0;
-  private when = 0;
-  private lastLead = 3;
   private chirp = 3;
+  private banda: Banda | null = null;
+  /** what sounds instead of the song of the place: the fair, a race, a table game */
+  private tema: Canco | null = null;
   fast = false;
   volume = 0.8;
   musicOn = true;
@@ -82,7 +75,7 @@ export class Audio {
     lfo.start();
     src.connect(this.ambF).connect(this.amb);
     src.start();
-    this.when = c.currentTime + 0.1;
+    this.banda = new Banda(c, this.music, this.tema ?? this.zone);
     this.setVolume(this.volume);
   }
 
@@ -103,7 +96,7 @@ export class Audio {
     if (z === this.zone) return;
     this.zone = z;
     if (!this.ctx) return;
-    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560, andorra: 460 }[z];
+    const f = { placa: 420, platja: 780, pirineu: 340, illes: 560, andorra: 460, garrotxa: 380, barcelona: 500 }[z];
     this.ambF.frequency.setTargetAtTime(f, this.ctx.currentTime, 1.5);
     // change the echo in silence, then bring it back
     const t = this.ctx.currentTime;
@@ -114,7 +107,7 @@ export class Audio {
       this.verb.buffer = this.hall(z);
       this.wet.gain.setTargetAtTime(WET[z], this.ctx.currentTime, 0.4);
     }, 350);
-    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09, andorra: 0.08 }[z], this.ctx.currentTime, 1.5);
+    this.amb.gain.setTargetAtTime({ placa: 0.05, platja: 0.13, pirineu: 0.07, illes: 0.09, andorra: 0.08, garrotxa: 0.07, barcelona: 0.05 }[z], this.ctx.currentTime, 1.5);
   }
 
   /** Impulse of a place: open air is short and dull, the mountains answer late and long. */
@@ -122,7 +115,7 @@ export class Audio {
     let b = this.halls.get(z);
     if (b) return b;
     const c = this.ctx!;
-    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4], andorra: [1.7, 0.07, 0.8] }[z] as [number, number, number];
+    const [len, pre, soft] = { placa: [0.8, 0.012, 0.5], platja: [0.35, 0.004, 0.75], pirineu: [2.2, 0.09, 0.62], illes: [1.5, 0.03, 0.4], andorra: [1.7, 0.07, 0.8], garrotxa: [1.6, 0.05, 0.7], barcelona: [0.9, 0.03, 0.5] }[z] as [number, number, number];
     const n = Math.floor(len * c.sampleRate);
     b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -243,6 +236,15 @@ export class Audio {
     s.start(t, Math.random());
     s.stop(t + len);
   }
+  /** A filter that makes a harsh sound come out of a mouth. */
+  private boca(o: AudioNode, f: number): AudioNode {
+    const q = this.ctx!.createBiquadFilter();
+    q.type = 'lowpass';
+    q.frequency.value = f;
+    q.Q.value = 2.5;
+    q.connect(o);
+    return q;
+  }
   private inst(v: Voice, n: number, t: number, vol: number, out: AudioNode, len = 0.5) {
     const f = NOTE(n);
     if (v === 'marimba') {
@@ -258,46 +260,29 @@ export class Audio {
   }
 
   // ---------------------------------------------------------------- music
+  /** A song of its own while something lasts; null, the one of the place again. */
+  posa(t: Canco | null) {
+    this.tema = t;
+    this.banda?.toca(t ?? this.zone);
+  }
+  get sona(): Canco { return this.tema ?? this.zone; }
   update(dt: number) {
     const c = this.ctx;
-    if (!c || c.state !== 'running') return;
-    const s = SONGS[this.zone];
-    const beat = 60 / (s.bpm * (this.fast ? 1.22 : 1)) / 2;
-    if (this.when < c.currentTime - 0.3) this.when = c.currentTime + 0.05;
-    while (this.when < c.currentTime + 0.18) {
-      if (this.musicOn) this.bar(s, this.step, this.when + (this.step % 2 ? beat * s.swing : 0), beat);
-      this.step = (this.step + 1) % 64;
-      this.when += beat;
-    }
+    if (!c || c.state !== 'running' || !this.banda) return;
+    this.banda.toca(this.sona);
+    this.banda.rapid = this.fast;
+    this.banda.fins(c.currentTime + 0.18, !this.musicOn);
     this.chirp -= dt;
     if (this.chirp < 0) {
       this.chirp = 3 + Math.random() * 7;
-      if (this.zone === 'pirineu' || this.zone === 'placa') {
-        const n = 2 + Math.floor(Math.random() * 3);
-        const f = 2300 + Math.random() * 1300;
-        for (let i = 0; i < n; i++) this.tone(f, c.currentTime + i * 0.12, 0.08, 0.035, 'sine', this.sfx, f * 1.3);
-      } else if (this.zone === 'platja') for (let i = 0; i < 3; i++) this.tone(1250, c.currentTime + i * 0.24, 0.2, 0.025, 'triangle', this.sfx, 850);
+      if (this.zone === 'pirineu' || this.zone === 'placa' || this.zone === 'garrotxa') this.piu(c.currentTime, 0.035, this.sfx);
+      else if (this.zone === 'platja') for (let i = 0; i < 3; i++) this.tone(1250, c.currentTime + i * 0.24, 0.2, 0.025, 'triangle', this.sfx, 850);
     }
   }
-
-  private bar(s: Song, i: number, t: number, beat: number) {
-    const ch = s.chords[Math.floor(i / 8) % 4]!;
-    const k = i % 8;
-    if (k === 0 || k === 5) this.inst('baix', ch[0]! - 24, t, 0.6, this.music, beat * 2.4);
-    if (k === 3) this.inst('baix', ch[2]! - 24, t, 0.4, this.music, beat * 1.4);
-    if (k % 2 === 0) this.inst('marimba', ch[(k / 2) % 3]!, t, 0.26, this.music, 0.35);
-    if (k % 2 === 1) this.hiss(t, 0.04, 0.16, 6500, 7200, 1, 'highpass', this.music);
-    if (k === 2 || k === 6) this.hiss(t, 0.09, 0.22, 1900, 1200, 0.8, 'bandpass', this.music);
-    if (k === 0) this.tone(120, t, 0.14, 0.7, 'sine', this.music, 48);
-    // wandering melody that repeats every four bars
-    const seed = Math.sin((i % 32) * 12.9898 + (i >= 32 && i % 32 > 23 ? 4 : 0) + s.bpm) * 43758.5453;
-    const r = seed - Math.floor(seed);
-    if (r < s.dens && !(k === 7)) {
-      const move = Math.floor(((r / s.dens) * 5) % 5) - 2;
-      this.lastLead = Math.max(0, Math.min(5, this.lastLead + (move || 1)));
-      if (this.lastLead === 5) this.lastLead = 3;
-      this.inst(s.lead, s.scale[this.lastLead]!, t, 0.42, this.music, 0.5);
-    }
+  private piu(t: number, vol: number, o: AudioNode) {
+    const n = 2 + Math.floor(Math.random() * 3);
+    const f = 2300 + Math.random() * 1300;
+    for (let i = 0; i < n; i++) this.tone(f, t + i * 0.12, 0.08, vol, 'sine', o, f * 1.3);
   }
 
   // ---------------------------------------------------------------- effects
@@ -364,10 +349,21 @@ export class Audio {
       case 'riu': for (let i = 0; i < 4; i++) this.tone((k ? 520 : 260) * (1 - i * 0.05), t + i * 0.13, 0.1, 0.16, 'triangle', o, (k ? 400 : 190) * (1 - i * 0.05), 0.015); break;
       case 'cava': this.hiss(t, 0.12, 0.16, 1500 + Math.random() * 500, 500, 0.8, 'bandpass', o); break;
       case 'bota': this.tone(300, t, 0.1, 0.16, 'sine', o, 150); break;
+      case 'pedra': { const m = [60, 62, 64, 65, 67, 69, 71, 72][k % 8]!; this.inst('marimba', m, t, 0.5, o, 0.7); this.inst('campana', m + 12, t, 0.16, o, 0.5); break; }
+      case 'campana': for (const [q, a] of [[1, 0.34], [2.02, 0.2], [2.41, 0.16], [3.9, 0.08]] as const) this.tone((k ? 262 : 392) * q, t, 2.2 / q, a, 'sine', o); break;
+      case 'fulles': for (let i = 0; i < 4; i++) this.hiss(t + i * 0.05, 0.16, 0.16, 2200 + Math.random() * 2600, 1400, 0.7, 'bandpass', o); break;
+      case 'ales': for (let i = 0; i < 9; i++) this.hiss(t + i * 0.055, 0.05, 0.16 * (1 - i * 0.09), 1300, 700, 0.8, 'bandpass', o); break;
+      case 'parrupa': for (const d of [0, 0.26]) this.tone(430, t + d, 0.22, 0.17, 'sine', o, 380, 0.05); this.tone(520, t + 0.5, 0.3, 0.16, 'sine', o, 400, 0.05); break;
+      case 'piu': this.piu(t, 0.12, o); break;
+      case 'gavina': for (let i = 0; i < 3; i++) this.tone(1300, t + i * 0.22, 0.2, 0.09, 'triangle', o, 820, 0.03); break;
+      // a long moo, and a bleat that trembles
+      case 'muuu': this.tone(118, t, 0.95, 0.24, 'sawtooth', this.boca(o, 420), 156, 0.16); this.tone(150, t + 0.55, 0.7, 0.2, 'sawtooth', this.boca(o, 360), 104, 0.1); break;
+      case 'bee': for (let i = 0; i < 8; i++) this.tone(392 - i * 7, t + i * 0.075, 0.085, 0.2 * (1 - i * 0.07), 'sawtooth', this.boca(o, 1150), 368 - i * 7, 0.015); break;
       case 'motor': for (let i = 0; i < 9; i++) this.tone(80 + (i % 2) * 18, t + i * 0.09, 0.1, 0.22, 'triangle', o, 95); this.tone(392, t + 0.1, 0.16, 0.14, 'square', o); this.tone(494, t + 0.3, 0.2, 0.14, 'square', o); break;
     }
   }
 }
 export type Sfx =
   | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
-  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu';
+  | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
+  | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee';
