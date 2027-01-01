@@ -12,6 +12,7 @@ import type { Audio } from '../audio/audio.ts';
 import { buildLayout, type Goal, type Layout, type Parada, type Sorpresa, type Stop } from '../worlds/layout.ts';
 import { updateMotions } from '../worlds/motion.ts';
 import { Sky } from '../worlds/sky.ts';
+import { hora, salta } from '../worlds/llum.ts';
 import { Terrain, zoneAt, type Zone } from '../worlds/terrain.ts';
 import { makeFalls, makeSea } from '../worlds/water.ts';
 import { WorldView } from '../worlds/build.ts';
@@ -36,6 +37,7 @@ import { Papis, type FetPapis, type Papi, type Qui } from './papis.ts';
 import { abraca, frase, JOC, premi } from './visites.ts';
 import { noves, REGALS, seves, type Regal } from './premis.ts';
 import { clau, type Peca } from './botiga.ts';
+import { Entorn } from './entorn.ts';
 import { Karts, Volta } from './volant.ts';
 import { AlMar, CastellSorra, Mar } from './mar.ts';
 import { Secrets } from './secrets.ts';
@@ -173,7 +175,7 @@ export class Game {
   private readonly coins: { p: Point; got: boolean; t: number }[];
   private readonly coinMesh: THREE.InstancedMesh;
   private readonly o3 = new THREE.Object3D();
-  private readonly pets: Pet[];
+  readonly pets: Pet[];
   private readonly blobs: Record<Sis, THREE.Mesh>;
   private readonly hooks: THREE.Group[] = [];
   private readonly rope: THREE.Mesh;
@@ -315,6 +317,7 @@ export class Game {
       return { r, o, y };
     });
 
+    this.entorn = new Entorn(this);
     this.karts = new Karts(this);
     this.neu = new Neu(this);
     this.mar = new Mar(this);
@@ -884,8 +887,13 @@ export class Game {
       else if (sound && !solid?.oneWay) this.audio.play('terra', 0.4);
     } else if (e === 'gira') {
       if (sound) this.audio.play('plana');
+    } else if (e === 'frena') {
+      const a = this.movers[s].yaw;
+      if (sound) this.audio.play(under === 'neu' || under === 'sorra' ? 'pasSorra' : 'empeny', 0, 0, 0.8);
+      this.fx.burst(b.x + Math.sin(a) * 0.3, b.y + 0.05, b.z + Math.cos(a) * 0.3, { n: 9, color: dust, speed: 1.5, up: 0.9, size: 0.24, life: 0.5, spread: 0.18 });
     } else if (e === 'picat') {
       v.bump(1);
+      this.entorn.sacseja(b.x, b.y, b.z, 3.2);
       if (sound) this.audio.play('picat');
       if (mine) {
         this.cam.shake(0.9);
@@ -945,6 +953,7 @@ export class Game {
         this.lastPrint = -this.lastPrint || 1;
         this.fx.footprint(b.x + Math.cos(y) * 0.07 * this.lastPrint, b.y, b.z - Math.sin(y) * 0.07 * this.lastPrint, y);
       }
+      if (!surf) this.entorn.pas(b.x, b.y, b.z, this.movers[s].speed, this.movers[s].yaw);
       if (this.movers[s].speed > 4.4) this.fx.burst(b.x, b.y + 0.05, b.z, { n: 2, color: dust, speed: 0.7, up: 0.7, size: 0.18, life: 0.4 });
     }
   }
@@ -1399,6 +1408,7 @@ export class Game {
     }
     if (this.partyT > 0) this.fireworks(dt);
 
+    this.entorn.update(dt);
     for (const s of ['mar', 'mir'] as const) {
       const v = this.views[s];
       v.update(this.movers[s], dt);
@@ -1493,8 +1503,13 @@ export class Game {
     this.input.lookX = this.input.lookY = 0;
 
     const p = c.cam.position;
-    this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p);
-    this.view.update(t, dt, p, this.quality.grassDist);
+    // on a race and on the title screen it is always day
+    const h = hora(this.time + this.avanc, this.playing ? this.save.data.set.llum : 'dia');
+    this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p, h);
+    this.scene.environmentIntensity = this.sky.entorn;
+    this.view.update(t, dt, p, this.quality.grassDist, this.playing ? b.x : 0, this.playing ? b.z : 6);
+    this.view.nits.update(shared.uNit.value, this.dins < 0 && (this.zone === 'garrotxa' || this.zone === 'placa' || (this.zone === 'pirineu' && b.y < 20)), b.x, b.y, b.z, dt);
+    this.audio.nit = shared.uNit.value > 0.6 && this.dins < 0;
     this.view.house(this.playing ? this.dins : -1, b.x, b.z, p, dt);
     if (this.playing) {
       const y = b.y + b.h * 0.6;
@@ -1515,6 +1530,21 @@ export class Game {
         this.hud();
       }
     }
+  }
+
+  private entorn!: Entorn;
+  /** seconds that the clock of the sky has been moved forward */
+  avanc = 0;
+  get esNit() { return shared.uNit.value > 0.5; }
+  /** From day to night, or from night to morning. */
+  passaHores() {
+    const nit = !this.esNit;
+    const s = this.save.data.set;
+    if (s.llum !== 'auto') s.llum = nit ? 'nit' : 'dia';
+    else this.avanc += salta(this.time + this.avanc, nit);
+    this.save.write();
+    this.audio.play(nit ? 'llum' : 'piu');
+    this.say(nit ? 'Bona nit! Mira quantes estrelles' : 'Bon dia! Ja ha sortit el sol');
   }
 
   private hud() {
@@ -1741,6 +1771,8 @@ export class Game {
     const g = this.layout.gelats;
     this.gelT -= dt;
     if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
+    // the beds upstairs: to sleep until it is night, or until morning
+    if (!this.act && !this.cine && b.grounded && this.dins >= 0 && b.y > this.layout.cases[this.dins]!.y0 + 2) this.act = { label: this.esNit ? 'Desperta’t de dia' : 'Espera que es faci de nit', icon: 'casa', run: () => this.passaHores() };
     const p = this.layout.piscina;
     this.moll = b.y < p.y && b.y > p.y - 0.6 && Math.abs(b.x - p.x) < p.hw && Math.abs(b.z - p.z) < p.hd;
   }
@@ -1934,6 +1966,12 @@ export class Game {
   private readonly petStroke = () => this.mascota.acaricia();
   private readonly petPlay = () => this.mascota.juga(this.world, this.me.body, this.me.yaw, this.soap);
   /** Small sparks as a present: they go straight to the counter. */
+  /** One little light that falls from somewhere. */
+  premia(x: number, y: number, z: number) {
+    this.audio.play('llumeta', 3);
+    this.fx.burst(x, y, z, { n: 10, color: ['#ffd83d', '#fff2b0'], kind: 1, size: 0.24, speed: 1.4, up: 2, life: 0.9 });
+    this.tip(1, x, y, z);
+  }
   private tip(n: number, x: number, y: number, z: number) {
     this.save.guanya(n);
     this.audio.play('llumeta', n);

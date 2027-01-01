@@ -86,6 +86,21 @@ export class Animals {
     const t = this.tria;
     return t ? { label: NOMS[t.g.d.que].boto, icon: 'cor', run: () => this.acarona(t.g, t.b) } : null;
   }
+  /** The nearest one on the ground, for the heads to turn. */
+  aprop(x: number, z: number): { x: number; y: number; z: number } | null {
+    let r: Bestia | null = null;
+    let best = 5;
+    for (const g of this.grups)
+      if (g.viu && g.d.com !== 'volta')
+        for (const q of g.l) {
+          const d = hyp(q.x - x, q.z - z);
+          if (d < best) {
+            best = d;
+            r = q;
+          }
+        }
+    return r;
+  }
   private acarona(gr: Grup, q: Bestia) {
     const { game: g } = this;
     const { que, s } = gr.d;

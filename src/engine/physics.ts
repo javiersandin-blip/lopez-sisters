@@ -57,6 +57,8 @@ export interface Body {
   touching: Solid | null;
   touchNx: number;
   touchNz: number;
+  /** solid that stopped her in this step */
+  wall: Solid | null;
   /** solid hit with the head in this step */
   head: Solid | null;
 }
@@ -81,7 +83,7 @@ export function makeSolid(p: Partial<Solid> & { x: number; z: number; y1: number
 }
 
 export function makeBody(r: number, h: number): Body {
-  return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r, h, grounded: false, ground: null, swimming: false, touching: null, touchNx: 0, touchNz: 0, head: null };
+  return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r, h, grounded: false, ground: null, swimming: false, touching: null, touchNx: 0, touchNz: 0, wall: null, head: null };
 }
 
 export interface Ground {
@@ -228,6 +230,7 @@ export class PhysicsWorld {
 
   step(b: Body, dt: number): void {
     b.touching = null;
+    b.wall = null;
     b.head = null;
     // carried by a moving platform
     const g = b.ground;
@@ -313,7 +316,10 @@ export class PhysicsWorld {
       for (const s of this.query(b.x, b.z, b.r)) {
         if (s.oneWay) continue;
         if (b.y >= topAt(s, b.x, b.z) - (b.grounded ? STEP : 0.16) || b.y + b.h <= s.y0) continue;
-        if (pushOut(s, b)) moved = true;
+        if (pushOut(s, b)) {
+          moved = true;
+          b.wall = s;
+        }
       }
       if (!moved) break;
     }

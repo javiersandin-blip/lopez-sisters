@@ -3,6 +3,7 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { capes } from './materials.ts';
 
 export interface Asset { toy: THREE.BufferGeometry; low: THREE.BufferGeometry; glow: THREE.BufferGeometry | null }
 
@@ -97,7 +98,7 @@ export class Assets {
       onProgress(++done / 3);
       return g.scene;
     };
-    const [people, world, terres] = await Promise.all([get('personatges'), get('mon'), get('terres'), MeshoptSimplifier.ready]);
+    const [people, world, terres] = await Promise.all([get('personatges'), get('mon'), get('terres'), MeshoptSimplifier.ready, capes(inside?.detalls ? `data:image/webp;base64,${inside.detalls}` : `${base}textures/detalls.webp`)]);
     this.people = people;
     world.updateMatrixWorld(true);
     terres.updateMatrixWorld(true);

@@ -23,6 +23,9 @@ export class Audio {
   private readonly loops = new Map<string, { g: GainNode; p: StereoPannerNode; at: number }>();
   private zone: Zone = 'placa';
   private chirp = 3;
+  /** it is night and she is outside */
+  nit = false;
+  private grill = 0;
   private banda: Banda | null = null;
   /** what sounds instead of the song of the place: the fair, a race, a table game */
   private tema: Canco | null = null;
@@ -272,7 +275,16 @@ export class Audio {
     this.banda.toca(this.sona);
     this.banda.rapid = this.fast;
     this.banda.fins(c.currentTime + 0.18, !this.musicOn);
+    if (this.nit && this.zone !== 'andorra' && (this.grill -= dt) < 0) {
+      // crickets: three quick trills, now here, now there. And an owl once in a while
+      this.grill = 0.9 + Math.random() * 1.3;
+      const f = 4100 + Math.random() * 500;
+      const k = 0.006 + Math.random() * 0.008;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.tone(f, c.currentTime + i * 0.13 + j * 0.028, 0.024, k, 'sine', this.sfx);
+      if (Math.random() < 0.05) for (const [d, l] of [[0, 0.3], [0.5, 0.14], [0.7, 0.45]] as const) this.tone(392, c.currentTime + d, l, 0.04, 'sine', this.sfx, 360, 0.06);
+    }
     this.chirp -= dt;
+    if (this.nit) this.chirp = Math.max(this.chirp, 2);
     if (this.chirp < 0) {
       this.chirp = 3 + Math.random() * 7;
       if (this.zone === 'pirineu' || this.zone === 'placa' || this.zone === 'garrotxa') this.piu(c.currentTime, 0.035, this.sfx);

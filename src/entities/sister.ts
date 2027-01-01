@@ -45,6 +45,17 @@ export class SisterView {
   private readonly pose: Pose;
   /** pose wanted in this frame, reused */
   private readonly next: Pose;
+  /** speed of every joint: they move as springs, so that arms and head arrive a little late and settle */
+  private readonly vel: Pose = pose();
+  /** lean of the whole body, forward and sideways */
+  private readonly cos = { x: 0, vx: 0, z: 0, vz: 0, lastYaw: 0, ajup: 0 };
+  /** something to look at, in the world */
+  mira: readonly [number, number, number] | null = null;
+  private readonly cap = { y: 0, x: 0 };
+  /** slope of the ground: towards her front and towards her left */
+  readonly pendent: [number, number] = [0, 0];
+  private readonly pend = [0, 0];
+  private gest = { k: -1, t: 0, next: 4 };
   private phase = 0;
   private blink = 2;
   private squash = 0;
@@ -317,8 +328,86 @@ export class SisterView {
     o.scale.set(mar ? 0.8 : 1, mar ? 0.8 : 1, motxilla ? (mar ? 0.96 : 1) : 0.58);
   }
 
+  /** Leans into the turns, forward when she starts and back when she brakes. */
+  private decanta(m: Cos, dt: number, k: number) {
+    const q = this.cos;
+    const b = m.body;
+    const gir = Math.atan2(Math.sin(m.yaw - q.lastYaw), Math.cos(m.yaw - q.lastYaw)) / Math.max(dt, 1e-3);
+    q.lastYaw = m.yaw;
+    const wz = k > 0.1 && b.grounded ? Math.max(-0.24, Math.min(0.24, -gir * 0.045 * k)) : 0;
+    const lz = b.vx * Math.sin(m.yaw) + b.vz * Math.cos(m.yaw);
+    const a = (lz - this.lvz) / Math.max(dt, 1e-3);
+    const wx = b.grounded && !this.seat && !this.esqui ? Math.max(-0.26, Math.min(0.2, a * 0.0042)) : 0;
+    const n = Math.max(1, Math.ceil(dt / 0.011));
+    for (let i = 0; i < n; i++) {
+      const h = dt / n;
+      q.vx += ((wx - q.x) * 150 - q.vx * 17) * h;
+      q.vz += ((wz - q.z) * 130 - q.vz * 15) * h;
+      q.x += q.vx * h;
+      q.z += q.vz * h;
+    }
+  }
+  /** Small things people do while they wait. Returns how much she goes up. */
+  private gestos(p: Pose, dt: number): number {
+    const g = this.gest;
+    if (g.k < 0) {
+      if ((g.next -= dt) > 0) return 0;
+      g.k = Math.floor(Math.random() * 5);
+      g.t = 0;
+    }
+    const len = [2.2, 2.4, 1.6, 2.6, 2][g.k]!;
+    const u = (g.t += dt) / len;
+    if (u >= 1) {
+      g.k = -1;
+      g.next = 3 + Math.random() * 5;
+      return 0;
+    }
+    const e = Math.sin(Math.min(1, u * 3.2) * 1.57) * Math.sin(Math.min(1, (1 - u) * 3.2) * 1.57);
+    const t = g.t;
+    if (g.k === 0) {
+      // a good stretch
+      set(p.armL, -2.9 * e, 0, 0.25 * e);
+      set(p.armR, -2.9 * e, 0, -0.25 * e);
+      p.torso[0] -= 0.14 * e;
+      p.head[0] -= 0.25 * e;
+      return 0.02 * e;
+    }
+    if (g.k === 1) {
+      // hands behind, rocking on her feet
+      set(p.armL, 0.5 * e, 0, -0.16 * e);
+      set(p.armR, 0.5 * e, 0, 0.16 * e);
+      p.foreL[0] = p.foreR[0] = -0.5 * e;
+      p.hips[0] = Math.sin(t * 5) * 0.07 * e;
+      return Math.max(0, Math.sin(t * 5)) * 0.015 * e;
+    }
+    if (g.k === 2) {
+      // two little hops
+      const q = Math.abs(Math.sin(t * 5.9)) * e;
+      p.legL[0] = p.legR[0] = -0.2 * (1 - q) * e;
+      p.shinL[0] = p.shinR[0] = 0.4 * (1 - q) * e;
+      p.armL[2] += 0.5 * q;
+      p.armR[2] -= 0.5 * q;
+      return q * 0.09;
+    }
+    if (g.k === 3) {
+      // looks far away, a hand over her eyes
+      set(p.armR, -2.15 * e, 0, 0.12 * e);
+      p.foreR[0] = -0.18 - 1.25 * e;
+      p.head[1] = Math.sin(t * 1.8) * 0.6 * e;
+      p.torso[0] += 0.1 * e;
+      return 0;
+    }
+    // draws a circle on the ground with the tip of her shoe
+    p.legL[0] += (-0.28 + Math.sin(t * 5) * 0.13) * e;
+    p.legL[2] += Math.cos(t * 5) * 0.12 * e;
+    p.head[0] += 0.3 * e;
+    p.armL[0] = p.armR[0] = 0.35 * e;
+    return 0;
+  }
+
   bump(power: number) {
     this.squashV -= 5 + power * 7;
+    this.cos.ajup = Math.min(0.85, this.cos.ajup + 0.25 + power * 0.6);
   }
   stretch() {
     this.squashV += 5;
@@ -342,7 +431,8 @@ export class SisterView {
     }
 
     const sp = Math.min(1, m.speed / m.t.speed);
-    const stride = mar ? 1.53 : this.gran ? 2.5 : 2.25;
+    // short steps when walking, long ones when running
+    const stride = (mar ? 1.53 : this.gran ? 2.5 : 2.25) * (0.6 + 0.4 * sp);
     this.phase += (m.speed * dt * Math.PI * 2) / stride;
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);
@@ -599,6 +689,14 @@ export class SisterView {
       p.hips[1] = -s * 0.12 * a;
       set(p.head, -0.04 - 0.1 * sp, -s * 0.08, Math.sin(this.phase) * 0.03);
       lift = Math.abs(c) * 0.055 * a - 0.02;
+      // walking, the weight goes from one foot to the other; running, she leans and opens the elbows
+      const walk = 1 - Math.min(1, Math.max(0, (sp - 0.35) / 0.35));
+      p.hips[2] = c * 0.055 * walk;
+      p.torso[2] = -c * 0.05 * walk;
+      p.foreL[0] -= Math.max(0, -s) * 0.35 * sp;
+      p.foreR[0] -= Math.max(0, s) * 0.35 * sp;
+      // uphill she pushes with her body, downhill she holds back
+      p.torso[0] += Math.max(-0.16, Math.min(0.3, this.pend[0]! * 0.45));
       if (this.mood === 'empeny') {
         p.torso[0] = 0.45;
         set(p.armL, -1.75, 0, 0.1);
@@ -623,8 +721,11 @@ export class SisterView {
         set(p.foreR, -0.2, 0, Math.sin(t * 9) * 0.3);
         p.head[1] = 0;
         p.head[2] = 0.08;
-      }
+      } else if (this.mood === 'normal') lift += this.gestos(p, dt);
       rate = 10;
+      // on a slope, the leg of the high side bends
+      const q = Math.max(-0.8, Math.min(0.8, this.pend[1]! * 2.2));
+      if (q > 0.04) { p.legL[0] -= q; p.shinL[0] += q * 1.9; } else if (q < -0.04) { p.legR[0] += q; p.shinR[0] -= q * 1.9; }
     }
 
     if (this.equilibri) {
@@ -647,14 +748,64 @@ export class SisterView {
       p.torso[1] = 0.35 - q * 0.6;
       rate = 34;
     }
-    const k = damp(rate, dt);
+    for (let i = 0; i < 2; i++) this.pend[i]! += (this.pendent[i]! - this.pend[i]!) * damp(8, dt);
+    const lliure = !this.seat && !this.esqui && !this.rem && !this.golf && !this.penja && !b.swimming && !m.pounding;
+    if (lliure && b.grounded && this.cos.ajup > 0.02) {
+      // the knees take the landing
+      const q = this.cos.ajup;
+      p.legL[0] -= q;
+      p.legR[0] -= q * 0.9;
+      p.shinL[0] += q * 1.9;
+      p.shinR[0] += q * 1.8;
+      p.torso[0] += q * 0.45;
+      p.head[0] -= q * 0.3;
+      p.armL[2] += q * 0.6;
+      p.armR[2] -= q * 0.6;
+      lift += ((mar ? 0.17 : 0.272) + (mar ? 0.155 : 0.253)) * (Math.cos(q) - 1);
+    }
+    this.cos.ajup *= Math.exp(-dt * 7.5);
+    // the head turns to whoever is near, and the shoulders follow a little
+    {
+      let wy = 0;
+      let wx = 0;
+      if (this.mira && lliure && b.grounded && (this.mood === 'normal' || this.mood === 'saluda')) {
+        const dx = this.mira[0] - b.x;
+        const dz = this.mira[2] - b.z;
+        const a = Math.atan2(Math.sin(Math.atan2(dx, dz) - m.yaw), Math.cos(Math.atan2(dx, dz) - m.yaw));
+        if (Math.abs(a) < 2) {
+          const f = 1 - 0.55 * sp;
+          wy = Math.max(-1.05, Math.min(1.05, a)) * f;
+          wx = Math.max(-0.45, Math.min(0.45, -Math.atan2(this.mira[1] - b.y - b.h * 0.88, Math.hypot(dx, dz)))) * f;
+        }
+      }
+      const q = damp(6, dt);
+      this.cap.y += (wy - this.cap.y) * q;
+      this.cap.x += (wx - this.cap.x) * q;
+      const on = Math.min(1, Math.abs(this.cap.y) * 3);
+      p.head[1] = p.head[1] * (1 - on) + this.cap.y * 0.78;
+      p.head[0] += this.cap.x;
+      p.torso[1] += this.cap.y * 0.22;
+    }
+    // springs, in small steps so that they are as calm at 30 images a second as at 120
+    const steps = Math.max(1, Math.ceil(dt / 0.011));
+    const h = dt / steps;
     for (const j of JOINTS) {
       const q = this.pose[j];
       const w = p[j];
-      for (let i = 0; i < 3; i++) q[i]! += (w[i]! - q[i]!) * k;
+      const v = this.vel[j];
+      const braç = j === 'armL' || j === 'armR' || j === 'foreL' || j === 'foreR' || j === 'head';
+      const o = rate * (braç ? 1.25 : 1.7);
+      const z = 2 * (braç ? 0.62 : 0.9) * o;
+      for (let n = 0; n < steps; n++)
+        for (let i = 0; i < 3; i++) {
+          v[i]! += ((w[i]! - q[i]!) * o * o - v[i]! * z) * h;
+          q[i]! += v[i]! * h;
+        }
       this.n[j].rotation.set(q[0], q[1], q[2]);
     }
-    this.body.rotation.x = m.pounding && m.pounding < 0.24 ? (m.pounding / 0.24) * Math.PI * 2 : 0;
+    this.decanta(m, dt, lliure && !this.equilibri ? sp : 0);
+    this.body.rotation.x = m.pounding && m.pounding < 0.24 ? (m.pounding / 0.24) * Math.PI * 2 : this.cos.x;
+    this.body.rotation.z = this.cos.z;
     const hp = this.rest.get(this.n.hips)!;
     this.n.hips.position.y += (hp.y + lift - this.n.hips.position.y) * damp(24, dt);
 

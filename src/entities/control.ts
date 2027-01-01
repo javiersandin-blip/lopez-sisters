@@ -38,7 +38,7 @@ export interface Command {
   pound?: boolean;
 }
 
-export type MoveEvent = 'cop' | 'gira' | 'picat' | 'ledge' | 'jump' | 'double' | 'land' | 'bounce' | 'float' | 'splash' | 'hook' | 'step';
+export type MoveEvent = 'cop' | 'gira' | 'picat' | 'ledge' | 'jump' | 'double' | 'land' | 'bounce' | 'float' | 'splash' | 'hook' | 'step' | 'frena';
 
 export class Mover {
   readonly body: Body;
@@ -61,6 +61,7 @@ export class Mover {
   safe = { x: 0, y: 0, z: 0 };
   private safeT = 0;
   private stepD = 0;
+  private skid = 0;
   private bounced = false;
   private lifted = false;
   /** 0 = no, above = seconds of dive */
@@ -259,6 +260,12 @@ export class Mover {
     }
 
     this.speed = hyp(b.vx, b.vz);
+    // letting go, or turning back, at full speed: her shoes slide
+    this.skid -= dt;
+    if (b.grounded && !b.swimming && !this.munta && this.skid < 0 && this.speed > t.speed * 0.72 && (c.mx * b.vx + c.mz * b.vz) / this.speed < 0.05) {
+      this.skid = 0.5;
+      this.onEvent?.('frena', 1, b.ground);
+    }
     if (b.grounded && this.speed > 0.8) {
       this.stepD += this.speed * dt;
       if (this.stepD > (this.munta ? 1.15 : this.sis === 'mar' ? 0.75 : 1.0)) {

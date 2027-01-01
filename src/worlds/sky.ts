@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp, rng } from '../engine/math.ts';
-import { paint } from '../engine/materials.ts';
+import { paint, shared } from '../engine/materials.ts';
+import type { Hora } from './llum.ts';
 import { merge } from '../engine/assets.ts';
 import type { Zone } from './terrain.ts';
 
@@ -15,7 +16,14 @@ const MOODS: Record<Zone, Mood> = {
   barcelona: { top: '#2783e2', mid: '#8ccdf4', low: '#fff0dc', sun: '#ffeec4', sunK: 3.6, sky: '#dcefff', ground: '#d6c49c', hemi: 0.76, near: 65, far: 255 },
 };
 
+/** where the light comes from: the sun, or the moon at night. It changes: see llum.ts */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.80, 0.52).normalize();
+const LLUNA = new THREE.Vector3(-0.40, 0.66, -0.46).normalize();
+const POSTA = { top: '#4f62c4', mid: '#e58aa6', low: '#ffc184', sun: '#ffa55c', sky: '#f2c0c8', ground: '#a8806a' };
+const NIT = { top: '#0c1748', mid: '#22387f', low: '#4a62ab', sun: '#b4c8ff', sky: '#8fa8f0', ground: '#4c5d94' };
+type Tint = keyof typeof NIT;
+const TINTS = ['top', 'mid', 'low', 'sun', 'sky', 'ground'] as const;
+const tint = (o: Record<Tint, string>) => Object.fromEntries(TINTS.map((k) => [k, new THREE.Color(o[k])])) as Record<Tint, THREE.Color>;
 
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -27,13 +35,20 @@ export class Sky {
   readonly far: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly want: Record<string, THREE.Color> = {};
   private mood: Mood = MOODS.placa;
+  private readonly base = tint(MOODS.placa);
+  private readonly posta = tint(POSTA);
+  private readonly nit = tint(NIT);
   readonly u = {
     uTop: { value: new THREE.Color(MOODS.placa.top) },
     uMid: { value: new THREE.Color(MOODS.placa.mid) },
     uLow: { value: new THREE.Color(MOODS.placa.low) },
     uSun: { value: SUN_DIR },
     uSunCol: { value: new THREE.Color('#fff6dc') },
+    uNit: shared.uNit,
+    uTime: shared.uTime,
   };
+
+  private sunK = 3.4;
 
   constructor(scene: THREE.Scene, shadow: number) {
     const mat = new THREE.ShaderMaterial({
@@ -43,14 +58,30 @@ export class Sky {
       uniforms: this.u,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `
-        varying vec3 vD; uniform vec3 uTop,uMid,uLow,uSun,uSunCol;
+        varying vec3 vD; uniform vec3 uTop,uMid,uLow,uSun,uSunCol; uniform float uNit, uTime;
+        float h1(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         void main(){
           vec3 d = normalize(vD);
           float h = max(d.y, 0.);
           vec3 c = mix(uLow, uMid, smoothstep(0., .22, h));
           c = mix(c, uTop, smoothstep(.12, .75, h));
           float s = max(dot(d, uSun), 0.);
-          c += uSunCol * (pow(s, 900.) * 3. + pow(s, 60.) * .28 + pow(s, 8.) * .12);
+          c += uSunCol * (pow(s, 900.) * 3. + pow(s, 60.) * .28 + pow(s, 8.) * .12) * (1. - uNit);
+          if (uNit > .01) {
+            vec3 q = d * 46., i = floor(q);
+            float r = h1(i);
+            if (r > .86) {
+              vec3 o = vec3(h1(i + 7.), h1(i + 13.), h1(i + 29.)) * .6 + .2;
+              float g = length(q - i - o) / (.05 + .10 * pow(h1(i + 3.), 4.));
+              c += vec3(1., .96, .88) * smoothstep(1., 0., g) * (.65 + .35 * sin(uTime * (1. + r * 3.) + r * 90.)) * smoothstep(.02, .25, h) * uNit;
+            }
+            // the moon, with its seas
+            float m = smoothstep(.99925, .99940, s);
+            vec3 mp = (d - uSun * s) * 70.;
+            float cr = smoothstep(.55, .2, length(mp.xy - vec2(.5, .4))) + smoothstep(.4, .1, length(mp.xy + vec2(.9, .1))) + smoothstep(.3, .1, length(mp.xy - vec2(-.2, -1.)));
+            c = mix(c, vec3(1., .97, .86) * (1. - .13 * cr), m * uNit);
+            c += vec3(.55, .65, 1.) * (pow(s, 260.) * .35 + pow(s, 14.) * .10) * uNit * (1. - m);
+          }
           gl_FragColor = vec4(c, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -115,20 +146,34 @@ export class Sky {
 
   set(zone: Zone) {
     const m = (this.mood = MOODS[zone]);
-    for (const k of ['top', 'mid', 'low', 'sun', 'sky', 'ground'] as const) (this.want[k] ??= new THREE.Color()).set(m[k]);
+    for (const k of TINTS) this.base[k].set(m[k]);
   }
 
-  update(dt: number, focus: THREE.Vector3, cam?: THREE.Vector3) {
+  /** light of the surroundings: less at night */
+  entorn = 0.6;
+  update(dt: number, focus: THREE.Vector3, cam?: THREE.Vector3, h?: Hora) {
     const k = damp(1.1, dt);
     const w = this.want;
+    const nit = h?.nit ?? 0;
+    const or = h?.or ?? 0;
+    for (const q of TINTS) (w[q] ??= new THREE.Color()).copy(this.base[q]).lerp(this.posta[q], or * 0.85).lerp(this.nit[q], nit * 0.94);
+    const un = shared.uNit;
+    un.value += (nit - un.value) * k;
+    this.entorn = 0.6 - 0.25 * un.value;
+    if (h) {
+      if (h.lluna) SUN_DIR.copy(LLUNA);
+      else SUN_DIR.set(0.46, 0.2 + 0.6 * h.alt, 0.52).normalize();
+    }
     this.u.uTop.value.lerp(w.top!, k);
     this.u.uMid.value.lerp(w.mid!, k);
     this.u.uLow.value.lerp(w.low!, k);
     this.sun.color.lerp(w.sun!, k);
     this.hemi.color.lerp(w.sky!, k);
     this.hemi.groundColor.lerp(w.ground!, k);
-    this.sun.intensity += (this.mood.sunK - this.sun.intensity) * k;
-    this.hemi.intensity += (this.mood.hemi - this.hemi.intensity) * k;
+    // the strength goes straight after the clock: the light jumps from the sun to the moon when there is none
+    this.sunK += (this.mood.sunK * (1 - 0.66 * un.value) - this.sunK) * k;
+    this.sun.intensity = this.sunK * (h?.forca ?? 1);
+    this.hemi.intensity += (this.mood.hemi * (1 - 0.06 * nit) - this.hemi.intensity) * k;
     this.fog.near += (this.mood.near - this.fog.near) * k;
     this.fog.far += (this.mood.far - this.fog.far) * k;
     this.fog.color.copy(this.u.uLow.value).lerp(this.u.uMid.value, 0.45);

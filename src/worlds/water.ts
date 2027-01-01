@@ -26,6 +26,7 @@ export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THRE
       uMid: sky.u.uMid,
       uLow: sky.u.uLow,
       uSun: { value: SUN_DIR },
+      uNit: shared.uNit,
     },
     vertexShader: `
       varying vec3 vW; uniform float uTime;
@@ -39,7 +40,7 @@ export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THRE
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      varying vec3 vW; uniform float uTime; uniform sampler2D uDepth, uDetail;
+      varying vec3 vW; uniform float uTime, uNit; uniform sampler2D uDepth, uDetail;
       uniform vec3 uTop, uMid, uLow, uSun; uniform vec4 uMon;
       #include <common>
       #include <fog_pars_fragment>
@@ -60,6 +61,7 @@ export function makeSea(terrain: Terrain, detail: THREE.Texture, sky: Sky): THRE
         // caustics on the shallow bottom
         float ca = 1. - abs(a.r + b.r - 1.) * 9.;
         col += vec3(.75,.95,.80) * pow(max(ca, 0.), 3.) * .30 * (1. - smoothstep(.2, 2.6, d));
+        col *= mix(vec3(1.), vec3(.16,.22,.42), uNit);
         // sky
         vec3 R = reflect(-V, N);
         float h = max(R.y, 0.);

@@ -596,6 +596,7 @@ export class UI {
         ${sw('musica', 'Música')}
         <div class="fila"><span><b>Qualitat</b><small>S’aplica en tornar a obrir el joc</small></span><div class="seg" role="group" aria-label="Qualitat">${(['auto', 'alta', 'baixa'] as const).map((k) => `<button data-q="${k}" aria-pressed="${s.qualitat === k}">${{ auto: 'Automàtica', alta: 'Alta', baixa: 'Lleugera' }[k]}</button>`).join('')}</div></div>
         <div class="fila"><span><b>Controls</b><small>Automàtic canvia sol segons què facis servir</small></span><div class="seg" role="group" aria-label="Controls">${(['auto', 'touch', 'keys', 'pad'] as const).map((k) => `<button data-c="${k}" aria-pressed="${s.control === k}">${{ auto: 'Automàtic', touch: 'Tàctil', keys: 'Teclat', pad: 'Comandament' }[k]}</button>`).join('')}</div></div>
+        <div class="fila"><span><b>Hora del dia</b><small>Automàtica: de tant en tant es pon el sol i surten les estrelles</small></span><div class="seg" role="group" aria-label="Hora del dia">${(['auto', 'dia', 'nit'] as const).map((k) => `<button data-l="${k}" aria-pressed="${s.llum === k}">${{ auto: 'Automàtica', dia: 'Dia', nit: 'Nit' }[k]}</button>`).join('')}</div></div>
         ${sw('esquerrana', 'Botons a l’esquerra', 'Per a qui juga amb la mà esquerra')}
         ${sw('fletxes', 'Fletxes a terra', 'Mostren el camí fins a la pròxima estrella')}
         ${sw('tranquil', 'Mode tranquil', 'La càmera es mou menys')}
@@ -624,6 +625,11 @@ export class UI {
       s.qualitat = el.dataset.q as Settings['qualitat'];
       for (const b of this.panel.querySelectorAll<HTMLElement>('[data-q]')) b.setAttribute('aria-pressed', String(b === el));
       this.hooks.setting('qualitat');
+    });
+    this.on('[data-l]', (el) => {
+      s.llum = el.dataset.l as Settings['llum'];
+      for (const b of this.panel.querySelectorAll<HTMLElement>('[data-l]')) b.setAttribute('aria-pressed', String(b === el));
+      this.hooks.setting('llum');
     });
     this.on('[data-c]', (el) => {
       s.control = el.dataset.c as Settings['control'];

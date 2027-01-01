@@ -20,6 +20,7 @@ function oneFile(): Plugin {
       const models = Object.fromEntries(
         ['personatges', 'mon', 'terres'].map((m) => [m, readFileSync(join(import.meta.dirname, `public/models/${m}.glb`), 'base64')]),
       );
+      models.detalls = readFileSync(join(import.meta.dirname, 'public/textures/detalls.webp'), 'base64');
       const head = `document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));globalThis.LOPEZ_MODELS=${JSON.stringify(models)};\n`;
       for (const f of Object.values(bundle)) if (f.type === 'chunk') f.code = head + f.code;
     },

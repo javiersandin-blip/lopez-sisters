@@ -9,7 +9,7 @@ import { MODELS, type Opcions } from '../entities/kart.ts';
 
 export const SIS: readonly Sis[] = ['mar', 'mir'];
 export type Medalla = 'or' | 'plata' | 'bronze' | 'si';
-export interface Settings { volum: number; musica: boolean; qualitat: 'auto' | 'alta' | 'baixa'; esquerrana: boolean; tranquil: boolean; estalvi: boolean; fletxes: boolean; control: 'auto' | 'touch' | 'keys' | 'pad' }
+export interface Settings { volum: number; musica: boolean; qualitat: 'auto' | 'alta' | 'baixa'; esquerrana: boolean; tranquil: boolean; estalvi: boolean; fletxes: boolean; llum: 'auto' | 'dia' | 'nit'; control: 'auto' | 'touch' | 'keys' | 'pad' }
 /** What one sister has done. */
 export interface Nena {
   stars: Record<string, Medalla>;
@@ -109,7 +109,7 @@ function ajustos(x: unknown): Settings {
   const o = obj(x);
   return {
     volum: num(o.volum, 0.8, 1), musica: bool(o.musica, true), qualitat: un(o.qualitat, ['auto', 'alta', 'baixa'] as const, 'auto'), esquerrana: bool(o.esquerrana, false),
-    tranquil: bool(o.tranquil, false), estalvi: bool(o.estalvi, false), fletxes: bool(o.fletxes, true), control: un(o.control, ['auto', 'touch', 'keys', 'pad'] as const, 'auto'),
+    tranquil: bool(o.tranquil, false), estalvi: bool(o.estalvi, false), fletxes: bool(o.fletxes, true), llum: un(o.llum, ['auto', 'dia', 'nit'] as const, 'auto'), control: un(o.control, ['auto', 'touch', 'keys', 'pad'] as const, 'auto'),
   };
 }
 export const nova = (): Partida => ({ joc: 'lopez-sisters', v: 2, quan: 0, sis: 'mar', comu: comu(null), nenes: { mar: nena(null), mir: nena(null) }, set: ajustos(null) });

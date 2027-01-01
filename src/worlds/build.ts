@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clamp, damp, fbm, noise, rng, smooth, hyp } from '../engine/math.ts';
 import { glowMaterial, paint, shared, terrainMaterial, toyMaterial } from '../engine/materials.ts';
+import { Catifa, type Prat } from './catifa.ts';
+import { Nits } from './nits.ts';
 import { merge, type Assets } from '../engine/assets.ts';
 import type { PhysicsWorld, Solid } from '../engine/physics.ts';
 import type { Block, Layout, Prop } from './layout.ts';
@@ -22,17 +24,19 @@ export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();
   /** Same look, but never shared between plain, instanced and skinned meshes: every change of kind makes three.js look the program up again. */
-  readonly toyMany = toyMaterial();
+  readonly toyMany = toyMaterial({ detall: 'casa' });
+  /** for big things that are built once: wood, stone */
+  readonly obra = toyMaterial({ detall: 'casa' });
   /** the surprise blocks change colour one by one: with their own material no shader is swapped every frame */
   readonly toyTint = toyMaterial();
   readonly toySkin = toyMaterial();
   /** trees standing in the way: only used by the few that are, leaving out pixels is slow on an iPad */
-  readonly openMat = toyMaterial({ open: true });
+  readonly openMat = toyMaterial({ open: true, detall: 'planta', sway: 0.012, sacseja: true });
   private readonly openers: { im: THREE.InstancedMesh; mat: THREE.Material; at: Float32Array }[] = [];
   readonly depthMany = new THREE.MeshDepthMaterial();
-  readonly plant = toyMaterial({ sway: 0.012 });
-  readonly grassMat = toyMaterial({ sway: 0.9, rim: 0.05 });
-  readonly flowerMat = toyMaterial({ sway: 0.9, rim: 0.05 });
+  readonly plant = toyMaterial({ sway: 0.012, detall: 'planta', sacseja: true });
+  readonly grassMat = toyMaterial({ sway: 0.9, rim: 0.05, trepitja: true });
+  readonly flowerMat = toyMaterial({ sway: 0.9, rim: 0.05, trepitja: true });
   readonly glow = glowMaterial();
   readonly glowMany = glowMaterial();
   readonly blocs: THREE.InstancedMesh;
@@ -49,6 +53,7 @@ export class WorldView {
 
   constructor(assets: Assets, layout: Layout, terrain: Terrain, w: PhysicsWorld, detail: THREE.Texture, grass: number) {
     this.assets = assets;
+    this.terrain = terrain;
     this.terrainMesh(terrain, detail);
     this.plaza();
     this.blocks(layout.blocks);
@@ -62,7 +67,7 @@ export class WorldView {
         return g;
       };
       const at = new THREE.Vector3(x, c.y0 + 2, z);
-      this.cases.push({ tapa: put(this.mesh('cabana_tapa'), x, c.y0, z), lluny: put(this.mesh('cabana_tapa', { low: true, shadow: false }), x, c.y0, z), dins: put(this.mesh('cabana_dins'), x, c.y0, z), porta: put(this.mesh('cabana_porta'), c.porta.x, c.porta.y, c.porta.z), at, k: 0 });
+      this.cases.push({ tapa: put(this.mesh('cabana_tapa', { obra: true }), x, c.y0, z), lluny: put(this.mesh('cabana_tapa', { low: true, shadow: false, obra: true }), x, c.y0, z), dins: put(this.mesh('cabana_dins', { obra: true }), x, c.y0, z), porta: put(this.mesh('cabana_porta', { obra: true }), c.porta.x, c.porta.y, c.porta.z), at, k: 0 });
     }
     for (const s of layout.bouncers) {
       const m = this.mesh('bolet');
@@ -73,10 +78,67 @@ export class WorldView {
     }
     this.blocs = this.surprises(layout.blocs);
     this.vegetation(terrain, w, layout, grass);
+    this.catifa = new Catifa(this.prat(terrain, w), grass > 3000 ? 52 : 32);
+    this.group.add(this.catifa.mesh);
+    this.nits = this.llums(terrain, layout, grass <= 3000);
+    this.group.add(this.nits.group);
     this.clouds = this.sky();
     this.pond(detail);
     this.basin(detail, 2.3, 0, 4.67, 0, [0.42, 0.3]);
     this.basin(detail, 1.1, 0, 5.8, 0, [0.2, 0.1]);
+  }
+
+  private readonly catifa: Catifa;
+  readonly nits: Nits;
+  /** colour of the ground and what it is made of, for the grass */
+  private sol!: { cols: Float32Array; pes: Uint8Array };
+  /** Where there is meadow: not under floors or houses, nor on paths, sand or snow. */
+  private prat(t: Terrain, w: PhysicsWorld): Prat {
+    const r = { y: 0, k: 0 };
+    return (x, z, c) => {
+      const h = (r.y = t.heightAt(x, z));
+      const i = Math.round((x - t.x0) / t.cell);
+      const j = Math.round((z - t.z0) / t.cell);
+      r.k = 0;
+      if (i < 0 || j < 0 || i > t.nx || j > t.nz || h < 2.2 || hyp(x, z) < 14.2 || hyp(x - PLACA_BCN.x, z - PLACA_BCN.z) < 14.6) return r;
+      const k = j * (t.nx + 1) + i;
+      const { cols, pes } = this.sol;
+      let altres = 0;
+      for (let q = 0; q < 6; q++) altres += pes[k * 8 + q]!;
+      if (altres > 140) return r;
+      const p = nearestPath(x, z);
+      if (p.d < p.w * 0.95) return r;
+      if (w.support(x, z, h + 2.2, 0.06).y > h + 0.02) return r;
+      for (const s of w.query(x, z, 0.1)) if (!s.dynamic && s.y0 < h + 0.3 && s.y1 > h && Math.abs(s.x - x) < s.hw + 0.1 && Math.abs(s.z - z) < (s.shape === 'cyl' ? s.hw : s.hd) + 0.1 && s.shape === 'cyl') return r;
+      r.k = 1 - altres / 255;
+      c.setRGB(cols[k * 3]!, cols[k * 3 + 1]!, cols[k * 3 + 2]!);
+      return r;
+    };
+  }
+  /** What she is standing on, when it is the ground itself. */
+  terra(x: number, z: number, y: number): 'fulles' | 'sorra' | 'terra' | 'roca' | 'neu' | 'pedra' | 'herba' | null {
+    const t = this.terrain;
+    const i = Math.round((x - t.x0) / t.cell);
+    const j = Math.round((z - t.z0) / t.cell);
+    if (i < 0 || j < 0 || i > t.nx || j > t.nz || Math.abs(t.heightAt(x, z) - y) > 0.12) return null;
+    const k = (j * (t.nx + 1) + i) * 8;
+    for (let q = 0; q < 6; q++) if (this.sol.pes[k + q]! > 120) return (['fulles', 'sorra', 'terra', 'roca', 'neu', 'pedra'] as const)[q]!;
+    return 'herba';
+  }
+  private readonly terrain: Terrain;
+  /** Everything that shines, for the night. */
+  private llums(t: Terrain, L: Layout, low: boolean) {
+    const l: ConstructorParameters<typeof Nits>[0] = [];
+    for (const p of L.props) {
+      const g = this.assets.get(p.a).glow;
+      if (!g) continue;
+      g.computeBoundingSphere();
+      const { center: c, radius } = g.boundingSphere!;
+      if (radius > 1.6) continue;
+      const [s, q] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+      l.push({ x: p.x + (c.x * q + c.z * s) * p.s, y: p.y + c.y * p.s, z: p.z + (c.z * q - c.x * s) * p.s, terra: Math.max(p.y, t.heightAt(p.x, p.z)), r: p.a === 'fanal' ? 1.15 : 0.7 });
+    }
+    return new Nits(l, low);
   }
 
   /** Surprise blocks: gold when there is something inside. */
@@ -91,10 +153,10 @@ export class WorldView {
   }
 
   /** Stand-alone copy of an asset. */
-  mesh(name: string, opts: { shadow?: boolean; low?: boolean } = {}): THREE.Group {
+  mesh(name: string, opts: { shadow?: boolean; low?: boolean; obra?: boolean } = {}): THREE.Group {
     const a = this.assets.get(name);
     const g = new THREE.Group();
-    const m = new THREE.Mesh(opts.low ? a.low : a.toy, this.toy);
+    const m = new THREE.Mesh(opts.low ? a.low : a.toy, opts.obra ? this.obra : this.toy);
     m.castShadow = opts.shadow !== false;
     m.receiveShadow = true;
     g.add(m);
@@ -124,6 +186,15 @@ export class WorldView {
     const n = t.nx + 1;
     const nor = new Float32Array(t.h.length * 3);
     const cols = new Float32Array(t.h.length * 3);
+    /** what each point is made of: leaves, sand, earth, rock, and snow, stones; what is missing is grass */
+    const pes = new Uint8Array(t.h.length * 8);
+    const w = [0, 0, 0, 0, 0, 0];
+    /** covers what was there before */
+    const cobreix = (i: number, k: number) => {
+      const q = Math.max(0, Math.min(1, k));
+      for (let j = 0; j < 6; j++) w[j]! *= 1 - q;
+      if (i >= 0) w[i]! += q;
+    };
     const at = (i: number, j: number) => t.h[Math.max(0, Math.min(t.nz, j)) * n + Math.max(0, Math.min(t.nx, i))]!;
     for (let j = 0; j <= t.nz; j++)
       for (let i = 0; i < n; i++) {
@@ -140,32 +211,49 @@ export class WorldView {
         const steep = 1 - nor[k + 1]!;
         const f = fbm(x * 0.05, z * 0.05);
         const f2 = noise(x * 0.35, z * 0.35);
+        w.fill(0);
         col.copy(g0).lerp(g1, smooth(0.35, 0.7, f)).lerp(g2, 0.35 * f2);
         const north = smooth(-22, -44, z);
         col.lerp(tmp.copy(alp).lerp(C('#c9a94e'), 0.35 * f2 * smooth(40, 70, -z)), north * 0.75);
         const west = x < -101;
         if (west && z < 4) {
           // under the beeches the ground is full of leaves, and the earth of the volcano is dark red
-          col.lerp(tmp.set('#d98a3a').lerp(C('#e8b64a'), f2), 0.75 * smooth(15, 8, Math.abs(z + 17 - 3 * Math.sin(x * 0.1))) * smooth(-146, -152, x) * smooth(-206, -198, x));
-          col.lerp(tmp.set('#9a5a44'), smooth(12, 17, h) * smooth(0.10, 0.2, steep) * smooth(44, 36, hyp(x - VOLCA.x, z - VOLCA.z)));
+          const fk = smooth(15, 8, Math.abs(z + 17 - 3 * Math.sin(x * 0.1))) * smooth(-146, -152, x) * smooth(-206, -198, x);
+          const vk = smooth(12, 17, h) * smooth(0.10, 0.2, steep) * smooth(44, 36, hyp(x - VOLCA.x, z - VOLCA.z));
+          col.lerp(tmp.set('#d98a3a').lerp(C('#e8b64a'), f2), 0.75 * fk);
+          cobreix(0, fk);
+          col.lerp(tmp.set('#9a5a44'), vk);
+          cobreix(2, vk);
         }
         const beach = Math.max(smooth(3.1, 2.1, h + (f - 0.5) * 1.6), west ? 0 : smooth(27, 36, z + (f2 - 0.5) * 5) * smooth(4.2, 2.9, h));
         col.lerp(sand, beach);
+        cobreix(1, beach);
         col.lerp(rock, smooth(0.12, 0.26, steep) * (1 - beach * 0.6));
+        cobreix(3, smooth(0.12, 0.26, steep) * (1 - beach * 0.6));
         col.lerp(rock2, smooth(0.3, 0.55, steep) * f2);
-        if (!west) col.lerp(snow, smooth(20.5, 25.5, h + (f - 0.5) * 7) * smooth(0.5, 0.22, steep));
+        if (!west) {
+          const sk = smooth(20.5, 25.5, h + (f - 0.5) * 7) * smooth(0.5, 0.22, steep);
+          col.lerp(snow, sk);
+          cobreix(4, sk);
+        }
         const neu = z < -36 && x > 40 ? andorra(x, z) : null;
         if (neu) {
           // groomed runs show the lines of the machine, the rest is deep snow with rocks where it is steep
-          col.lerp(tmp.copy(snow).lerp(shade, neu.pista * (0.35 + 0.3 * f2)), smooth(0.15, 0.6, neu.k) * smooth(0.42, 0.26, steep * (1 - neu.pista)) * smooth(0, 1.5, h));
+          const sk = smooth(0.15, 0.6, neu.k) * smooth(0.42, 0.26, steep * (1 - neu.pista)) * smooth(0, 1.5, h);
+          col.lerp(tmp.copy(snow).lerp(shade, neu.pista * (0.35 + 0.3 * f2)), sk);
+          cobreix(4, sk);
         }
         const p = nearestPath(x, z);
         const pk = 1 - smooth(p.w * 0.75, p.w * 1.25, p.d + (f2 - 0.5) * 0.9);
+        if (pk > 0 && h < 22) cobreix({ sorra: 1, pedra: 5, neu: 4, terra: 2 }[p.kind], pk);
         if (pk > 0 && h < 22) col.lerp(p.kind === 'sorra' ? tmp.copy(sand).lerp(dirt, 0.25) : p.kind === 'pedra' ? stone : p.kind === 'neu' ? path : dirt, pk * (p.kind === 'sorra' && beach > 0.8 ? 0.2 : 0.92));
         col.lerp(wet, smooth(0.5, 0.05, h) * smooth(-1, 0, h) * 0.8);
         col.lerp(deep, smooth(0, -2.5, h));
         const pb = hyp(x - PLACA_BCN.x, z - PLACA_BCN.z);
-        if (pb < 14) col.lerp(tmp.set((i + j) % 2 ? '#e9dcc6' : '#d8c5a6'), smooth(14, 13, pb));
+        if (pb < 14) {
+          col.lerp(tmp.set('#dfcfb4'), smooth(14, 13, pb));
+          cobreix(5, smooth(14, 13, pb));
+        }
         const pr = hyp(x, z);
         if (pr < 13.6) col.lerp(tmp.set('#cdb48e'), smooth(13.6, 12.9, pr));
         // soft occlusion in hollows
@@ -174,6 +262,7 @@ export class WorldView {
         cols[k] = col.r * ao;
         cols[k + 1] = col.g * ao;
         cols[k + 2] = col.b * ao;
+        for (let q = 0; q < 6; q++) pes[(j * n + i) * 8 + q] = Math.round(w[q]! * 255);
       }
     const q = 20;
     for (let cj = 0; cj < t.nz; cj += q)
@@ -181,7 +270,10 @@ export class WorldView {
         const v = (q + 1) * (q + 1);
         const pos = new Float32Array(v * 3);
         const no = new Float32Array(v * 3);
+        this.sol = { cols, pes };
         const co = new Float32Array(v * 3);
+        const pa = new Uint8Array(v * 4);
+        const pb = new Uint8Array(v * 4);
         let top = -99;
         for (let j = 0; j <= q; j++)
           for (let i = 0; i <= q; i++) {
@@ -197,6 +289,10 @@ export class WorldView {
               no[a + c] = nor[b + c]!;
               co[a + c] = cols[b + c]!;
             }
+            for (let c = 0; c < 4; c++) {
+              pa[(a / 3) * 4 + c] = pes[(b / 3) * 8 + c]!;
+              pb[(a / 3) * 4 + c] = pes[(b / 3) * 8 + 4 + c]!;
+            }
           }
         if (top < -5.2) continue;
         const idx: number[] = [];
@@ -209,6 +305,8 @@ export class WorldView {
         g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         g.setAttribute('normal', new THREE.BufferAttribute(no, 3));
         g.setAttribute('color', new THREE.BufferAttribute(co, 3));
+        g.setAttribute('pesA', new THREE.BufferAttribute(pa, 4, true));
+        g.setAttribute('pesB', new THREE.BufferAttribute(pb, 4, true));
         g.setIndex(idx);
         const m = new THREE.Mesh(g, mat);
         m.receiveShadow = true;
@@ -242,7 +340,7 @@ export class WorldView {
     }
     const g = merge(list);
     g.translate(0, 3.925, 0);
-    const m = new THREE.Mesh(g, this.toy);
+    const m = new THREE.Mesh(g, this.obra);
     m.receiveShadow = true;
     this.group.add(m);
   }
@@ -361,7 +459,7 @@ export class WorldView {
       const g = this.blockGeometry(b);
       const s = b.solid;
       if (s.dynamic) {
-        const m = new THREE.Mesh(g, this.toy);
+        const m = new THREE.Mesh(g, this.obra);
         m.castShadow = m.receiveShadow = true;
         m.position.set(s.x, s.y1, s.z);
         m.rotation.y = b.yaw;
@@ -376,7 +474,7 @@ export class WorldView {
       else sectors.set(k, [g]);
     }
     for (const l of sectors.values()) {
-      const m = new THREE.Mesh(merge(l), this.toy);
+      const m = new THREE.Mesh(merge(l), this.obra);
       m.castShadow = m.receiveShadow = true;
       m.matrixAutoUpdate = false;
       this.group.add(m);
@@ -643,7 +741,8 @@ export class WorldView {
       c.porta.rotation.y = c.k * 1.62;
     });
   }
-  update(t: number, dt: number, cam: THREE.Vector3, detailDist: number) {
+  update(t: number, dt: number, cam: THREE.Vector3, detailDist: number, x: number, z: number) {
+    this.catifa.update(x, z);
     for (const l of this.lods) {
       const d = l.c.distanceTo(cam);
       l.near.visible = d < l.d;
