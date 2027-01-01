@@ -1,6 +1,6 @@
 # Auditoria i millores de Lopez Sisters
 
-31 de desembre de 2026. Auditoria del codi, correccions ja aplicades, eines instal·lades, comparació de motors i passos següents.
+1 de gener de 2027. Auditoria del codi, correccions ja aplicades, eines instal·lades, comparació de motors i passos següents.
 
 ## 1. Resum
 
@@ -131,10 +131,12 @@ Els karts i els blocs han tornat a pujar una part de les crides i de la brossa. 
 
 **Ja fetes:** aixafada en aterrar, pols, espurnes, confeti, vibració de càmera (desactivable), ajuda adaptativa, medalles, àlbum d'amics i regals que obren sorpreses.
 
+**Partida nova (1 de gener de 2027):** progrés separat per a cada germana, lectura camp per camp (un valor malmès no s'emporta la resta), còpia automàtica de l'última partida bona, fitxer per desar-la o canviar de dispositiu i marxa enrere després d'esborrar o d'obrir una còpia. La partida antiga es reparteix sencera a totes dues i no s'esborra.
+
 **Proposades, per ordre:**
 
 1. ~~**Fantasma de la millor volta**.~~ Fet.
-2. **Vestidor**, per gastar les llumetes en barrets i colors de kart.
+2. ~~**Vestidor**, per gastar les llumetes.~~ Fet: 8 peces per al cap, 2 ulleres, capa, ales i rastres. Falten els colors de kart.
 3. **Preguntes que es juguen:** córrer cap a la resposta o encistellar-la, en lloc de tocar un botó.
 4. **Dues jugadores alhora** a pantalla partida, amb dos comandaments. És la més cara: dibuixa el món dues vegades.
 
@@ -185,7 +187,7 @@ Fonts: [Lumen al mòbil](https://dev.epicgames.com/documentation/en-us/unreal-en
 | Temps de processador per imatge | uns 2 ms (Mac M4) |
 | Geometria a la targeta gràfica | 47,5 MB |
 | Memòria brossa per imatge | 21 KB |
-| Proves automàtiques | 199, totes passen |
+| Proves automàtiques | 213, totes passen |
 
 ## 11. Idees per triar
 

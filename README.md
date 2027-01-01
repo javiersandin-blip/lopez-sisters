@@ -11,7 +11,11 @@ recorren una platja mediterrània, el Pirineu i unes illes de viatge resolent re
 4. Obre el joc des de la icona nova, amb l’iPad en horitzontal.
 
 La primera vegada cal connexió i esperar que surti la portada. Després també funciona sense internet.
-La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida.
+La partida es desa a l’iPad: si s’esborra l’app, s’esborra la partida. A **Ajustos**, *Còpia de la partida* la desa en un
+fitxer i la torna a obrir, també en un altre dispositiu.
+
+Cada germana té les seves estrelles, llumetes, insígnies i roba; els amics són de totes dues, i el gran arc compta les
+estrelles que tenen entre les dues. Les llumetes es gasten al **vestidor**: toca el comptador de dalt o obre la pausa.
 
 ## Controls
 
