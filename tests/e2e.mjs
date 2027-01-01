@@ -479,6 +479,9 @@ if (runs('preguntes')) for (const [id, sis] of [['memory', 'mar'], ['memory', 'm
       await p.waitForTimeout(60);
     }
   } else {
+    await click(sis === 'mar' ? '[data-v="facil"]' : '[data-v="mitja"]');
+    await click('[data-q="2"]');
+    await click('#reparteix');
     for (let k = 0; k < 400 && !(await p.$('#ja')); k++) {
       if (await p.$('#aj:not([disabled])')) {
         await click('#aj');

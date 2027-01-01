@@ -1,6 +1,6 @@
 /** Panels of the games corner: memory, tiles, jokes and seek-and-find. */
 import type { Sis } from '../entities/control.ts';
-import { Joc, perque, type Fitxa } from '../entities/fitxes.ts';
+import { Joc, perque, pes, type Fitxa, type Nivell } from '../entities/fitxes.ts';
 import { Memory, PARELLES } from '../entities/memory.ts';
 import { ACUDITS } from './acudits.ts';
 import { ICONES, type Icona } from './icones.ts';
@@ -14,7 +14,7 @@ export interface Lamina { img: string; ratio: number; /** how much can be seen o
 export interface Tema { id: string; nom: string; pic: string }
 
 const ic = (n: Icona) => `<i class="ic">${ICONES[n]}</i>`;
-const NOM = { mar: 'Martina', mir: 'Mireia' } as const;
+const JUGA = { mar: 'la Martina', mir: 'la Mireia', mam: 'la mama', pap: 'el papa' } as const;
 const altra = (s: Sis): Sis => (s === 'mar' ? 'mir' : 'mar');
 const cap = (h: string, extra = '') => `<header><h2>${h}</h2>${extra}<button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>`;
 
@@ -119,15 +119,42 @@ export class Taules {
    * Tiles are dragged, or touched and then the place where they go. The panel is opened once and only what changes is painted,
    * so that nothing blinks and the focus is not lost.
    */
-  fitxes(c: TaulaCfg, nova = false) {
+  /** Level and players, or going on with the game that was left. */
+  fitxes(c: TaulaCfg, regles = false) {
     const { ui } = this;
-    const j = (!nova && this.amitges[c.sis]) || new Joc(c.sis);
+    const mig = this.amitges[c.sis];
+    const q = this.comFitxes[c.sis];
+    const NIV: [Nivell, string, string][] = [['facil', 'Fàcil', 'Números de l’1 al 6 i tres colors'], ['mitja', 'Mitjà', 'De l’1 al 9. Pots refer la taula'], ['real', 'De veritat', 'De l’1 al 13, 14 fitxes i 30 punts per començar']];
+    ui.open(`taula tria-fitxes ${c.sis}`, `<div class="full">${cap('Les fitxes de colors')}
+      ${regles ? `<ul class="regles"><li><b>L’objectiu:</b> quedar-te sense fitxes abans que ningú.</li><li><b>Fila:</b> tres o més números seguits del mateix color.</li><li><b>Grup:</b> tres o quatre números iguals de colors diferents.</li><li><b>Estrella:</b> fa de la fitxa que et falti.</li><li><b>Per començar</b> (de veritat): baixa 30 punts o més, només amb la teva mà.</li><li><b>Després</b> pots afegir fitxes i refer els jocs de la taula, si al final tots queden bé.</li><li><b>Si no pots jugar,</b> agafa una fitxa i passa el torn.</li></ul><div class="ordres"><button class="pr" id="entes" data-focus>${ic('be')}Entesos</button></div>`
+        : `<div class="nivells files" role="group" aria-label="Nivell">${NIV.map(([k, n, d]) => `<button data-v="${k}" aria-pressed="${q.nivell === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+      <p class="nota">Quantes persones jugareu?</p><div class="seg" role="group" aria-label="Jugadores">${[2, 3, 4].map((n) => `<button data-q="${n}" aria-pressed="${q.n === n}">${n}</button>`).join('')}</div>
+      <div class="ordres"><button class="sec" id="com">${ic('pregunta')}Com s’hi juga?</button>${mig ? `<button class="sec" id="segueix">${ic('joc')}Continua la partida</button>` : ''}<button class="pr" id="reparteix" data-focus>${ic('fitxes')}Reparteix</button></div>`}</div>`, () => this.tanca(c, null));
+    ui.on('#entes', () => this.fitxes(c));
+    ui.on('#com', () => this.fitxes(c, true));
+    ui.on('#segueix', () => this.partidaFitxes(c));
+    ui.on('#reparteix', () => this.partidaFitxes(c, true));
+    for (const k of ['v', 'q'] as const)
+      ui.on(`[data-${k}]`, (b) => {
+        if (k === 'v') q.nivell = b.dataset.v as Nivell;
+        else q.n = Number(b.dataset.q);
+        for (const o of this.els(`[data-${k}]`)) o.setAttribute('aria-pressed', String(o === b));
+      });
+  }
+  private readonly comFitxes: Record<Sis, { nivell: Nivell; n: number }> = { mar: { nivell: 'facil', n: 2 }, mir: { nivell: 'real', n: 3 } };
+  private partidaFitxes(c: TaulaCfg, nova = false) {
+    const { ui } = this;
+    const com = this.comFitxes[c.sis];
+    const j = (!nova && this.amitges[c.sis]) || new Joc(com.nivell, Math.random, com.n);
     this.amitges[c.sis] = j;
-    const rival = altra(c.sis);
+    /** who sits at the table: her, her sister, and then the parents */
+    const qui = [c.sis, altra(c.sis), 'mam', 'pap'].slice(0, j.mans.length) as (keyof typeof JUGA)[];
+    const nom = (k: number) => JUGA[qui[k]!];
+    const Nom = (k: number) => nom(k).replace(/^./, (q) => q.toUpperCase());
     const tria = new Set<number>();
     const noves = new Set<number>();
     const pista = new Set<number>();
-    let diu = c.sis === 'mar' ? 'Arrossega fitxes a la taula: tres seguides del mateix color, o tres números iguals.' : 'Fes files del mateix color o grups del mateix número. També pots moure les de la taula.';
+    let diu = j.minim && !j.oberta[0] ? `Per començar, fes jocs que sumin ${j.minim} punts o més. Si no pots, agafa una fitxa.` : 'Arrossega fitxes a la taula: números seguits del mateix color, o el mateix número en colors diferents.';
     const PERQUE = {
       poques: 'Bona! Encara en falten: n’hi ha d’haver tres o més.',
       repetida: 'N’hi ha una de repetida.',
@@ -136,43 +163,46 @@ export class Taules {
       massa: 'N’hi ha massa: cada color només hi pot ser un cop.',
     } as const;
     ui.open(`taula fitxes ${c.sis}`, `<div class="full gran">
-      <header><h2>Les fitxes de colors</h2><p class="rival"></p><p class="sac"></p><button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>
+      <header><h2>Les fitxes de colors</h2><div class="rivals"></div><p class="sac"></p><button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>
       <div class="taulell cos"></div><p class="diu" role="status"></p><div class="peu"><div class="faristol" role="group" aria-label="Les teves fitxes"></div><div class="ordres"></div></div></div>`, () => this.tanca(c, null));
     const full = this.els('.full')[0]!;
     const [taulell, faristol, ordres] = ['.taulell', '.faristol', '.ordres'].map((q) => this.els(q)[0]!) as [HTMLElement, HTMLElement, HTMLElement];
     const meu = () => j.torn === 0 && j.guanya === null;
-    const totes = () => [...j.mans[0], ...j.taula.flat()];
+    const totes = () => [...j.mans[0]!, ...j.taula.flat()];
     const sel = () => totes().filter((q) => tria.has(q.id));
-    const f = (q: Fitxa) => `<button class="fx c${q.c < 0 ? 'e' : q.c} ${tria.has(q.id) ? 'sel' : ''} ${noves.has(q.id) ? 'nova' : ''} ${pista.has(q.id) ? 'pista' : ''} ${j.taula.length && !j.mans[0].includes(q) && j.nova(q) && meu() ? 'meva' : ''}" data-f="${q.id}" ${meu() && j.mou(q) ? '' : 'disabled'} aria-pressed="${tria.has(q.id)}" aria-label="${q.c < 0 ? 'Estrella' : `${q.n} ${['vermell', 'blau', 'verd', 'lila'][q.c]}`}">${q.c < 0 ? ic('estrella') : `<b>${q.n}</b><i></i>`}</button>`;
+    const f = (q: Fitxa) => `<button class="fx c${q.c < 0 ? 'e' : q.c} ${tria.has(q.id) ? 'sel' : ''} ${noves.has(q.id) ? 'nova' : ''} ${pista.has(q.id) ? 'pista' : ''} ${j.taula.length && !j.mans[0]!.includes(q) && j.nova(q) && meu() ? 'meva' : ''}" data-f="${q.id}" ${meu() && j.mou(q) ? '' : 'disabled'} aria-pressed="${tria.has(q.id)}" aria-label="${q.c < 0 ? 'Estrella' : `${q.n} ${['vermell', 'blau', 'verd', 'lila'][q.c]}`}">${q.c < 0 ? ic('estrella') : `<b>${q.n}</b><i></i>`}</button>`;
     const pinta = () => {
       const on = meu();
       const l = sel();
       const focus = (document.activeElement as HTMLElement | null)?.dataset;
       const clau = focus?.f ? `[data-f="${focus.f}"]` : focus?.p ? `[data-p="${focus.p}"]` : '';
       const lloc = (k: number) => {
-        if (!on || !l.length || (k >= 0 && l.some((q) => j.taula[k]!.includes(q)))) return '';
+        if (!on || !l.length || (k >= 0 && (!j.obert(k) || l.some((q) => j.taula[k]!.includes(q))))) return '';
         return j.val([...(k < 0 ? [] : j.taula[k]!), ...l]) ? 'aqui' : 'potser';
       };
+      const n = j.taula.flat().length;
+      full.classList.toggle('dens', n > 26);
+      full.classList.toggle('molt-dens', n > 52);
+      full.classList.toggle('ma-plena', j.mans[0]!.length > 15);
       taulell.innerHTML = j.taula.map((s, k) => {
         const a = lloc(k);
         return `<div class="joc ${j.val(s) ? '' : 'mal'} ${a}" data-j="${k}">${s.map(f).join('')}${a ? `<button class="posa" data-p="${k}" aria-label="Posa-les aquí">${ic('mes')}</button>` : ''}</div>`;
       }).join('') + (on && l.length ? `<button class="nou ${lloc(-1)}" data-p="-1">${ic('mes')}Joc nou</button>` : j.taula.length ? '' : '<p class="buida">Arrossega aquí les fitxes</p>');
       const num = this.perNumero;
-      const ma = [...j.mans[0]].sort((a, b) => {
+      const ma = [...j.mans[0]!].sort((a, b) => {
         const ca = a.c < 0 ? 9 : a.c;
         const cb = b.c < 0 ? 9 : b.c;
         return num ? (ca === 9 || cb === 9 ? ca - cb : a.n - b.n || ca - cb) : ca - cb || a.n - b.n;
       });
       faristol.innerHTML = ma.map(f).join('');
       this.els('.diu')[0]!.textContent = diu;
-      const r = this.els('.rival')[0]!;
-      r.classList.toggle('juga', !!j.torn && j.guanya === null);
-      r.innerHTML = `<img src="${ui.pics[rival] ?? ''}" alt="">${NOM[rival]}: ${j.mans[1].length}`;
+      this.els('.rivals')[0]!.innerHTML = j.mans.map((m, k) => (k ? `<p class="rival ${j.torn === k && j.guanya === null ? 'juga' : ''}"><img src="${ui.pics[qui[k]!] ?? ''}" alt="${nom(k)}"><b>${m.length}</b></p>` : '')).join('');
       this.els('.sac')[0]!.textContent = `Bossa: ${j.sac.length}`;
-      const llest = on && j.posades > 0 && j.bo;
+      const llest = on && j.llest;
+      const mogut = on && j.moguts > 0;
       const b = (id: string, cls: string, i: Icona, t: string, pot: boolean) => `<button class="${cls}" id="${id}" aria-label="${t}" ${pot ? '' : 'disabled'}>${ic(i)}<span>${t}</span></button>`;
-      ordres.innerHTML = b('ord', 'sec', 'fitxes', num ? 'Per colors' : 'Per números', on) + b('aj', 'sec', 'pregunta', 'Ajuda’m', on) + b('des', 'sec', 'refer', 'Torna enrere', on && (j.posades > 0 || !j.bo))
-        + (on && (j.posades > 0 || !j.bo) ? b('fet', `pr ${llest ? 'llest' : ''}`, 'be', 'Fet!', llest) : b('ag', 'sec', 'mes', j.sac.length && !j.agafada ? 'Agafa una fitxa' : 'Passa', on));
+      ordres.innerHTML = b('ord', 'sec', 'fitxes', num ? 'Per colors' : 'Per números', on) + b('aj', 'sec', 'pregunta', 'Ajuda’m', on) + b('des', 'sec', 'refer', 'Un pas enrere', mogut)
+        + (mogut && (j.posades > 0 || !j.bo) ? b('fet', `pr ${llest ? 'llest' : ''}`, 'be', 'Fet!', llest) : b('ag', 'sec', 'mes', j.sac.length ? 'Agafa una fitxa' : 'Passa', on));
       // the animation of the new ones is for once only
       noves.clear();
       if (clau) full.querySelector<HTMLElement>(clau)?.focus({ preventScroll: true });
@@ -192,8 +222,10 @@ export class Taules {
       const ids = new Set(tria);
       if (!ids.size) return;
       const abans = new Set(j.taula);
+      const jocs = j.taula.length;
       if (!j.posa(ids, k)) {
         ui.audio.play('gairebe');
+        diu = j.falten ? `Primer has de baixar ${j.minim} punts amb jocs de la teva mà.` : 'Aquestes fitxes no es poden moure.';
         neteja();
         pinta();
         return sacseja(faristol);
@@ -202,7 +234,8 @@ export class Taules {
       neteja();
       const on = j.taula.find((s) => !abans.has(s) && s.some((q) => ids.has(q.id))) ?? [];
       const mal = perque(on, j.colors, j.max) ?? (j.bo ? null : 'altres');
-      diu = !mal ? 'Molt bé! Pots posar-ne més o prémer «Fet!».' : mal === 'altres' ? 'Aquest ja està. En queda un altre a mitges.' : PERQUE[mal];
+      const partida = k >= 0 && j.taula.length > jocs;
+      diu = !mal && j.falten ? `Ja sumes ${j.suma} punts. Te’n falten ${j.falten} per començar.` : !mal ? (partida ? 'He partit la fila en dues. Molt bé!' : 'Molt bé! Pots posar-ne més o prémer «Fet!».') : mal === 'altres' ? 'Aquest ja està. En queda un altre a mitges.' : PERQUE[mal];
       ui.audio.play(!mal ? 'be' : mal === 'poques' || mal === 'altres' ? 'bloc' : 'gairebe');
       pinta();
       if (mal && mal !== 'poques' && mal !== 'altres') sacseja(full.querySelector(`[data-j="${j.taula.indexOf(on)}"]`));
@@ -228,7 +261,7 @@ export class Taules {
       const lloc = t.closest<HTMLElement>('[data-p]');
       if (lloc) return posa(Number(lloc.dataset.p));
       // with tiles in the hand, touching a set is putting them there
-      const fora = sel().some((q) => j.mans[0].includes(q));
+      const fora = sel().some((q) => j.mans[0]!.includes(q));
       if (joc && tria.size && (fora || !fx)) return posa(Number(joc.dataset.j));
       if (fx && !(fx as HTMLButtonElement).disabled) {
         const id = Number(fx.dataset.f);
@@ -251,9 +284,9 @@ export class Taules {
         this.perNumero = !this.perNumero;
         pinta();
       } else if (b.id === 'des') {
-        j.desfes();
+        j.enrere();
         neteja();
-        diu = 'Tornem a començar el torn.';
+        diu = j.moguts ? 'Un pas enrere.' : 'Tornes a ser al començament del torn.';
         pinta();
       } else if (b.id === 'aj') {
         const m = j.bo ? j.ajuda()[0] : undefined;
@@ -261,22 +294,19 @@ export class Taules {
         if (m) {
           for (const q of m.fitxes) tria.add(q.id);
           if (m.a >= 0) for (const q of j.taula[m.a] ?? []) pista.add(q.id);
-          diu = m.a >= 0 ? 'Mira: aquesta va bé amb les que es mouen!' : m.fitxes.some((q) => !j.mans[0].includes(q)) ? 'Mira: amb fitxes de la taula pots fer un joc nou!' : 'Mira: aquestes fan un joc nou!';
-        } else diu = j.bo ? (j.posades ? 'Ja està! Prem «Fet!».' : j.sac.length && !j.agafada ? 'Ara no en pots posar cap. Agafa una fitxa!' : 'Ara no en pots posar cap. Passa!') : 'Primer arregla els jocs a mitges, o torna enrere.';
+          diu = m.a >= 0 ? 'Mira: aquesta va bé amb les que es mouen!' : m.fitxes.some((q) => !j.mans[0]!.includes(q)) ? 'Mira: amb fitxes de la taula pots fer un joc nou!' : 'Mira: aquestes fan un joc nou!';
+        } else diu = j.bo ? (j.llest ? 'Ja està! Prem «Fet!».' : j.falten ? `Encara no arribes a ${j.minim} punts. ${j.posades ? 'Torna enrere i agafa una fitxa.' : 'Agafa una fitxa!'}` : j.sac.length ? 'Ara no en pots posar cap. Agafa una fitxa!' : 'Ara no en pots posar cap. Passa!') : 'Primer arregla els jocs a mitges, o torna enrere.';
         pinta();
       } else if (b.id === 'ag') {
         const q = j.agafa();
         neteja();
         if (q) noves.add(q.id);
-        diu = j.agafada ? 'Quina sort! Aquesta fitxa et serveix: la pots jugar ara.' : q ? `Fitxa nova! Ara juga la ${NOM[rival]}.` : `Passes. Ara juga la ${NOM[rival]}.`;
-        if (j.agafada) {
-          ui.audio.play('be');
-          pinta();
-        } else torn();
+        diu = q ? `Fitxa nova! Ara juga ${nom(j.torn)}.` : `Passes. Ara juga ${nom(j.torn)}.`;
+        torn();
       } else if (b.id === 'fet' && j.fet()) {
         ui.audio.play('be');
         neteja();
-        diu = `Molt bé! Ara juga la ${NOM[rival]}.`;
+        diu = `Molt bé! Ara juga ${nom(j.torn)}.`;
         torn();
       }
     };
@@ -357,38 +387,39 @@ export class Taules {
     };
     const acaba = () => {
       this.amitges[c.sis] = null;
-      const g = j.guanya === 0;
-      this.final(c, g ? 'Has guanyat!' : j.guanya === 1 ? `Ha guanyat la ${NOM[rival]}!` : 'Empat!', g ? 'Quina partida més ben jugada!' : 'Quina partida més divertida! Voleu la revenja?', g ? 'or' : 'plata', () => this.fitxes(c, true));
+      const g = j.guanya!;
+      const files = j.mans.map((m, k) => ({ k, n: m.length, p: pes(m) })).sort((a, b) => a.p - b.p);
+      const llista = `<ol class="podi fitxes-fi">${files.map((q, i) => `<li class="${q.k ? '' : 'jo'}"><b class="n" data-p="${i + 1}">${i + 1}</b><img src="${ui.pics[qui[q.k]!] ?? ''}" alt=""><span>${q.k ? Nom(q.k) : 'Tu'}</span><b>${q.n ? `${q.n} ${q.n === 1 ? 'fitxa' : 'fitxes'}, ${q.p} punts` : 'Sense fitxes'}</b></li>`).join('')}</ol>`;
+      this.final(c, g === 0 ? 'Has guanyat!' : g > 0 ? `Ha guanyat ${nom(g)}!` : 'Empat!', `${g === 0 ? 'Quina partida més ben jugada!' : 'Quina partida més divertida! Voleu la revenja?'}</p>${llista}<p hidden>`, g === 0 ? 'or' : 'plata', () => this.fitxes(c));
     };
-    /** The sister plays by herself, one thing after another, slowly enough to be followed. */
+    /** The others play by themselves, one thing after another, slowly enough to be followed. */
     const torn = () => {
       pinta();
       if (j.guanya !== null) return this.despres(900, full, acaba);
-      this.despres(1000, full, () => {
-        let l = j.pla();
+      if (!j.torn) return;
+      const k = j.torn;
+      this.despres(j.mans.length > 2 ? 750 : 1000, full, () => {
+        const l = j.pla();
         const agafa = !l.length ? j.agafa() : null;
-        if (j.agafada) l = j.pla();
-        const n = l.reduce((a, q) => a + q.fitxes.filter((x) => j.mans[1].includes(x)).length, 0);
-        const seguent = (k: number) => {
-          const q = l[k];
+        const n = l.reduce((a, q) => a + q.fitxes.filter((x) => j.mans[k]!.includes(x)).length, 0);
+        const seguent = (i: number) => {
+          const q = l[i];
           if (q) {
             j.posa(new Set(q.fitxes.map((x) => x.id)), q.a);
             for (const x of q.fitxes) noves.add(x.id);
             ui.audio.play('bloc');
             pinta();
-            return this.despres(950, full, () => seguent(k + 1));
+            return this.despres(j.mans.length > 2 ? 700 : 950, full, () => seguent(i + 1));
           }
           if (l.length) j.fet();
-          diu = j.guanya !== null ? '' : l.length ? `La ${NOM[rival]} ha posat ${n} ${n === 1 ? 'fitxa' : 'fitxes'}. Et toca!` : `La ${NOM[rival]} ${agafa ? 'agafa una fitxa' : 'passa'}. Et toca!`;
-          pinta();
-          if (j.guanya !== null) this.despres(1200, full, acaba);
+          diu = j.guanya !== null ? '' : `${Nom(k)} ${l.length ? `ha posat ${n} ${n === 1 ? 'fitxa' : 'fitxes'}` : agafa ? 'agafa una fitxa' : 'passa'}.${j.torn ? '' : j.falten ? ` Et toca! Per començar et calen ${j.minim} punts.` : ' Et toca!'}`;
+          torn();
         };
         seguent(0);
       });
     };
     // a game that was left in the middle of the sister's turn goes on from there
-    if (j.torn || j.guanya !== null) torn();
-    else pinta();
+    torn();
   }
 
   // ------------------------------------------------------------------ jokes

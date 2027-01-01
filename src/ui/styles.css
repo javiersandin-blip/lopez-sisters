@@ -419,6 +419,10 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 
 .fitxes header h2 { font-size: 25px; }
 .fitxes header p { display: flex; align-items: center; gap: 6px; }
+.rivals { display: flex; gap: 10px; margin-left: auto; }
+.rival { padding: 2px 12px 2px 2px; border-radius: 30px; background: var(--crema2); font-variant-numeric: tabular-nums; }
+.rival.juga { box-shadow: 0 0 0 3px var(--sol); }
+.fitxes header .sac { margin-left: 4px; }
 .rival img { width: 42px; height: 42px; border-radius: 50%; background: var(--crema2); }
 .rival.juga { color: var(--tinta) !important; }
 .rival.juga img { animation: pista 0.7s infinite; }
@@ -449,6 +453,21 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 .fx.c3 i { border-radius: 1px; transform: rotate(45deg) scale(0.85); }
 .fx.ce i:not(.ic) { display: none; }
 #ui .fx.sel { transform: translateY(-9px); box-shadow: 0 0 0 4px var(--sol); }
+.dens .taulell { gap: 7px; padding: 10px !important; }
+#ui .dens .taulell .fx, #ui .dens .posa { width: 42px; height: 55px; font-size: 27px; }
+#ui .molt-dens .taulell .fx, #ui .molt-dens .posa { width: 34px; height: 45px; font-size: 22px; border-radius: 8px; padding-bottom: 8px; }
+.molt-dens .taulell .joc { padding: 3px; gap: 2px; border-radius: 11px; }
+.molt-dens .taulell .fx .ic { width: 24px; height: 24px; margin-top: 4px; }
+#ui .ma-plena .faristol .fx { width: 42px; height: 56px; font-size: 27px; }
+#ui .nivells.files button { min-height: 124px; }
+.nivells.files span { font-size: 15.5px; line-height: 1.25; text-wrap: balance; }
+#ui .nivells.files button[aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--jo); }
+.nivells.files b { font-size: 25px; }
+.tria-fitxes .seg { margin: 0 auto; width: max-content; }
+.tria-fitxes .nota { margin: 14px 0 8px; text-align: center; }
+#ui .tria-fitxes .seg button { min-width: 62px; font-size: 20px; }
+.regles { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 18px; line-height: 1.35; }
+.fitxes-fi { align-self: stretch; }
 .fx.nova { animation: pop 0.4s var(--bot); }
 .fx.pista { animation: pista 0.9s infinite; }
 #ui .posa { width: 48px; height: 66px; padding: 8px; border-radius: 11px; background: rgb(255 255 255 / 0.25); color: #fff; }
@@ -484,6 +503,18 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 @media (max-height: 560px) {
   #ui .fx, #ui .posa { width: 38px; height: 50px; font-size: 24px; }
   .fitxes header h2 { display: none; }
+  .rivals { margin-left: 0; }
+  .rival img { width: 32px; height: 32px; }
+  #ui .dens .taulell .fx, #ui .dens .posa, #ui .ma-plena .faristol .fx { width: 33px; height: 43px; font-size: 21px; padding-bottom: 8px; }
+  #ui .molt-dens .taulell .fx, #ui .molt-dens .posa { width: 28px; height: 37px; font-size: 18px; }
+  #ui .nivells.files button { min-height: 92px; padding: 6px 10px; }
+  .nivells.files { margin-top: 4px; }
+  .nivells.files span { font-size: 13px; }
+  .tria-fitxes .nota { margin: 6px 0 4px; }
+  .tria-fitxes header { margin-bottom: 4px; }
+  #ui .dens .fx i:not(.ic), #ui .ma-plena .faristol .fx i:not(.ic) { width: 7px; height: 7px; margin-left: -3.5px; bottom: 3px; }
+  .nivells.files b { font-size: 20px; }
+  .regles { font-size: 14.5px; gap: 3px; }
   .fitxes header { justify-content: flex-start; margin-bottom: 4px; }
   .fitxes header .rodo { margin-left: auto; width: 40px; height: 40px; }
   #ui .fitxes .full { padding: 8px 12px; }
