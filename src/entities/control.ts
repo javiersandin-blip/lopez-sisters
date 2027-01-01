@@ -76,6 +76,9 @@ export class Mover {
   frozen = false;
   /** the companion runs a little faster when left behind */
   boost = 1;
+  /** sweets: how much higher she jumps, and top speed of the fall when she is light (0 = as always) */
+  salt = 1;
+  ploma = 0;
   onEvent: ((e: MoveEvent, power: number, solid: Solid | null) => void) | null = null;
 
   constructor(sis: Sis) {
@@ -175,14 +178,14 @@ export class Mover {
 
     if (this.buffer > 0 && !dive) {
       if (this.coyote > 0) {
-        b.vy = t.jump;
+        b.vy = t.jump * this.salt;
         b.grounded = false;
         this.jumps = 1;
         this.coyote = 0;
         this.buffer = 0;
         this.onEvent?.('jump', 1, null);
       } else if (t.double && this.jumps < 2 && c.jump) {
-        b.vy = Math.max(b.vy * 0.4, 0) + t.double;
+        b.vy = Math.max(b.vy * 0.4, 0) + t.double * this.salt;
         this.jumps = 2;
         this.buffer = 0;
         this.onEvent?.('double', 1, null);
@@ -203,7 +206,7 @@ export class Mover {
     if (!b.grounded) {
       b.vy -= g * dt;
       if (canFloat && b.vy < -t.fall) b.vy = Math.max(b.vy, -t.fall - 0.4);
-      b.vy = Math.max(b.vy, -26);
+      b.vy = Math.max(b.vy, this.ploma && !dive ? -this.ploma : -26);
     }
 
     // a short pause turning in the air, then straight down. Martina drops softer, inside her bubble

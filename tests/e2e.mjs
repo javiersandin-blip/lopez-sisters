@@ -104,6 +104,76 @@ await p.evaluate(async () => {
       if (!until(() => c.star, 20)) return 'no surt l’estrella';
       return go(c.g.at, 8, 0.3) && until(() => has(c.g.id), 4);
     },
+    escala(c) {
+      put(c.g.at);
+      for (let k = 0; k < 40 && c.seguent; k++) {
+        const s = c.seguent, n = c.pas;
+        bot.target = { x: s.x, y: s.y1, z: s.z };
+        if (!until(() => c.pas !== n || !c.seguent, 9)) return `graó ${n}: ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+      }
+      bot.target = null;
+      if (!until(() => c.star, 10)) return 'no surt l’estrella';
+      const q = c.star.position;
+      return (go({ x: q.x, y: q.y, z: q.z }, 14, 0.3) && until(() => has(c.g.id), 4)) || `no hi puja: ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    hort(c) {
+      for (let k = 0; k < 60 && !c.star; k++) {
+        const i = c.h.plantes.findIndex((q) => q >= 0);
+        const cal = !c.h.aigua && !c.h.madura(i);
+        put(cal ? { x: c.g.aigua.x + 1.4, y: c.g.aigua.y, z: c.g.aigua.z } : { x: c.g.plots[i].x + 0.9, y: c.g.plots[i].y, z: c.g.plots[i].z });
+        if (!g.act) return `cap acció (${cal ? 'pou' : i})`;
+        bot.act = true;
+        step(4);
+      }
+      if (!c.star) return 'no surt l’estrella';
+      put({ x: c.star.position.x + 2, y: c.star.position.y, z: c.star.position.z });
+      return go(c.star.position, 8, 0.3) && until(() => has(c.g.id), 4);
+    },
+    gallines(c) {
+      put(c.g.at);
+      const k = { x: 0, y: 0, z: 0 };
+      // from behind the one that is furthest from home
+      if (!until(() => {
+        if (c.star) return true;
+        const q = c.c.l.filter((h) => h.estat !== 'dins').sort((a, b) => Math.hypot(b.x - c.g.casa.x, b.z - c.g.casa.z) - Math.hypot(a.x - c.g.casa.x, a.z - c.g.casa.z))[0];
+        if (!q) return false;
+        const [dx, dz] = [q.x - c.g.casa.x, q.z - c.g.casa.z];
+        const l = Math.hypot(dx, dz) || 1;
+        Object.assign(k, { x: q.x + (dx / l) * 1.3, y: g.me.body.y, z: q.z + (dz / l) * 1.3 });
+        bot.target = k;
+        return false;
+      }, 200)) return `${c.c.dins} a casa`;
+      bot.target = null;
+      put({ x: c.star.position.x + 2, y: c.star.position.y, z: c.star.position.z });
+      return go(c.star.position, 8, 0.3) && until(() => has(c.g.id), 4);
+    },
+    async busseig(c) {
+      const mitja = () => new Promise((r) => setTimeout(r, 700));
+      begin(c);
+      await mitja();
+      if (!c.running || !g.ocupada) return `no comença: ${g.act?.label}`;
+      if (g.outfit.mar !== 'b' || g.view.group.visible) return 'no és sota l’aigua';
+      const q = { x: 0, y: 0, z: 0 };
+      const acaba = until(() => {
+        const s = c.sim;
+        if (!s || s.done) return true;
+        s.seguent(q);
+        const p = s.nedadora;
+        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        const a = Math.atan2(q.x - p.x, q.z - p.z) + (p.v < 0.7 && d > 3 ? 0.9 : 0);
+        const k = c.g.que === 'fotos' && d < 3 ? 0 : Math.min(1, d);
+        Object.assign(c.cmd, { x: Math.sin(a) * k, z: Math.cos(a) * k, puja: p.y < q.y + (c.g.que === 'corrent' ? 0 : 0.5) });
+        if (c.g.que === 'fotos' && d < 5) { const l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) || 1; s.foto(p, { x: (q.x - p.x) / l, y: (q.y - p.y) / l, z: (q.z - p.z) / l }); }
+        return false;
+      }, 120);
+      if (!acaba) return `no acaba: ${c.sim.fetes.size} de ${c.sim.n}`;
+      step(200);
+      await mitja();
+      settle();
+      step(60);
+      const m = g.cam;
+      return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(c.g.at, 3) && g.view.group.visible && m.cam.far === 620 && m.minim === 0.35 && g.outfit.mar === 'e' && !g.views.mar.bus) || `${has(c.g.id)} ${g.outfit.mar} ${m.cam.far} ${m.minim} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
     fulles(c) {
       if (g.active !== 'mar') g.swap(true);
       for (let k = 0; k < 12 && c.falta.length; k++) {
@@ -557,7 +627,7 @@ if (runs('mon')) {
     robot.put({ x: 0, y: 4, z: 12 });
     robot.step(30);
     const abans = g.save.data.papis.pap;
-    g.papis.treu(false); g.papis.torn = 0; g.papis.wait = 0; g.tiets.treu(false); g.tiets.wait = 999;
+    g.papis.treu(false); g.papis.torn = 0; g.papis.wait = 0; g.tiets.treu(false); g.tiets.wait = 999; g.avis.treu(false); g.avis.wait = 999;
     const ve = robot.until(() => g.papis.estat === 'espera', 20);
     const boto = robot.until(() => g.act?.label === 'Abraça el papa', 5);
     robot.bot.act = true;
@@ -591,7 +661,7 @@ if (runs('mon')) {
       return ok && robot.until(() => !g.tiets.aqui, 20) ? true : `no acaba: ${g.tiets.estat} ${g.tiets.n}`;
     };
     const r = [fes(1, 'tia'), fes(2, 'tio')];
-    g.tiets.wait = 999;
+    g.tiets.wait = 999; g.avis.treu(false); g.avis.wait = 999;
     return r.every((q) => q === true) || r;
   }));
   check('mar: passeig amb la taula i amb la barca, i baixa a terra', await p.evaluate(async () => {
@@ -679,7 +749,7 @@ if (runs('mon')) {
     r.segueix = g.golden.estat === 'segueix';
     g.tiets.treu(false); robot.step(3);
     r.marxa = !g.golden.aqui;
-    g.tiets.wait = 999;
+    g.tiets.wait = 999; g.avis.treu(false); g.avis.wait = 999;
     return Object.values(r).every((v) => v === true) || r;
   }));
   check('miralls i teatrets', await p.evaluate(() => {
@@ -704,7 +774,7 @@ if (runs('mon')) {
   check('cavall i poni: munta, no entra a casa ni a l’aigua', await p.evaluate(() => {
     const g = joc;
     const r = {};
-    g.papis.wait = g.tiets.wait = 999;
+    g.papis.wait = g.tiets.wait = g.avis.wait = 999;
     const q = g.layout.quadres[1];
     robot.put({ x: q.x, y: q.y, z: q.z + 8 });
     robot.step(10);

@@ -1,6 +1,7 @@
 /** What moves the sisters when they do not walk: the snow, the sea, the minigolf. The game asks whichever is on. */
 import type { Zone } from '../worlds/terrain.ts';
 import type { Action } from './challenges.ts';
+import type { Outfit } from './sister.ts';
 
 export interface Mode {
   readonly ocupada: boolean;
@@ -18,6 +19,10 @@ export interface Mode {
   readonly rumb?: number;
   /** up in the air or over a table: nothing stands in the way of the camera */
   readonly volant?: boolean;
+  /** what they wear while it is on */
+  readonly roba?: Outfit;
+  /** puts its own light after the one of the sky */
+  cel?(): void;
   action(): Action | null;
   /** reads the controls; true while it is on */
   control(): boolean;

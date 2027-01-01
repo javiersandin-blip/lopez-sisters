@@ -54,6 +54,9 @@ import { Minigolf } from './minigolf.ts';
 import { Taula, TAULA } from './taules.ts';
 import { dibuixa, LAMINES } from './lamina.ts';
 import { Taules } from '../ui/taules.ts';
+import { Caramels } from './caramels.ts';
+import { VistaCaramels } from './caramelsview.ts';
+import { Busseig } from './busseig.ts';
 import type { Mode } from './modes.ts';
 import type { Canco } from '../audio/musica.ts';
 import type { Icona } from '../ui/icones.ts';
@@ -237,6 +240,7 @@ export class Game {
       this.movers[s].onEvent = (e, p, solid) => this.onMove(s, e, p, solid);
     }
 
+    this.dolcos = new VistaCaramels(this, new Caramels(this.layout.dolcos));
     this.coins = this.layout.coins.map((p) => ({ p, got: false, t: 0 }));
     const coin = this.assets.get('llumeta').toy;
     this.coinMesh = new THREE.InstancedMesh(coin, this.view.toyMany, this.coins.length);
@@ -792,7 +796,7 @@ export class Game {
       case 'escala': return new Escala(this, g);
       case 'hort': return new Hort(this, g);
       case 'gallines': return new Gallines(this, g);
-      case 'busseig': throw new Error(g.id);
+      case 'busseig': return new Busseig(this, g);
       default: return makeChallenge(this, g);
     }
   }
@@ -954,6 +958,14 @@ export class Game {
       if (sound) this.audio.play('terra', p);
       if (p > 0.2) this.fx.burst(b.x, b.y + 0.05, b.z, { n: Math.round(4 + p * 10), color: dust, speed: 2.2, up: 0.9, size: 0.26, life: 0.5, flat: true });
       if (mine && p > 0.9) this.cam.shake(0.6);
+      if (mine && p > 0.25 && this.dolcos.r.que === 'geganta') {
+        // a giant makes the ground shake, and the trees around her
+        this.cam.shake(0.8);
+        if (sound) this.audio.play('xoc', 1);
+        this.pulse('#ffe7b0', b.x, b.y + 0.05, b.z);
+        this.entorn.sacseja(b.x, b.y, b.z, 5);
+        this.fx.burst(b.x, b.y + 0.05, b.z, { n: 26, color: dust, speed: 5, up: 1.4, size: 0.4, life: 0.7, flat: true });
+      }
     } else if (e === 'bounce') {
       v.bump(1);
       if (sound) this.audio.play('bolet');
@@ -997,6 +1009,7 @@ export class Game {
   // ------------------------------------------------------------------ surprise blocks
   private readonly blocs: { s: Solid; que: Sorpresa; full: boolean; k: number }[];
   private superT = 0;
+  readonly dolcos: VistaCaramels;
   private hitBloc(s: Solid, sound: boolean) {
     const q = this.blocs.find((x) => x.s === s);
     if (!q || q.k > 0) return;
@@ -1039,7 +1052,6 @@ export class Game {
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     if (this.superT > 0) {
       this.superT -= dt;
-      this.me.boost = this.superT > 0 ? 1.4 : 1;
       if (this.me.speed > 3 && Math.random() < dt * 30) this.fx.burst(b.x, b.y + 0.15, b.z, { n: 1, color: ['#ffd83d', '#ff7fb2', '#49c3dc'], kind: 1, size: 0.24, speed: 0.5, up: 0.8, life: 0.6 });
     }
   }
@@ -1372,6 +1384,8 @@ export class Game {
     const m = this.me;
     const b = m.body;
     if (this.playing) {
+      this.dolcos.step(dt, !this.ocupada && !this.race && !this.muntades && !this.cine);
+      if (!this.ocupada && !this.muntades) this.me.boost = Math.max(this.superT > 0 ? 1.4 : 1, this.dolcos.v);
       this.updateCoins(dt);
       this.act = null;
       this.pushing = false;
@@ -1428,6 +1442,7 @@ export class Game {
     this.sorpreses.update(dt, t);
     this.classic.update(dt, t);
     this.updateBlocs(dt, t);
+    this.dolcos.present(dt, t);
     this.cool -= dt;
 
     if (this.cine > 0) {
@@ -1457,7 +1472,7 @@ export class Game {
       const top = g.water ? 0.03 : g.y;
       bl.position.set(q.x, top + 0.025, q.z);
       const k = clamp(1 - h / 16);
-      bl.scale.setScalar((0.34 + 0.12 * (1 - k)) * (this.muntades ? 1.9 : 1));
+      bl.scale.setScalar((0.34 + 0.12 * (1 - k)) * (this.muntades ? 1.9 : v.mida));
       (bl.material as THREE.ShaderMaterial).uniforms.uA!.value = h < 0.15 ? 0.22 : 0.5 * k;
     }
     const hk = m.hook;
@@ -1512,7 +1527,7 @@ export class Game {
         const fk = damp(ara?.mira ? 9 : 4, dt);
         this.focus.x += ((puzzle ? (puzzle.centre.x - b.x) * mix : ara?.mira ? ara.mira.x - b.x : 0) - this.focus.x) * fk;
         this.focus.z += ((puzzle ? (puzzle.centre.z - b.z) * mix : ara?.mira ? ara.mira.z - b.z : 0) - this.focus.z) * fk;
-        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.muntades ? 7.4 : this.active === 'mar' ? 5.3 : 6.1) - c.dist) * damp(2.5, dt);
+        c.dist += ((puzzle ? 11.5 : casa ? 7.6 : ara ? ara.dist : this.karts.driving ? 7 : this.race || this.muntades ? 7.4 : (this.active === 'mar' ? 5.3 : 6.1) * (0.35 + 0.65 * this.dolcos.talla)) - c.dist) * damp(2.5, dt);
         if (this.look > 0) {
           this.look -= dt;
           c.pitch += (0.82 - c.pitch) * damp(3.5, dt);
@@ -1522,7 +1537,7 @@ export class Game {
       e.x = b.x + this.focus.x;
       e.y = ara?.mira?.y ?? b.y;
       e.z = b.z + this.focus.z;
-      e.h = ara?.mira?.y === undefined ? b.h : 0;
+      e.h = ara?.mira?.y === undefined ? b.h * this.dolcos.talla : 0;
       e.grounded = b.grounded;
       e.speed = this.cine ? 0 : m.speed;
       e.yaw = m.yaw;
@@ -1544,6 +1559,7 @@ export class Game {
     const h = hora(this.time + this.avanc, this.playing ? this.save.data.set.llum : 'dia');
     this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p, h);
     this.scene.environmentIntensity = this.sky.entorn;
+    if (this.playing) this.mode?.cel?.();
     this.view.update(t, dt, p, this.quality.grassDist, this.playing ? b.x : 0, this.playing ? b.z : 6);
     this.view.nits.update(shared.uNit.value, this.dins < 0 && (this.zone === 'garrotxa' || this.zone === 'placa' || this.zone === 'bigues' || (this.zone === 'pirineu' && b.y < 20)), b.x, b.y, b.z, dt);
     this.audio.nit = shared.uNit.value > 0.6 && this.dins < 0;
@@ -1679,7 +1695,7 @@ export class Game {
   }
   private updateCoins(dt: number) {
     const b = this.me.body;
-    const mag = this.active === 'mar' ? 2.7 : 1.3;
+    const mag = Math.max(this.active === 'mar' ? 2.7 : 1.3, this.dolcos.imant);
     const cy = b.y + b.h * 0.5;
     this.coinN = 0;
     this.coins.forEach((c, i) => {
@@ -1839,6 +1855,7 @@ export class Game {
   private roba(): Outfit {
     const b = this.me.body;
     const p = this.bassa;
+    if (this.mode?.roba) return this.mode.roba;
     if (this.mar.ocupada) return 'b';
     // in the pool, and until she walks away from it
     if (!this.ocupada && hyp(b.x - p.x, b.z - p.z) < 16 && (this.moll || (this.outfit.mar === 'b' && Math.abs(b.x - p.x) < p.hw + 2.5 && Math.abs(b.z - p.z) < p.hd + 2.5))) return 'b';
@@ -1848,6 +1865,8 @@ export class Game {
     return this.zone === 'platja' || this.lloc === 'Casa a l’Ametlla' ? 'e' : 'a';
   }
   private robaT = 0;
+  /** At once, without waiting to see whether she stays. */
+  canviaRoba() { this.wear(this.roba()); }
   private wear(o: Outfit) {
     this.robaT = 0;
     for (const s of ['mar', 'mir'] as const)

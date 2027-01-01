@@ -106,6 +106,8 @@ export class UI {
         </div>
         <div class="guia" hidden></div>
         <div class="crono" hidden></div>
+        <div class="poder" hidden>${ic('caramel')}<span></span><b></b></div>
+        <div class="aire" role="meter" aria-label="Aire de l’ampolla" aria-valuemin="0" aria-valuemax="100" hidden>${ic('bombolla')}<b></b></div>
         <svg class="mapa" hidden aria-hidden="true"></svg>
         <div class="dalt">
           <button class="rodo" id="bMapa" aria-label="Mapa del món">${ic('mapa')}</button>
@@ -305,6 +307,34 @@ export class UI {
     this.timer(0);
     this.timerEl.children[0]!.textContent = b;
     this.timerEl.children[1]!.textContent = small;
+  }
+  private poderNom = '';
+  /** The power of a sweet and what is left of it, from 1 to 0. */
+  poder(nom: string | null, color = '', k = 0) {
+    const el = this.root.querySelector('.poder') as HTMLElement;
+    if (nom !== this.poderNom) {
+      this.poderNom = nom ?? '';
+      el.hidden = nom === null;
+      el.querySelector('span')!.textContent = nom;
+      el.style.setProperty('--c', color);
+    }
+    if (nom) {
+      el.style.setProperty('--k', `${Math.round(k * 100)}%`);
+      el.classList.toggle('poc', k < 0.2);
+    }
+  }
+  private aireK = -1;
+  /** Air of the diving bottle, from 0 to 1. */
+  ampolla(k: number | null, respira = false) {
+    const el = this.root.querySelector('.aire') as HTMLElement;
+    el.hidden = k === null;
+    if (k === null) return;
+    const v = Math.round(k * 50) * 2;
+    el.classList.toggle('poc', k < 0.25 || respira);
+    if (v === this.aireK) return;
+    this.aireK = v;
+    el.style.setProperty('--k', `${v}%`);
+    el.setAttribute('aria-valuenow', String(v));
   }
   /** Buttons change with the kart: drift instead of jump, get off instead of swapping. */
   drive(k: '' | 'lliure' | 'cursa' | 'golf', icona: Icona = 'golf', diu = 'Mantén premut per donar força') {
@@ -684,7 +714,7 @@ export class UI {
       `<div class="full" style="--k:${m.ratio.toFixed(4)}"><div class="mon-dibuix"><img src="${m.img}" alt="">
         <svg class="fils" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${m.marques.map((s) => `<line x1="${s.px}" y1="${s.py}" x2="${s.x}" y2="${s.y}"/>`).join('')}</svg>
         ${m.marques.map((s) => `<i class="punt" style="left:${s.px}%;top:${s.py}%"></i>`).join('')}
-        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b><small class="${s.fetes[0] === s.fetes[1] ? 'totes' : ''}" aria-label="${s.fetes[0]} de ${s.fetes[1]} estrelles">${ic('estrella')}${s.fetes[0]}/${s.fetes[1]}</small></button>`).join('')}
+        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''} ${s.x > 80 && s.nom.length > 8 ? 'vora' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b><small class="${s.fetes[0] === s.fetes[1] ? 'totes' : ''}" aria-label="${s.fetes[0]} de ${s.fetes[1]} estrelles">${ic('estrella')}${s.fetes[0]}/${s.fetes[1]}</small></button>`).join('')}
         <span class="jo" style="${pos(m.jo)}"><img src="${this.pics[m.jo.sis] ?? ''}" alt="Ets aquí"></span></div>
         <aside><header><h2>On anem?</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
         <p>Toca un lloc del mapa o tria un joc.</p>

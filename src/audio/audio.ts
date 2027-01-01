@@ -11,6 +11,9 @@ const WET: Record<Zone, number> = { placa: 0.35, platja: 0.18, pirineu: 0.95, il
 export class Audio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  /** under the water everything sounds dull */
+  private filtre!: BiquadFilterNode;
+  private enfonsat = false;
   private sfx!: GainNode;
   private music!: GainNode;
   private amb!: GainNode;
@@ -46,7 +49,10 @@ export class Audio {
     this.master = c.createGain();
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
-    this.master.connect(comp).connect(c.destination);
+    this.filtre = c.createBiquadFilter();
+    this.filtre.type = 'lowpass';
+    this.filtre.frequency.value = this.enfonsat ? 900 : 20000;
+    this.master.connect(this.filtre).connect(comp).connect(c.destination);
     const bus = (v: number) => {
       const g = c.createGain();
       g.gain.value = v;
@@ -90,6 +96,10 @@ export class Audio {
   setVolume(v: number) {
     this.volume = v;
     if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+  sota(on: boolean) {
+    this.enfonsat = on;
+    if (this.ctx) this.filtre.frequency.setTargetAtTime(on ? 900 : 20000, this.ctx.currentTime, 0.12);
   }
   setMusic(on: boolean) {
     this.musicOn = on;
@@ -333,6 +343,9 @@ export class Audio {
       case 'pasFusta': this.tone(210 + Math.random() * 50, t, 0.05, 0.08, 'triangle', o, 120); break;
       case 'pasSorra': this.hiss(t, 0.09, 0.05, 2600, 1100, 0.6); break;
       case 'bombolla': this.tone(420, t, 0.3, 0.14, 'sine', o, 760); this.tone(640, t + 0.06, 0.25, 0.08, 'sine', o, 980); break;
+      case 'glopada': for (let i = 0; i < 4; i++) this.tone(300 + Math.random() * 260, t + i * 0.07 + Math.random() * 0.03, 0.09, 0.035, 'sine', o, 620 + Math.random() * 300); break;
+      case 'foto': this.hiss(t, 0.03, 0.2, 3200, 2400, 2); this.hiss(t + 0.09, 0.05, 0.16, 2200, 1500, 2); break;
+      case 'caramel': seq([72, 76, 79, 84, 91], 0.055, 'marimba', 0.42); this.tone(520, t + 0.1, 0.4, 0.12, 'sine', o, 1560); break;
       case 'plana': this.hiss(t, 0.35, 0.12, 500, 1700, 0.7); break;
       case 'esquitx': this.hiss(t, 0.35, 0.3, 1300, 380, 0.6); this.tone(500, t, 0.18, 0.08, 'sine', o, 160); break;
       case 'bolet': this.tone(170, t, 0.35, 0.35, 'sine', o, 760); this.tone(340, t, 0.3, 0.1, 'triangle', o, 1200); break;
@@ -389,6 +402,6 @@ export class Audio {
   }
 }
 export type Sfx =
-  | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
+  | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'glopada' | 'caramel' | 'foto' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
   | 'timbre' | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
   | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee' | 'coc';

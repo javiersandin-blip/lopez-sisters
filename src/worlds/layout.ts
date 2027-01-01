@@ -10,7 +10,9 @@ import { PISTES, Road, type PistaDef } from './roads.ts';
 import type { Estil } from '../entities/esqui.ts';
 import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import type { Regata } from '../entities/aigua.ts';
+import type { Dolc } from '../entities/caramels.ts';
 import type { Prova } from '../entities/fons.ts';
+import { dolcos } from './dolcos.ts';
 import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
@@ -118,6 +120,8 @@ export interface Layout {
   props: Prop[];
   motions: Motion[];
   coins: Point[];
+  /** sweets that give a power */
+  dolcos: Dolc[];
   goals: Goal[];
   friends: Friend[];
   stops: Stop[];
@@ -161,7 +165,7 @@ export interface Layout {
 const P = (x: number, y: number, z: number): Point => ({ x, y, z });
 
 export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
-  const L: Layout = { blocks: [], props: [], motions: [], coins: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscines: [], clar: [], papis: [], tiets: [], avis: [], quadres: [], bicis: [], cables: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
+  const L: Layout = { blocks: [], props: [], motions: [], coins: [], dolcos: [], goals: [], friends: [], stops: [], cases: [], gelats: P(0, 0, 0), piscines: [], clar: [], papis: [], tiets: [], avis: [], quadres: [], bicis: [], cables: [], telecadira: { a: P(0, 0, 0), b: P(0, 0, 0), pilones: [] }, amarres: [], hooks: [], bouncers: [], vents: [], coses: [], fira: { roda: P(0, 0, 0), carrusel: P(0, 0, 0), globus: P(0, 0, 0) }, blocs: [], roads: [], karts: [], spawn: P(0, 4, 8.5) };
   const H = (x: number, z: number) => terrain.heightAt(x, z);
 
   // ---------- helpers
@@ -346,6 +350,15 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
       punts: [[-13, 98], [-26, 103], [-40, 99], [-48, 108], [-40, 119], [-25, 125], [-10, 129], [4, 124], [1, 112], [-14, 111], [-27, 113], [-16, 104], [-4, 102]].map(([x, z]) => ({ x: x!, z: z! })), or: 26, plata: 38, route: [P(0, 1.05, 56), P(0, 1.05, 80), P(-2.4, 1.05, 89.8)] },
     { id: 'castellSorra', kind: 'torres', n: 6, nom: 'El castell de sorra', zone: 'platja', who: 'tots', pista: 'Omple la galleda i fes sis torres', at: riba(8.4, 49.8), aigua: riba(8.4, 55.2), route: [] },
   );
+  // the diving school: the bay itself is far away, see fons.ts
+  L.goals.push(
+    { id: 'perles', kind: 'busseig', que: 'perles', nom: 'Les perles del fons', zone: 'platja', who: 'mar', pista: 'Posa’t les ulleres i les aletes i busca les cloïsses', at: riba(27, 53), or: 0, plata: 0, route: [] },
+    { id: 'fotosub', kind: 'busseig', que: 'fotos', nom: 'Fotos sota l’aigua', zone: 'platja', who: 'tots', pista: 'Busseja i fes una foto de cada animal', at: riba(30, 53), or: 0, plata: 0, route: [] },
+    { id: 'peixDaurat', kind: 'busseig', que: 'corrent', nom: 'Darrere el peix daurat', zone: 'platja', who: 'mir', pista: 'Busseja pels cercles de bombolles, darrere el peix daurat', at: riba(33, 53), or: 40, plata: 60, route: [] },
+  );
+  prop('sub_penjador', 30, 49.6, 0, 1, H(30, 49.6));
+  w.add(makeSolid({ x: 30, z: 49.6, y0: H(30, 49.6) - 0.2, y1: H(30, 49.6) + 1.72, hw: 1.5, hd: 0.42, surf: 'fusta', thin: true }));
+  L.clar.push({ x: 30, z: 51, r: 5 });
   L.clar.push({ x: 8.4, z: 49.8, r: 4 });
   // lighthouse
   const fx = -62;
@@ -894,6 +907,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   scatter(L, terrain, w, prop, post);
   boscPonent(L, terrain, w, prop, post);
   boscGirona(L, terrain, w, prop, post);
+  L.dolcos = dolcos(L, w);
   return L;
 }
 

@@ -74,6 +74,8 @@ export class SisterView {
   /** on a bicycle: turn of the pedals */
   pedal: number | null = null;
   cheer = false;
+  /** giant or tiny for a while */
+  mida = 1;
   private seat: { y: number; z: number; genet: boolean } | null = null;
   /** Rides on something: she becomes part of it until stand(). */
   sit(on: THREE.Object3D, y: number, z: number, genet = false) {
@@ -85,6 +87,21 @@ export class SisterView {
   }
   /** On skis: leaning, knees bent, the poles in her hands. */
   esqui: { pitch: number; lean: number; air: boolean; gir: number; v: number } | null = null;
+  /** Diving: how flat she swims, how she leans into the turns, and how fast. The body turns around its middle. */
+  bus: { pitch: number; lean: number; v: number } | null = null;
+  private fins: THREE.Object3D[] = [];
+  /** A fin on each foot, or none. */
+  aletes(make: (() => THREE.Object3D) | null) {
+    for (const o of this.fins) o.removeFromParent();
+    this.fins = make ? (['shinL', 'shinR'] as const).map((j) => {
+      const o = make();
+      o.position.set(0, this.sis === 'mar' ? -0.15 : -0.25, 0.02);
+      o.rotation.x = 0.9;
+      o.scale.setScalar(this.sis === 'mar' ? 1 : 1.25);
+      this.n[j].add(o);
+      return o;
+    }) : [];
+  }
   /** Standing on a board with a paddle: the stroke, and the side from -1 to 1. */
   rem: { fase: number; costat: number } | null = null;
   /** Hanging from a bar with both hands. */
@@ -320,6 +337,13 @@ export class SisterView {
     const { k, o } = this.roba.esquena;
     if (!o) return;
     const mar = this.sis === 'mar';
+    if (k === 'sub_ampolla') {
+      // outside the jacket
+      o.position.set(0, mar ? 0.12 : 0.17, mar ? -0.085 : -0.075);
+      o.rotation.x = 0;
+      o.scale.setScalar(mar ? 0.85 : 1.1);
+      return;
+    }
     const motxilla = this.worn === 'a' || this.worn === 'm';
     // with her hair down the wings go lower and lean back
     const baix = (mar ? this.worn === 'a' : !motxilla) && k !== 'capa';
@@ -425,6 +449,11 @@ export class SisterView {
     } else if (this.esqui) {
       root.position.set(b.x, b.y, b.z);
       root.rotation.set(this.esqui.pitch, m.yaw + this.esqui.gir * Math.PI * 2, this.esqui.lean, 'YXZ');
+    } else if (this.bus) {
+      const [a, h] = [this.bus.pitch, b.h / 2];
+      const k = Math.sin(a) * h;
+      root.position.set(b.x - Math.sin(m.yaw) * k, b.y + h * (1 - Math.cos(a)) + Math.sin(t * 1.7) * 0.05, b.z - Math.cos(m.yaw) * k);
+      root.rotation.set(a, m.yaw, this.bus.lean, 'YXZ');
     } else {
       root.position.set(b.x, b.y, b.z);
       root.rotation.set(0, m.yaw, this.inclina, 'YXZ');
@@ -555,6 +584,25 @@ export class SisterView {
       p.shinL[0] = p.shinR[0] = 1.7;
       p.torso[0] = 0.3;
       rate = 30;
+    } else if (this.bus) {
+      // the legs beat from the hips, slowly; the arms help when she is not in a hurry
+      const k = Math.min(1, this.bus.v / 4);
+      const q = t * (3.2 + 4.2 * k);
+      const f = Math.sin(q) * (0.28 + 0.22 * k);
+      p.legL[0] = f - 0.08;
+      p.legR[0] = -f - 0.08;
+      p.shinL[0] = 0.28 + Math.cos(q) * 0.24;
+      p.shinR[0] = 0.28 - Math.cos(q) * 0.24;
+      p.torso[2] = Math.sin(q) * 0.05;
+      p.head[0] = -this.bus.pitch * 0.62;
+      const br = Math.sin(t * 1.9);
+      set(p.armL, 0.35 * k - 0.5 * (1 - k) + br * 0.3 * (1 - k), 0, 0.32 + (0.55 + br * 0.3) * (1 - k));
+      set(p.armR, 0.35 * k - 0.5 * (1 - k) + br * 0.3 * (1 - k), 0, -0.32 - (0.55 + br * 0.3) * (1 - k));
+      p.foreL[0] = p.foreR[0] = -0.35 * (1 - k);
+      if (this.cheer) {
+        set(p.armL, -2.6 + br * 0.3, 0, 0.35);
+        set(p.armR, -2.6 - br * 0.3, 0, -0.35);
+      }
     } else if (b.swimming) {
       const k = 0.35 + sp * 0.65;
       p.hips[0] = 0.25 + 0.75 * sp;
@@ -749,7 +797,7 @@ export class SisterView {
       rate = 34;
     }
     for (let i = 0; i < 2; i++) this.pend[i]! += (this.pendent[i]! - this.pend[i]!) * damp(8, dt);
-    const lliure = !this.seat && !this.esqui && !this.rem && !this.golf && !this.penja && !b.swimming && !m.pounding;
+    const lliure = !this.seat && !this.esqui && !this.rem && !this.golf && !this.penja && !this.bus && !b.swimming && !m.pounding;
     if (lliure && b.grounded && this.cos.ajup > 0.02) {
       // the knees take the landing
       const q = this.cos.ajup;
@@ -812,7 +860,7 @@ export class SisterView {
     // squash and stretch spring
     this.squashV += (-this.squash * 260 - this.squashV * 17) * dt;
     this.squash = Math.max(-0.28, Math.min(0.22, this.squash + this.squashV * dt * 0.35));
-    this.body.scale.set(1 - this.squash * 0.5, 1 + this.squash, 1 - this.squash * 0.5);
+    this.body.scale.set((1 - this.squash * 0.5) * this.mida, (1 + this.squash) * this.mida, (1 - this.squash * 0.5) * this.mida);
 
     // hair follows with a lag
     const cy = Math.cos(m.yaw);
@@ -841,7 +889,7 @@ export class SisterView {
       const g = this.glide;
       this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
       // with the adventure outfit or the woolly hat, the straw one only comes out of the backpack to glide
-      this.hat.scale.setScalar(this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
+      this.hat.scale.setScalar(this.bus || this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
     }
     this.gorra?.scale.setScalar(this.roba.cap.o ? 0.001 : 1);

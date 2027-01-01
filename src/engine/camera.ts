@@ -35,6 +35,9 @@ export class FollowCamera {
   /** inside a house without its front: always seen from there (+z), never through a wall */
   casa: { x: number; hw: number } | null = null;
 
+  /** lowest and highest place for the camera: over the sea, or between the bottom and the surface */
+  minim = 0.35;
+  maxim = Infinity;
   /** 0..1 widens the lens a little with the speed of a kart */
   rush = 0;
   fov = 52;
@@ -142,7 +145,7 @@ export class FollowCamera {
       c.fov = fov;
       c.updateProjectionMatrix();
     }
-    c.position.set(L.x + dx * this.cur + Math.sin(t * 61) * sh, Math.max(0.35, L.y + rise + dy * this.cur + Math.sin(t * 73) * sh), L.z + dz * this.cur);
+    c.position.set(L.x + dx * this.cur + Math.sin(t * 61) * sh, Math.max(this.minim, Math.min(this.maxim, L.y + rise + dy * this.cur + Math.sin(t * 73) * sh)), L.z + dz * this.cur);
     c.lookAt(L);
   }
 }
