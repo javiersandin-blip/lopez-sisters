@@ -21,7 +21,7 @@ export const LLOCS: Record<string, Lloc> = {
   garrotxa: { geo: [2.53, 42.15], pin: [68, 27.5] },
   girona: { geo: [2.82, 41.98], pin: [83, 30] },
   platja: { geo: [3.08, 41.86], pin: [88.5, 45] },
-  kartPlatja: { geo: [3.12, 41.84], pin: [84, 59], inventat: true },
+  kartPlatja: { geo: [3.12, 41.84], pin: [88, 65.5], inventat: true },
   placa: { geo: [1.83, 41.73], pin: [32, 41], inventat: true },
   bigues: { geo: [2.22, 41.68], pin: [49, 41] },
   ametlla: { geo: [2.26, 41.67], pin: [69, 56] },
@@ -68,10 +68,9 @@ export function situa(p: P, stops: readonly (P & { id: string })[]) {
   for (const s of stops) {
     const g = LLOCS[s.id];
     if (!g) continue;
-    const q = aPunt(g.geo);
     const w = 1 / (1 + hyp(p.x - s.x, p.z - s.z)) ** 5;
-    sx += q.x * w;
-    sy += q.y * w;
+    sx += g.pin[0] * w;
+    sy += g.pin[1] * w;
     sw += w;
   }
   return sw ? { x: clamp(sx / sw, 2, 98), y: clamp(sy / sw, 2, 98) } : aPunt([2, 41.8]);

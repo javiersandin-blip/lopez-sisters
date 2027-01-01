@@ -59,7 +59,7 @@ export const PADS_G: Pad[] = [
   { x: -268, z: -34, r: 12, y: CARRER, b: 6 },
   { x: -256, z: -24, r: 8, y: CARRER, b: 5 },
   // the stairs climb over this slope, and the platform of the cathedral
-  ...Array.from({ length: 6 }, (_, i) => ({ x: -256, z: -31.5 - i * 2.5, r: 4.6, y: 3.5 + i * 0.9, b: 2.4 })),
+  ...Array.from({ length: 6 }, (_, i) => ({ x: -256, z: -31.5 - i * 2.5, r: 4.6, y: 2.6 + i * 0.9, b: 2.4 })),
   { x: CATEDRAL.x, z: -54, r: 10.5, y: CATEDRAL.y, b: 2.4 },
   { x: MASIA.x + 6, z: 60, r: 18, y: MASIA.y, b: 8 },
   { x: MASIA.x - 9, z: MASIA.z - 4, r: 7, y: MASIA.y, b: 5 },

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PhysicsWorld } from '../src/engine/physics.ts';
 import { alRepte, arribada } from '../src/worlds/arribada.ts';
-import { aPunt, CATALUNYA, llocDe, LLOCS, situa } from '../src/ui/catalunya.ts';
+import { CATALUNYA, llocDe, LLOCS, situa } from '../src/ui/catalunya.ts';
 import { buildLayout } from '../src/worlds/layout.ts';
 import { Terrain, zoneAt } from '../src/worlds/terrain.ts';
 
@@ -36,7 +36,7 @@ test('mapa de Catalunya: cada lloc hi és, al seu costat de la costa i sense tap
 });
 test('mapa: qui és a un lloc surt al seu poble, i cada joc és de la seva zona', () => {
   for (const s of L.stops) {
-    const [p, q] = [situa(s, L.stops), aPunt(LLOCS[s.id]!.geo)];
+    const [p, q] = [situa(s, L.stops), { x: LLOCS[s.id]!.pin[0], y: LLOCS[s.id]!.pin[1] }];
     assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 0.5, s.id);
   }
   const llocs = L.stops.map((s) => ({ ...s, zone: zoneAt(s.x, s.z) }));

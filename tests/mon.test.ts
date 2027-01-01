@@ -129,6 +129,11 @@ test('identificadors unics i repartiment', () => {
   assert.equal(new Set(L.goals.map((g) => g.id)).size, L.goals.length);
   const n = (w: string) => L.goals.filter((g) => g.who === w).length;
   console.log(`   ${L.goals.length} estrelles: Martina ${n('mar')}, Mireia ${n('mir')}, totes dues ${n('tots')}; ${L.coins.length} llumetes; ${L.friends.length} amics`);
-  assert.equal(L.goals.length, 75);
+  assert.equal(L.goals.length, 78);
   assert.equal(L.friends.length, 11);
+});
+test('l’escala de la catedral: el terreny no tapa cap graó', () => {
+  const g = L.goals.find((q) => q.id === 'escala')!;
+  assert.ok(g.kind === 'escala');
+  for (const s of g.steps) for (const d of [-4.2, -2, 0, 2, 4.2]) assert.ok(terrain.heightAt(s.x + d, s.z) < s.y1 - 0.05, `graó a ${s.z.toFixed(1)}`);
 });
