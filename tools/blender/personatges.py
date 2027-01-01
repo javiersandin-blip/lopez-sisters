@@ -108,7 +108,7 @@ def face(sis, R, parent, brow, eye, tint=None):
     m.poly(teeth, .0195, hexc('#FFFDF8', .2), bevel=.002)
     m.v = [Vector((v.x, v.y + (v.x / W) ** 2 * W * .32, v.z)) for v in m.v]
     fix(m)
-    mn = empty(f'{sis}_mouth', parent, p + n * (.010 if sis in ('pap', 'tio') else .001))
+    mn = empty(f'{sis}_mouth', parent, p + n * (.010 if sis in ('pap', 'tio', 'avi') else .001))
     turn(to_object(m, f'{sis}_mouth__c', mn), n.to_track_quat('-Y', 'Z').to_matrix())
 
 
@@ -879,9 +879,9 @@ def build(sis):
 
 
 reset()
-# ONLY=papis, ONLY=tiets or ONLY=nenes builds just that couple, to look at them while they are being modelled
-SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets', 'nenes') else None
-import papis, tiets
+# ONLY=papis, ONLY=tiets, ONLY=avis or ONLY=nenes builds just that couple, to look at them while they are being modelled
+SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets', 'avis', 'nenes') else None
+import papis, tiets, avis
 if SOLS in (None, 'nenes'):
     a = build('mar')
     b = build('mir')
@@ -891,6 +891,9 @@ if SOLS in (None, 'papis'):
 if SOLS in (None, 'tiets'):
     tiets.build('tio')
     tiets.build('tia')
+if SOLS in (None, 'avis'):
+    avis.build('avi')
+    avis.build('iai')
 export(OUT)
 tri = {}
 for ob in bpy.data.objects:
@@ -903,9 +906,11 @@ if SHOT:
         papis.shots(SHOT, 'papis', {'pap': -.32, 'mam': .30})
     if SOLS in (None, 'tiets'):
         papis.shots(SHOT, 'tiets', {'tio': -.32, 'tia': .30})
+    if SOLS in (None, 'avis'):
+        papis.shots(SHOT, 'avis', {'avi': -.32, 'iai': .30})
 if SHOT and SOLS in (None, 'nenes'):
     for ob in bpy.data.objects:  # the grown-ups stand on the same spot
-        if ob.type == 'MESH' and ob.name[:3] in ('pap', 'mam', 'tio', 'tia'):
+        if ob.type == 'MESH' and ob.name[:3] in ('pap', 'mam', 'tio', 'tia', 'avi', 'iai'):
             ob.hide_render = True
             ob.name = ob.name.replace('__', '_')
     a.location.x = -.34

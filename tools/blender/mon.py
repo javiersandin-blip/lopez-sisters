@@ -15,6 +15,11 @@ FAR = {}
 ONLY = [n for n in os.environ.get('ONLY', '').split(',') if n]
 # GLB=terres builds the other file: la Garrotxa and Barcelona (terres.py)
 TERRES = os.environ.get('GLB') == 'terres'
+# GLB=girona: Girona, the house of the grandparents and the bottom of the sea (girona.py)
+GIRONA = os.environ.get('GLB') == 'girona'
+if GIRONA:
+    import girona
+    ONLY = ONLY or list(girona.NAMES)
 if TERRES:
     import terres, parc
     ONLY = ONLY or list(terres.NAMES) + list(parc.NAMES) + ['golden']
@@ -1254,11 +1259,16 @@ if TERRES:
         A.update(sencer if 'goldensencer' in ONLY else peces)
 
 
+if GIRONA:
+    girona.models(asset)
+
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
        'flor': .16, 'cabana': .2, 'cabana_tapa': .2, 'casa': .16, 'piscina': .3, 'ametller': .22, 'bardissa': .3, 'poble': .14, 'torre': .3, 'quadra': .25, 'salt': .3, 'furgoneta': .08, 'far': .2, 'castell': .15, 'parasol': .25, 'barca': .4, 'llanxa': .4, 'globus': .3}
 if TERRES:
     LOD = {**terres.LOD, **parc.LOD}
+if GIRONA:
+    LOD = girona.LOD
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):
