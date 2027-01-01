@@ -222,3 +222,16 @@ Surten de mirar com treballen altres jocs. No n'hi ha cap de feta.
 | Proves automàtiques | 291, totes passen |
 
 Les mesures són d'aquest ordinador, no d'un iPad.
+
+## Girona, els avis, el fons del mar i els caramels (gener de 2027)
+
+- **Fitxes de colors:** revisada tota la dinàmica de la partida i corregida. Les regles tenen proves pròpies.
+- **Dues zones més:** Girona i Bigues i Riells, amb la casa dels avis, l'hort, les gallines, el telescopi i el quadre.
+- **Música amb les mans i els peus:** un piano de cua amb set cançons, una taula de ritmes i les escales de la catedral.
+- **Busseig:** una badia apart, amb fons, superfície vista des de sota, llum de les onades, bancs de peixos i un vaixell enfonsat. Tres jocs: perles, fotos i el peix daurat.
+- **Caramels:** cinc poders d'uns segons, a totes les zones i sempre en llocs on s'arriba a peu. S'acaben en pujar a un kart, en començar una cursa o en entrar en un joc, perquè no alterin cap rècord.
+- **Mapa:** té la forma de Catalunya i cada lloc hi surt a prop d'on és. El món per on es camina manté la seva distribució.
+- **Moviments i superfícies:** inclinació en girar i en frenar, relliscada, pes en aterrar, herba que s'ajup, arbres que es poden sacsejar i textures de fusta, pedra, sorra i herba.
+- **Cases:** la dels avis i la de l'Ametlla, refetes a partir de com són.
+
+Queda per comprovar en un iPad de debò i amb Safari. La música i els efectes només s'han analitzat, no s'han pogut escoltar.
