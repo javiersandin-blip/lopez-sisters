@@ -1,7 +1,7 @@
 /** Table games: tiles and pairs, played by robots. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Joc, millor, NIVELL, ordena, tipus, type Fitxa } from '../src/entities/fitxes.ts';
+import { Joc, millor, NIVELL, ordena, perque, tipus, type Fitxa } from '../src/entities/fitxes.ts';
 import { DIBUIXOS, Memory, PARELLES } from '../src/entities/memory.ts';
 import { ACUDITS } from '../src/ui/acudits.ts';
 
@@ -27,6 +27,7 @@ for (const sis of ['mar', 'mir'] as const)
     let guanyades = 0;
     let torns = 0;
     let llarga = 0;
+    let buits = 0;
     const N = 200;
     for (let k = 1; k <= N; k++) {
       const j = new Joc(sis, rnd(k * 7919));
@@ -39,10 +40,14 @@ for (const sis of ['mar', 'mir'] as const)
         if (j.torn) j.maquina();
         else {
           // she plays everything the help shows
-          const l = j.ajuda();
+          let l = j.ajuda();
+          if (!l.length) {
+            j.agafa();
+            if (j.agafada) l = j.ajuda();
+          }
           for (const m of l) assert.ok(j.posa(new Set(m.fitxes.map((x) => x.id)), m.a));
+          buits += Number(!l.length);
           if (l.length) assert.ok(j.fet());
-          else j.agafa();
         }
         assert.ok(j.bo);
         assert.equal(total(), tot);
@@ -53,7 +58,8 @@ for (const sis of ['mar', 'mir'] as const)
       torns += t / 2;
       llarga = Math.max(llarga, t / 2);
     }
-    console.log(`   ${sis}: guanya ${guanyades} de ${N}, ${(torns / N).toFixed(1)} torns de mitjana, ${llarga} com a molt`);
+    console.log(`   ${sis}: guanya ${guanyades} de ${N}, ${(torns / N).toFixed(1)} torns de mitjana, ${llarga} com a molt, ${Math.round((buits / torns) * 100)} % de torns sense jugar`);
+    assert.ok(buits / torns < 0.5);
     assert.ok(guanyades > N * 0.4 && llarga < 24 && torns / N < 16);
   });
 test('refer la taula: només la Mireia, i no es pot acabar amb res a mitges', () => {
@@ -76,6 +82,26 @@ test('refer la taula: només la Mireia, i no es pot acabar amb res a mitges', ()
   const p = new Joc('mar', rnd(5));
   obre(p);
   assert.ok(!p.posa(new Set([p.taula[0]![3]!.id]), -1));
+});
+test('un joc a mitges es pot anar fent, explica què falla i es pot tornar a la mà', () => {
+  const j = new Joc('mar', rnd(9));
+  (j.mans as Fitxa[][])[0] = f('a1 a2 a3 b2');
+  Object.assign(j, { abans: { taula: [], ma: [...j.mans[0]] } });
+  const [a1, a2, a3, b2] = j.mans[0] as [Fitxa, Fitxa, Fitxa, Fitxa];
+  const ids = (...l: Fitxa[]) => new Set(l.map((q) => q.id));
+  assert.ok(j.posa(ids(a1), -1) && !j.bo && !j.fet());
+  assert.equal(perque(j.taula[0]!, 3, 5), 'poques');
+  assert.ok(j.posa(ids(a2), 0) && j.posa(ids(b2), 0));
+  assert.equal(perque(j.taula[0]!, 3, 5), 'barreja');
+  assert.ok(j.torna(ids(b2)) && j.ma.includes(b2));
+  assert.ok(j.posa(ids(a3), 0) && j.bo && j.fet());
+  assert.deepEqual(['a1 a1 a2', 'a1 a2 a4', 'a4 b4 b4', 'a1 a2', 'a1 b3', 'a1 a2 a3'].map((s) => perque(f(s))), ['repetida', 'salt', 'repetida', 'poques', 'barreja', null]);
+});
+test('amb la taula es poden fer jocs que amb la mà sola no', () => {
+  const m = millor(f('b1 c1'), [f('a1 a2 a3 a4')], 4, 8, true);
+  assert.equal(m.length, 1);
+  assert.equal(m[0]!.fitxes.length, 3);
+  assert.equal(millor(f('b1 c1'), [f('a1 a2 a3 a4')], 4, 8).length, 0);
 });
 test('memory: cada nivell es pot acabar i les parelles hi són totes', () => {
   assert.ok(DIBUIXOS.length >= Math.max(...PARELLES.mir) && new Set(DIBUIXOS).size === DIBUIXOS.length);

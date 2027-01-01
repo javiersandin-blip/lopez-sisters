@@ -1,6 +1,6 @@
 /** Panels of the games corner: memory, tiles, jokes and seek-and-find. */
 import type { Sis } from '../entities/control.ts';
-import { Joc, type Fitxa } from '../entities/fitxes.ts';
+import { Joc, perque, type Fitxa } from '../entities/fitxes.ts';
 import { Memory, PARELLES } from '../entities/memory.ts';
 import { ACUDITS } from './acudits.ts';
 import { ICONES, type Icona } from './icones.ts';
@@ -111,109 +111,284 @@ export class Taules {
   }
 
   // ------------------------------------------------------------------ tiles
-  fitxes(c: TaulaCfg) {
+  /** Unfinished games: leaving the table by mistake does not lose them. */
+  private readonly amitges: { mar: Joc | null; mir: Joc | null } = { mar: null, mir: null };
+  private perNumero = false;
+
+  /**
+   * Tiles are dragged, or touched and then the place where they go. The panel is opened once and only what changes is painted,
+   * so that nothing blinks and the focus is not lost.
+   */
+  fitxes(c: TaulaCfg, nova = false) {
     const { ui } = this;
-    const j = new Joc(c.sis);
+    const j = (!nova && this.amitges[c.sis]) || new Joc(c.sis);
+    this.amitges[c.sis] = j;
     const rival = altra(c.sis);
     const tria = new Set<number>();
-    let noves = new Set<number>();
-    let pista = new Set<number>();
-    let diu = c.sis === 'mar' ? 'Tres del mateix color seguides, o tres números iguals.' : 'Fes files del mateix color o grups del mateix número. També pots refer la taula.';
-    const f = (q: Fitxa, on: boolean) => `<button class="fx c${q.c < 0 ? 'e' : q.c} ${tria.has(q.id) ? 'sel' : ''} ${noves.has(q.id) ? 'nova' : ''} ${pista.has(q.id) ? 'pista' : ''}" data-f="${q.id}" ${on ? '' : 'disabled'} aria-label="${q.c < 0 ? 'Estrella' : `${q.n} ${['vermell', 'blau', 'verd', 'lila'][q.c]}`}"><b>${q.c < 0 ? ic('estrella') : q.n}</b><i></i></button>`;
+    const noves = new Set<number>();
+    const pista = new Set<number>();
+    let diu = c.sis === 'mar' ? 'Arrossega fitxes a la taula: tres seguides del mateix color, o tres números iguals.' : 'Fes files del mateix color o grups del mateix número. També pots moure les de la taula.';
+    const PERQUE = {
+      poques: 'Bona! Encara en falten: n’hi ha d’haver tres o més.',
+      repetida: 'N’hi ha una de repetida.',
+      salt: 'Falta un número pel mig.',
+      barreja: 'Han de ser del mateix color i seguides, o el mateix número.',
+      massa: 'N’hi ha massa: cada color només hi pot ser un cop.',
+    } as const;
+    ui.open(`taula fitxes ${c.sis}`, `<div class="full gran">
+      <header><h2>Les fitxes de colors</h2><p class="rival"></p><p class="sac"></p><button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>
+      <div class="taulell cos"></div><p class="diu" role="status"></p><div class="peu"><div class="faristol" role="group" aria-label="Les teves fitxes"></div><div class="ordres"></div></div></div>`, () => this.tanca(c, null));
+    const full = this.els('.full')[0]!;
+    const [taulell, faristol, ordres] = ['.taulell', '.faristol', '.ordres'].map((q) => this.els(q)[0]!) as [HTMLElement, HTMLElement, HTMLElement];
+    const meu = () => j.torn === 0 && j.guanya === null;
+    const totes = () => [...j.mans[0], ...j.taula.flat()];
+    const sel = () => totes().filter((q) => tria.has(q.id));
+    const f = (q: Fitxa) => `<button class="fx c${q.c < 0 ? 'e' : q.c} ${tria.has(q.id) ? 'sel' : ''} ${noves.has(q.id) ? 'nova' : ''} ${pista.has(q.id) ? 'pista' : ''} ${j.taula.length && !j.mans[0].includes(q) && j.nova(q) && meu() ? 'meva' : ''}" data-f="${q.id}" ${meu() && j.mou(q) ? '' : 'disabled'} aria-pressed="${tria.has(q.id)}" aria-label="${q.c < 0 ? 'Estrella' : `${q.n} ${['vermell', 'blau', 'verd', 'lila'][q.c]}`}">${q.c < 0 ? ic('estrella') : `<b>${q.n}</b><i></i>`}</button>`;
     const pinta = () => {
-      const meu = j.torn === 0 && j.guanya === null;
-      const l = [...j.mans[0], ...j.taula.flat()].filter((q) => tria.has(q.id));
-      const pot = (k: number) => {
-        if (!meu || !l.length) return false;
-        const s = k < 0 ? [] : j.taula[k]!;
-        if (s.some((q) => tria.has(q.id))) return false;
-        return j.refer ? k >= 0 || l.length > 0 : !!j.val([...s, ...l]);
+      const on = meu();
+      const l = sel();
+      const focus = (document.activeElement as HTMLElement | null)?.dataset;
+      const clau = focus?.f ? `[data-f="${focus.f}"]` : focus?.p ? `[data-p="${focus.p}"]` : '';
+      const lloc = (k: number) => {
+        if (!on || !l.length || (k >= 0 && l.some((q) => j.taula[k]!.includes(q)))) return '';
+        return j.val([...(k < 0 ? [] : j.taula[k]!), ...l]) ? 'aqui' : 'potser';
       };
-      const be = (k: number) => !!j.val([...(k < 0 ? [] : j.taula[k]!), ...l]);
-      const ma = [...j.mans[0]].sort((a, b) => (a.c < 0 ? 9 : a.c) - (b.c < 0 ? 9 : b.c) || a.n - b.n);
-      const scroll = this.els('.taulell')[0]?.scrollTop ?? 0;
-      ui.open(`taula fitxes ${c.sis}`, `<div class="full gran">
-        <header><h2>Les fitxes de colors</h2><p class="rival ${j.torn && j.guanya === null ? 'juga' : ''}"><img src="${ui.pics[rival] ?? ''}" alt="">${NOM[rival]}: ${j.mans[1].length}</p><p class="sac">Bossa: ${j.sac.length}</p><button class="rodo" data-back aria-label="Surt del joc">${ic('tanca')}</button></header>
-        <div class="taulell cos">${j.taula.map((s, k) => `<div class="joc ${j.val(s) ? '' : 'mal'} ${pot(k) ? (be(k) ? 'aqui' : 'potser') : ''}" data-j="${k}">${s.map((q) => f(q, meu && j.refer)).join('')}${pot(k) ? `<button class="posa" data-p="${k}" aria-label="Posa-les aquí">${ic('mes')}</button>` : ''}</div>`).join('')}
-          ${pot(-1) ? `<button class="nou ${be(-1) ? 'aqui' : 'potser'}" data-p="-1">${ic('mes')}Joc nou</button>` : j.taula.length ? '' : '<p class="buida">Aquí a sobre anirem posant els jocs</p>'}</div>
-        <p class="diu" role="status">${diu}</p>
-        <div class="faristol">${ma.map((q) => f(q, meu)).join('')}</div>
-        <div class="ordres"><button class="sec" id="aj" ${meu ? '' : 'disabled'}>${ic('pregunta')}Ajuda’m</button><button class="sec" id="des" ${meu && (j.posades || !j.bo) ? '' : 'disabled'}>${ic('refer')}Torna enrere</button>
-          ${j.posades && j.bo ? `<button class="pr" id="fet">${ic('be')}Fet!</button>` : `<button class="sec" id="ag" ${meu && !j.posades && j.bo ? '' : 'disabled'}>${ic('mes')}${j.sac.length ? 'Agafa una fitxa' : 'Passa'}</button>`}</div></div>`, () => this.tanca(c, null));
-      this.els('.taulell')[0]!.scrollTop = scroll;
-      if (!meu) return;
-      for (const b of this.els('[data-f]'))
-        b.onclick = () => {
-          ui.audio.unlock();
-          ui.audio.play('click');
-          const id = Number(b.dataset.f);
-          if (!tria.delete(id)) tria.add(id);
-          pista = new Set();
-          pinta();
-        };
-      ui.on('[data-p]', (b) => {
-        const k = Number(b.dataset.p);
-        if (!j.posa(tria, k)) return;
-        noves = new Set(tria);
-        tria.clear();
-        pista = new Set();
-        diu = j.bo ? 'Molt bé! Pots posar-ne més o prémer «Fet!».' : 'Encara hi ha algun joc a mitges.';
-        if (j.bo) ui.audio.play('be');
-        pinta();
+      taulell.innerHTML = j.taula.map((s, k) => {
+        const a = lloc(k);
+        return `<div class="joc ${j.val(s) ? '' : 'mal'} ${a}" data-j="${k}">${s.map(f).join('')}${a ? `<button class="posa" data-p="${k}" aria-label="Posa-les aquí">${ic('mes')}</button>` : ''}</div>`;
+      }).join('') + (on && l.length ? `<button class="nou ${lloc(-1)}" data-p="-1">${ic('mes')}Joc nou</button>` : j.taula.length ? '' : '<p class="buida">Arrossega aquí les fitxes</p>');
+      const num = this.perNumero;
+      const ma = [...j.mans[0]].sort((a, b) => {
+        const ca = a.c < 0 ? 9 : a.c;
+        const cb = b.c < 0 ? 9 : b.c;
+        return num ? (ca === 9 || cb === 9 ? ca - cb : a.n - b.n || ca - cb) : ca - cb || a.n - b.n;
       });
-      ui.on('#des', () => {
+      faristol.innerHTML = ma.map(f).join('');
+      this.els('.diu')[0]!.textContent = diu;
+      const r = this.els('.rival')[0]!;
+      r.classList.toggle('juga', !!j.torn && j.guanya === null);
+      r.innerHTML = `<img src="${ui.pics[rival] ?? ''}" alt="">${NOM[rival]}: ${j.mans[1].length}`;
+      this.els('.sac')[0]!.textContent = `Bossa: ${j.sac.length}`;
+      const llest = on && j.posades > 0 && j.bo;
+      const b = (id: string, cls: string, i: Icona, t: string, pot: boolean) => `<button class="${cls}" id="${id}" aria-label="${t}" ${pot ? '' : 'disabled'}>${ic(i)}<span>${t}</span></button>`;
+      ordres.innerHTML = b('ord', 'sec', 'fitxes', num ? 'Per colors' : 'Per números', on) + b('aj', 'sec', 'pregunta', 'Ajuda’m', on) + b('des', 'sec', 'refer', 'Torna enrere', on && (j.posades > 0 || !j.bo))
+        + (on && (j.posades > 0 || !j.bo) ? b('fet', `pr ${llest ? 'llest' : ''}`, 'be', 'Fet!', llest) : b('ag', 'sec', 'mes', j.sac.length && !j.agafada ? 'Agafa una fitxa' : 'Passa', on));
+      // the animation of the new ones is for once only
+      noves.clear();
+      if (clau) full.querySelector<HTMLElement>(clau)?.focus({ preventScroll: true });
+    };
+    const sacseja = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.classList.remove('sacseja');
+      void el.offsetWidth;
+      el.classList.add('sacseja');
+    };
+    const neteja = () => {
+      tria.clear();
+      pista.clear();
+    };
+    /** Puts what is chosen in a set, and says how it is going. */
+    const posa = (k: number) => {
+      const ids = new Set(tria);
+      if (!ids.size) return;
+      const abans = new Set(j.taula);
+      if (!j.posa(ids, k)) {
+        ui.audio.play('gairebe');
+        neteja();
+        pinta();
+        return sacseja(faristol);
+      }
+      for (const i of ids) noves.add(i);
+      neteja();
+      const on = j.taula.find((s) => !abans.has(s) && s.some((q) => ids.has(q.id))) ?? [];
+      const mal = perque(on, j.colors, j.max) ?? (j.bo ? null : 'altres');
+      diu = !mal ? 'Molt bé! Pots posar-ne més o prémer «Fet!».' : mal === 'altres' ? 'Aquest ja està. En queda un altre a mitges.' : PERQUE[mal];
+      ui.audio.play(!mal ? 'be' : mal === 'poques' || mal === 'altres' ? 'bloc' : 'gairebe');
+      pinta();
+      if (mal && mal !== 'poques' && mal !== 'altres') sacseja(full.querySelector(`[data-j="${j.taula.indexOf(on)}"]`));
+    };
+    const recull = (ids: ReadonlySet<number>) => {
+      if (!j.torna(ids)) return;
+      ui.audio.play('click');
+      neteja();
+      diu = j.posades && !j.bo ? 'Encara hi ha algun joc a mitges.' : 'Les fitxes tornen a la teva mà.';
+      pinta();
+    };
+    // ---- touch: a tile, and then its place
+    let arrossegat = false;
+    full.onclick = (e) => {
+      const t = e.target as HTMLElement;
+      if (arrossegat) {
+        arrossegat = false;
+        return;
+      }
+      if (!meu() || t.closest('[data-back]')) return;
+      const fx = t.closest<HTMLElement>('[data-f]');
+      const joc = t.closest<HTMLElement>('[data-j]');
+      const lloc = t.closest<HTMLElement>('[data-p]');
+      if (lloc) return posa(Number(lloc.dataset.p));
+      // with tiles in the hand, touching a set is putting them there
+      const fora = sel().some((q) => j.mans[0].includes(q));
+      if (joc && tria.size && (fora || !fx)) return posa(Number(joc.dataset.j));
+      if (fx && !(fx as HTMLButtonElement).disabled) {
+        const id = Number(fx.dataset.f);
+        ui.audio.play('click');
+        pista.clear();
+        if (!tria.delete(id)) tria.add(id);
+        const l = sel();
+        if (l.length > 1) {
+          const m = perque(l, j.colors, j.max);
+          diu = !m ? 'Fan un joc! Toca «Joc nou» o arrossega-les a la taula.' : m === 'poques' ? 'Van bé. Tria’n una altra, o posa-les amb un joc de la taula.' : PERQUE[m];
+        }
+        return pinta();
+      }
+      if (t.closest('.taulell') && tria.size) return posa(-1);
+      if (t.closest('.faristol') && tria.size) return recull(new Set(tria));
+      const b = t.closest<HTMLButtonElement>('.ordres button');
+      if (!b || b.disabled) return;
+      ui.audio.play('click');
+      if (b.id === 'ord') {
+        this.perNumero = !this.perNumero;
+        pinta();
+      } else if (b.id === 'des') {
         j.desfes();
-        tria.clear();
+        neteja();
         diu = 'Tornem a començar el torn.';
         pinta();
-      });
-      ui.on('#aj', () => {
+      } else if (b.id === 'aj') {
         const m = j.bo ? j.ajuda()[0] : undefined;
-        tria.clear();
-        pista = new Set();
+        neteja();
         if (m) {
           for (const q of m.fitxes) tria.add(q.id);
           if (m.a >= 0) for (const q of j.taula[m.a] ?? []) pista.add(q.id);
-          diu = m.a < 0 ? 'Mira: aquestes fan un joc nou!' : 'Mira: aquesta va bé amb les que es mouen!';
-        } else diu = j.bo ? (j.posades ? 'Ja està! Prem «Fet!».' : 'Ara no en pots posar cap. Agafa una fitxa!') : 'Primer arregla els jocs a mitges, o torna enrere.';
+          diu = m.a >= 0 ? 'Mira: aquesta va bé amb les que es mouen!' : m.fitxes.some((q) => !j.mans[0].includes(q)) ? 'Mira: amb fitxes de la taula pots fer un joc nou!' : 'Mira: aquestes fan un joc nou!';
+        } else diu = j.bo ? (j.posades ? 'Ja està! Prem «Fet!».' : j.sac.length && !j.agafada ? 'Ara no en pots posar cap. Agafa una fitxa!' : 'Ara no en pots posar cap. Passa!') : 'Primer arregla els jocs a mitges, o torna enrere.';
         pinta();
-      });
-      ui.on('#ag', () => {
+      } else if (b.id === 'ag') {
         const q = j.agafa();
-        tria.clear();
-        noves = new Set(q ? [q.id] : []);
-        diu = q ? 'Fitxa nova! Ara juga la teva germana.' : 'Passes. Ara juga la teva germana.';
-        torn();
-      });
-      ui.on('#fet', () => {
-        if (!j.fet()) return;
+        neteja();
+        if (q) noves.add(q.id);
+        diu = j.agafada ? 'Quina sort! Aquesta fitxa et serveix: la pots jugar ara.' : q ? `Fitxa nova! Ara juga la ${NOM[rival]}.` : `Passes. Ara juga la ${NOM[rival]}.`;
+        if (j.agafada) {
+          ui.audio.play('be');
+          pinta();
+        } else torn();
+      } else if (b.id === 'fet' && j.fet()) {
         ui.audio.play('be');
-        tria.clear();
-        noves = new Set();
+        neteja();
         diu = `Molt bé! Ara juga la ${NOM[rival]}.`;
         torn();
-      });
+      }
+    };
+    // ---- dragging
+    let dit: { id: number; x: number; y: number; f: number; fant: HTMLElement | null } | null = null;
+    const sota = (e: PointerEvent) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const joc = el?.closest<HTMLElement>('[data-j]');
+      return { joc, taula: el?.closest<HTMLElement>('.taulell'), ma: el?.closest<HTMLElement>('.peu') };
+    };
+    const deixa = () => {
+      dit?.fant?.remove();
+      dit = null;
+      for (const q of full.querySelectorAll('.sobre')) q.classList.remove('sobre');
+      full.classList.remove('porta');
+    };
+    full.onpointerdown = (e) => {
+      arrossegat = false;
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-f]');
+      if (!b || b.disabled || dit || !meu()) return;
+      dit = { id: e.pointerId, x: e.clientX, y: e.clientY, f: Number(b.dataset.f), fant: null };
+    };
+    full.onpointermove = (e) => {
+      if (!dit || e.pointerId !== dit.id) return;
+      if (!dit.fant) {
+        if (Math.hypot(e.clientX - dit.x, e.clientY - dit.y) < 9) return;
+        full.setPointerCapture(e.pointerId);
+        pista.clear();
+        // a tile that was not chosen travels alone
+        if (!tria.has(dit.f)) {
+          tria.clear();
+          tria.add(dit.f);
+        }
+        // nothing is painted again here: if the touched element went away, the finger would be lost with it
+        for (const q of full.querySelectorAll<HTMLElement>('[data-f]')) {
+          q.classList.toggle('sel', tria.has(Number(q.dataset.f)));
+          q.classList.remove('pista');
+        }
+        const g = document.createElement('div');
+        g.className = 'fantasma';
+        for (const i of tria) {
+          const o = full.querySelector(`[data-f="${i}"]`);
+          if (o) g.append(o.cloneNode(true));
+        }
+        full.append(g);
+        full.classList.add('porta');
+        dit.fant = g;
+      }
+      const caixa = full.getBoundingClientRect();
+      dit.fant.style.transform = `translate(${e.clientX - caixa.left}px, ${e.clientY - caixa.top}px) translate(-50%, -70%) rotate(-3deg)`;
+      const s = sota(e);
+      for (const q of full.querySelectorAll('.sobre')) q.classList.remove('sobre');
+      (s.joc ?? s.taula)?.classList.add('sobre');
+    };
+    full.onpointerup = (e) => {
+      if (!dit || e.pointerId !== dit.id) return;
+      const anava = !!dit.fant;
+      const s = sota(e);
+      deixa();
+      if (!anava) return;
+      // the click that comes after the finger is lifted is not another order
+      arrossegat = true;
+      setTimeout(() => (arrossegat = false), 60);
+      if (s.joc && sel().some((q) => !j.taula[Number(s.joc!.dataset.j)]!.includes(q))) posa(Number(s.joc.dataset.j));
+      else if (s.taula && !s.joc) posa(-1);
+      else {
+        const ids = new Set(tria);
+        neteja();
+        if (s.ma && j.taula.flat().some((q) => ids.has(q.id) && j.nova(q))) recull(ids);
+        else pinta();
+      }
+    };
+    full.onpointercancel = () => {
+      if (!dit?.fant) return void (dit = null);
+      deixa();
+      neteja();
+      pinta();
     };
     const acaba = () => {
+      this.amitges[c.sis] = null;
       const g = j.guanya === 0;
-      this.final(c, g ? 'Has guanyat!' : j.guanya === 1 ? `Ha guanyat la ${NOM[rival]}!` : 'Empat!', g ? 'Quina partida més ben jugada!' : 'Quina partida més divertida! Voleu la revenja?', g ? 'or' : 'plata', () => this.fitxes(c));
+      this.final(c, g ? 'Has guanyat!' : j.guanya === 1 ? `Ha guanyat la ${NOM[rival]}!` : 'Empat!', g ? 'Quina partida més ben jugada!' : 'Quina partida més divertida! Voleu la revenja?', g ? 'or' : 'plata', () => this.fitxes(c, true));
     };
-    /** The sister plays by herself, slowly enough to be followed. */
+    /** The sister plays by herself, one thing after another, slowly enough to be followed. */
     const torn = () => {
-      pista = new Set();
       pinta();
-      const el = () => this.els('.taulell')[0]!;
-      if (j.guanya !== null) return this.despres(900, el(), acaba);
-      this.despres(1500, el(), () => {
-        const l = j.maquina();
-        noves = new Set(l.map((q) => q.id));
-        diu = l.length ? `La ${NOM[rival]} ha posat ${l.length} ${l.length === 1 ? 'fitxa' : 'fitxes'}. Et toca!` : `La ${NOM[rival]} ${j.sac.length || j.guanya === null ? 'no en pot posar cap' : 'passa'}. Et toca!`;
-        ui.audio.play(l.length ? 'bloc' : 'click');
-        pinta();
-        if (j.guanya !== null) this.despres(1300, el(), acaba);
+      if (j.guanya !== null) return this.despres(900, full, acaba);
+      this.despres(1000, full, () => {
+        let l = j.pla();
+        const agafa = !l.length ? j.agafa() : null;
+        if (j.agafada) l = j.pla();
+        const n = l.reduce((a, q) => a + q.fitxes.filter((x) => j.mans[1].includes(x)).length, 0);
+        const seguent = (k: number) => {
+          const q = l[k];
+          if (q) {
+            j.posa(new Set(q.fitxes.map((x) => x.id)), q.a);
+            for (const x of q.fitxes) noves.add(x.id);
+            ui.audio.play('bloc');
+            pinta();
+            return this.despres(950, full, () => seguent(k + 1));
+          }
+          if (l.length) j.fet();
+          diu = j.guanya !== null ? '' : l.length ? `La ${NOM[rival]} ha posat ${n} ${n === 1 ? 'fitxa' : 'fitxes'}. Et toca!` : `La ${NOM[rival]} ${agafa ? 'agafa una fitxa' : 'passa'}. Et toca!`;
+          pinta();
+          if (j.guanya !== null) this.despres(1200, full, acaba);
+        };
+        seguent(0);
       });
     };
-    pinta();
+    // a game that was left in the middle of the sister's turn goes on from there
+    if (j.torn || j.guanya !== null) torn();
+    else pinta();
   }
 
   // ------------------------------------------------------------------ jokes

@@ -408,7 +408,7 @@ if (runs('preguntes')) for (const [id, sis] of [['memory', 'mar'], ['memory', 'm
         await click('#aj');
         const on = await p.$('.aqui[data-p], .joc:has(.pista) [data-p]');
         if (on) await on.click();
-        else if (await p.$('#fet')) await click('#fet');
+        else if (await p.$('#fet:not([disabled])')) await click('#fet');
         else await click('#ag');
       } else await p.waitForTimeout(150);
     }

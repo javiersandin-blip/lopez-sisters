@@ -418,10 +418,21 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 .rival.juga img { animation: pista 0.7s infinite; }
 .taulell { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; background: #3f9f77; border-radius: 24px; padding: 14px !important; margin: 0 !important; }
 .joc { display: flex; align-items: center; gap: 3px; padding: 5px; border-radius: 16px; border: 3px solid transparent; background: rgb(0 0 0 / 0.13); }
-.joc.mal { border: 3px dashed #ffd0d0; }
+.joc.mal { border: 3px dashed #ffe0a8; }
+.taulell .joc.sobre, .taulell.sobre { box-shadow: inset 0 0 0 4px var(--sol); }
+.sacseja { animation: sacseja 0.35s; }
+@keyframes sacseja { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-4px); } }
+.fitxes .full { position: relative; }
+.fantasma { position: absolute; left: 0; top: 0; z-index: 9; display: flex; gap: 3px; pointer-events: none; filter: drop-shadow(0 10px 8px rgb(28 42 74 / 0.35)); }
+#ui .fantasma * { pointer-events: none; }
+.porta .fx.sel { opacity: 0.35; }
+#ui .porta .fantasma .fx { opacity: 1; box-shadow: none; transform: none; }
 #ui .taulell .aqui { border: 3px solid var(--sol); }
 #ui .taulell .potser { border: 3px dashed rgb(255 255 255 / 0.65); }
-#ui .fx { --q: #d92d3a; position: relative; flex: none; width: 50px; height: 66px; padding: 0 0 10px; border-radius: 11px; background: #fffdf6; border-bottom: 5px solid #dccfb8; color: var(--q); font-size: 32px; font-weight: 900; line-height: 1; opacity: 1; transition: transform 0.12s; }
+#ui .fx { --q: #d92d3a; position: relative; flex: none; width: 50px; height: 66px; padding: 0 0 10px; border-radius: 11px; background: #fffdf6; border-bottom: 5px solid #dccfb8; color: var(--q); font-size: 32px; font-weight: 900; line-height: 1; opacity: 1; transition: transform 0.12s; touch-action: none; user-select: none; -webkit-user-select: none; }
+#ui .fx.meva { background: #fff6c9; }
+#ui .ordres .llest { animation: brilla 1s infinite; }
+@keyframes brilla { 50% { box-shadow: 0 0 0 7px var(--sol); } }
 #ui .c1 { --q: #1769c2; } #ui .c2 { --q: #17803d; } #ui .c3 { --q: #7a3fc0; } #ui .ce { --q: #e09a00; }
 .fx b { display: block; }
 .fx .ic { width: 34px; height: 34px; margin-top: 8px; }
@@ -465,8 +476,19 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
 @keyframes encercla { from { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } }
 .dibuix .pista { animation-name: encercla; }
 @media (max-height: 560px) {
-  #ui .fx, #ui .posa { width: 40px; height: 52px; font-size: 25px; }
-  .faristol { min-height: 70px; padding: 8px; }
+  #ui .fx, #ui .posa { width: 38px; height: 50px; font-size: 24px; }
+  .fitxes header h2 { display: none; }
+  .fitxes header { justify-content: flex-start; margin-bottom: 4px; }
+  .fitxes header .rodo { margin-left: auto; width: 40px; height: 40px; }
+  #ui .fitxes .full { padding: 8px 12px; }
+  .fitxes .taulell { padding: 8px !important; gap: 7px; }
+  .fitxes .peu { display: flex; align-items: stretch; gap: 8px; }
+  .fitxes .faristol { flex: 1; }
+  .fitxes .ordres { margin: 0; flex-wrap: nowrap; gap: 6px; align-items: center; }
+  #ui .fitxes .ordres .sec { width: 48px; height: 48px; min-height: 0; padding: 0; justify-content: center; }
+  .fitxes .ordres .sec span { display: none; }
+  #ui .fitxes .ordres .pr { min-height: 48px; font-size: 19px; padding: 0 14px 0 10px; }
+  .faristol { min-height: 64px; padding: 7px; }
   .taula .diu { margin: 4px 0; font-size: 15px; }
   .ordres { margin-top: 8px; }
   #ui .nou { min-height: 66px; }
@@ -541,3 +563,5 @@ input[role="switch"]:checked::after { transform: translateX(28px); }
   #ui .peces button { font-size: 13px; }
   #ui .nenes button { min-height: 40px; }
 }
+
+@media (min-height: 700px) and (min-width: 900px) { .fitxes .diu { font-size: 20px; } #ui .fx, #ui .posa { width: 58px; height: 76px; font-size: 37px; } .faristol { min-height: 104px; } }
