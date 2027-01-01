@@ -1216,6 +1216,9 @@ neu.models(asset)
 # coses.py: sea, sand castles, minigolf, books and hidden surprises. ONLY=coses builds just the unicorn's pieces
 import coses
 coses.models(asset)
+# vestidor.py: hats, glasses, cape and wings that are bought with sparks
+import vestidor
+vestidor.models(asset)
 if not ONLY or 'coses' in ONLY:
     A.update(coses.build())
 
