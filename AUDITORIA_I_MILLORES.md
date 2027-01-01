@@ -4,7 +4,7 @@
 
 ## 1. Resum
 
-- **El joc és ara un híbrid de plataformes, karts i jocs petits.** Té 58 estrelles, 11 amics, 12 secrets, tres circuits i preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
+- **El joc és ara un híbrid de plataformes, karts i jocs petits.** Té 66 estrelles, 11 amics, 12 secrets, tres circuits i preguntes en català, i es juga amb dits, teclat i ratolí o comandament.
 - **Va més lleuger que abans, tot i tenir més coses.** De mitjana fa un 30 % menys de crides de dibuix i un 22 % menys de temps per imatge que la versió auditada.
 - **Els models s'han refet amb Blender** i les germanes ocupen menys que les d'abans.
 - **Recomanació de tecnologia: continuar amb la web.** Unreal no aporta a l'iPad el que el fa famós i obliga a passar per Xcode i per Apple.
@@ -204,15 +204,21 @@ Surten de mirar com treballen altres jocs. No n'hi ha cap de feta.
 
 ## Zones noves, música i animals (1 de gener de 2027)
 
-- **Dues zones més a ponent:** la Garrotxa i Barcelona, amb 11 estrelles, 2 amics i 5 secrets. El món fa 384 × 256 m.
+- **Dues zones més a ponent:** la Garrotxa i Barcelona, amb 19 estrelles, 2 amics i 5 secrets. El món fa 384 × 256 m.
+- **Parc d'atraccions a Barcelona:** autos de xoc, un avió vermell, miralls i teatrets, a més de la fira que ja hi havia.
+- **La Garrotxa per passejar:** bicis, cavall i poni, una ruta per la fageda, la volta al volcà, cinc cartells d'exploradores i un parc d'aventures amb tirolines, corda fluixa i circuit.
+- **El golden dels tiets:** ve i marxa amb ells, i es deixa acariciar.
+- **Mascotes encallades:** de vegades una mascota apareixia en un lloc d'on no podia sortir (3 de cada 1.500 visites). Ara torna a aparèixer més a prop: 0 de 12.000.
 - **Fitxes de colors:** cada toc tornava a obrir tot el tauler i parpellejava. Ara les fitxes s'arrosseguen o es toquen, i el joc explica per què una jugada no val.
 - **Música:** onze cançons escrites per al joc (set zones, fira, curses, cavalls i taula), amb el volum mesurat i igualat. No s'ha pogut escoltar durant el desenvolupament: només s'ha analitzat.
 - **Dibuix:** el que és petit i lluny ja no es dibuixa, ni els animals que no es veuen.
 
 | Mesura, mitjana d'una volta de càmera | Resultat |
 | --- | --- |
-| Crides de dibuix, segons la zona | de 119 a 287 |
-| Pitjor vista | 437 (el port) |
-| Proves automàtiques | 260, totes passen |
+| Crides de dibuix, segons la zona | de 124 a 320 |
+| Pitjor vista | 476 (el port) |
+| Geometria a la targeta gràfica | 57,7 MB |
+| Memòria brossa per imatge | 41 KB |
+| Proves automàtiques | 291, totes passen |
 
 Les mesures són d'aquest ordinador, no d'un iPad.

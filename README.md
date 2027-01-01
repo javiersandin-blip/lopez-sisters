@@ -28,15 +28,17 @@ estrelles que tenen entre les dues. Les llumetes es gasten al **vestidor**: toca
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 58 estrelles, onze amics, dotze secrets i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 66 estrelles, onze amics, dotze secrets i tres circuits de karts, que també s’obren des del menú de pausa.
 
-A l’altra banda del riu, pel pont vell, hi ha **la Garrotxa** (un volcà amb una ermita a dins, la fageda amb eriçons, el poble dalt del cingle, pedres que canten) i **Barcelona** (la plaça de la font que balla, el temple, el parc del drac, la platja i la fira, amb muntanya russa, sínia, cavallets, globus, penals i la bola tramposa, un joc d’equilibri amb tres taulers per a cada germana). Per tot el món hi ha animals que es poden acariciar o fer volar, gronxadors, pilotes grans, pianos de terra i munts de fulles.
+A l’altra banda del riu, pel pont vell, hi ha **la Garrotxa** (un volcà amb una ermita a dins i cinc cartells d’exploradores, vol en globus, la fageda amb eriçons, el poble dalt del cingle, pedres que canten) i **Barcelona** (la plaça de la font que balla, el temple, el parc del drac, la platja i un parc d’atraccions clàssic dalt del turó, amb muntanya russa, sínia, cavallets, autos de xoc, un avió vermell, miralls, teatrets, globus, penals i la bola tramposa, un joc d’equilibri amb tres taulers per a cada germana). Per tot el món hi ha animals que es poden acariciar o fer volar, gronxadors, pilotes grans, pianos de terra i munts de fulles.
+
+La Garrotxa es recorre a peu, en bici o a cavall: hi ha tres aparcaments de bicis i dues quadres, una ruta amb anelles per la fageda i una volta al volcà. Al costat hi ha un parc d’aventures amb tirolines, una corda fluixa i un circuit entre els arbres.
 
 Cada zona té la seva cançó, escrita per al joc, i també la fira, les curses, els cavalls i els jocs de taula.
 
 Al final del moll de Calonge hi ha un minigolf de cinc forats. A la casa de Llívia, un racó de jocs: les fitxes de colors, el memory, el llibre d’acudits i el llibre de buscar, amb làmines diferents cada vegada. Tots tenen un nivell per a cada germana. I hi ha set secrets que el mapa no diu: l’àlbum només n’ensenya la silueta.
 
-De tant en tant vénen de visita els papis o els tiets, amb una abraçada i un joc. A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
+De tant en tant vénen de visita els papis o els tiets, amb una abraçada i un joc. Els tiets porten sempre el seu golden, que també es pot acariciar. A la neu d’Andorra hi ha un telecadira, una pista d’esquí (flocs per a la Martina, eslàlom per a la Mireia), una baixada en trineu per a totes dues, un ninot de neu per fer i una guerra de boles.
 
 Cada circuit fa més de 300 metres, amb trams amples, rampes, obstacles que es mouen i, als núvols, un pont que passa per sobre de la mateixa pista. Abans de sortir es tria el circuit, la prova (cursa, copa de tres circuits o contrarellotge contra el propi fantasma), els rivals, les voltes i el kart.
 

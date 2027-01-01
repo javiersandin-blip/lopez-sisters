@@ -268,8 +268,10 @@ function fira(e: Eines) {
 /** The classic park: its gate, the bumper cars, the red plane, the mirrors and the dolls that move with a coin. */
 function atraccions({ L, H, P, wall, post, prop, van }: Eines) {
   const { y } = FIRA;
-  van('parc', 'El parc d’atraccions', -176.5, 31.6, -Math.PI / 2);
-  L.stops.at(-1)!.mira = { x: -190, z: 39 };
+  // it stops inside, with the wheel and the merry-go-round in front
+  van('parc', 'El parc d’atraccions', -201.5, 44, Math.PI / 2, y);
+  L.stops.at(-1)!.mira = { x: -221, z: 51 };
+  L.clar.push({ x: -201.5, z: 43, r: 4 });
   // the gate, over the avenue
   const [px, pz, pa] = [-189, 38.75, Math.PI / 2 - 0.14];
   prop('portalada', px, pz, pa, 1, H(px, pz) - 0.15);
@@ -309,7 +311,7 @@ function atraccions({ L, H, P, wall, post, prop, van }: Eines) {
 /** La Garrotxa on wheels and on horseback, and the signs of the explorers. */
 function rutes({ L, H, P, wall, prop, coins }: Eines) {
   const g = (x: number, z: number) => P(x, H(x, z), z);
-  for (const [x, z, yaw] of [[-139.5, -28.5, 0], [-202.5, -32, 0.5], [-149.6, -88.5, Math.PI / 2]] as const) {
+  for (const [x, z, yaw] of [[-139.5, -28.5, 0], [-202.5, -32, 0.5], [-149.6, -88.5, -Math.PI / 2]] as const) {
     const y = H(x, z);
     prop('aparcabicis', x, z, yaw, 1, y);
     wall(x, z, y - 0.3, y + 0.7, 1.6, 0.08, { yaw, thin: true });
@@ -412,7 +414,7 @@ function aventura({ L, H, P, box, wall, post, prop, coins }: Eines) {
   const mig = P((p3.x + p4.x) / 2, (p3.y + p4.y) / 2 + 1.1, (p3.z + p4.z) / 2);
   const up = (p: Point) => P(p.x, p.y + 0.9, p.z);
   L.goals.push({
-    id: 'circuit', kind: 'cursa', nom: 'El circuit dels arbres', zone: 'garrotxa', who: 'tots', pista: 'Pont de cordes, troncs, tirolina i la biga: tot sense tocar a terra', at: P(-146.4, y, -85.6), yaw: 0.85,
+    id: 'circuit', kind: 'cursa', nom: 'El circuit dels arbres', zone: 'garrotxa', who: 'tots', pista: 'Pont de cordes, troncs, tirolina i la biga: tot sense tocar a terra', at: P(-147, y, -84), yaw: 1.67,
     rings: [up(p1), P(-137.4, y + 3.2, -81.8), up(p2), P(-131.3, y + 3.9, -85.2), up(p3), mig, up(p4), P(-144.6, y + 2.6, -97), up(p5)], or: 24, plata: 42, route: [],
   });
   // ---------- from the village on the cliff down to the wood

@@ -753,11 +753,11 @@ export class Explora extends Challenge<Of<'explora'>> {
     this.vistos.add(i);
     const n = this.vistos.size;
     const de = this.g.llocs.length;
-    g.say(`${p.nom}. ${p.text}`, 5600);
+    g.say(`${p.nom}${nou && !this.done ? ` (${n} de ${de})` : ''}. ${p.text}`, 6500);
     if (!nou || this.done) return;
     g.audio.play('be');
     g.fx.burst(p.x, p.y + 1.6, p.z, { n: 16, color: ['#ffd83d', '#ffffff'], kind: 1, size: 0.22, speed: 2.4, up: 3, life: 0.8 });
-    g.ui.toast(`${n} de ${de} cartells`, 1500);
+    // time to read it before the star
     if (n === de) setTimeout(() => !this.done && g.award(this, 'si'), 3600);
   }
   override tick() {

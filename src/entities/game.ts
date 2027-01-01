@@ -1354,8 +1354,8 @@ export class Game {
       }
       this.updateMascota(dt, t);
       this.hug = false;
-      for (const v of this.visites) this.updateVisita(v, dt);
       this.updateGolden(dt, t);
+      for (const v of this.visites) this.updateVisita(v, dt);
       this.updateExtras(dt, t);
       this.updatePets(dt, t);
       const tip = this.tips[0];
@@ -2045,8 +2045,10 @@ export class Game {
     this.goldenBlob.position.set(g.body.x, s.y + 0.025, g.body.z);
     this.goldenBlob.scale.setScalar(0.46);
     if (g.estat === 'caricia' && Math.random() < dt * 8) this.fx.burst(g.body.x, g.body.y + 1.1, g.body.z, { n: 1, color: ['#ff6fa8', '#ffb62e', '#ff9ac4'], kind: 3, size: 0.28, speed: 0.6, up: 1.5, life: 1.1, gravity: -0.4, spread: 0.3 });
-    // their hug goes first
-    if (!this.act && !this.tiets.jugant && !this.race && !this.cine && !this.ocupada && b.grounded && g.pot(b)) this.act = { label: 'Acaricia el golden', icon: 'cor', run: () => g.acaricia() };
+    // the button is for whoever is closest
+    const d = hyp(g.body.x - b.x, g.body.z - b.z);
+    const primer = !this.tiets.pot(b) || [this.tiets.a, this.tiets.b].every((q) => !q || hyp(q.body.x - b.x, q.body.z - b.z) > d);
+    if (!this.act && primer && !this.tiets.jugant && !this.race && !this.cine && !this.ocupada && b.grounded && g.pot(b)) this.act = { label: 'Acaricia el golden', icon: 'cor', run: () => g.acaricia() };
   }
   private onGolden(f: FetGolden) {
     const { x, y, z } = this.golden.body;

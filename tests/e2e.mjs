@@ -143,7 +143,8 @@ await p.evaluate(async () => {
       settle();
       return has(c.g.id);
     },
-    cavallets(c) { return play.viatge(c, 110, (a) => { if (a.aprop) a.prova(); }); },
+    // the star of the merry-go-round is Martina's
+    cavallets(c) { if (g.active !== 'mar') g.swap(true); return play.viatge(c, 110, (a) => { if (a.aprop) a.prova(); }); },
     gols(c) { return play.viatge(c, 200, (s) => { if (s.estat !== 'quieta' || c.cursa >= 0) return; s.aim = s.porter > 0 ? -0.78 : 0.78; if (s.k > 0.5 && Math.abs(s.porter) > 0.8) c.pica(0.6); }); },
     equilibri(c) {
       const r = [];
@@ -667,7 +668,8 @@ if (runs('mon')) {
     robot.until(() => g.tiets.estat === 'espera' && g.golden.seu, 20);
     const q = g.golden.body;
     r.boto = false;
-    for (let k = 0; k < 8 && !r.boto; k++) { robot.put({ x: q.x + Math.sin(k * 0.8) * 1.3, y: q.y, z: q.z + Math.cos(k * 0.8) * 1.3 }); r.boto = g.act?.label === 'Acaricia el golden'; }
+    for (let k = 0; k < 24 && !r.boto; k++) { const d = k % 2 ? 0.8 : 1.3; robot.put({ x: q.x + Math.sin(k * 0.8) * d, y: q.y, z: q.z + Math.cos(k * 0.8) * d }); r.boto = g.act?.label === 'Acaricia el golden'; if (!r.boto) (r.veu ??= []).push([g.act?.label, g.tiets.estat, +Math.hypot(q.x - g.me.body.x, q.z - g.me.body.z).toFixed(1), +Math.hypot(g.tiets.a.body.x - g.me.body.x, g.tiets.a.body.z - g.me.body.z).toFixed(1)]); }
+    if (r.boto) delete r.veu;
     robot.bot.act = true; robot.step(5);
     r.caricia = g.golden.estat === 'caricia';
     robot.step(200);

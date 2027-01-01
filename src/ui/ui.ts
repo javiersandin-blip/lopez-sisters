@@ -677,7 +677,7 @@ export class UI {
       'mon',
       `<div class="full" style="--k:${m.ratio.toFixed(4)}"><div class="mon-dibuix"><img src="${m.img}" alt="">
         ${m.estrelles.map((s) => `<i class="ic est ${s.feta ? 'feta' : ''}" style="${pos(s)}">${ICONES.estrella}</i>`).join('')}
-        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b></button>`).join('')}
+        ${m.marques.map((s) => `<button class="marca ${s.petit ? 'petit' : ''} ${s.id === 'parc' || s.id === 'placa' ? 'amunt' : ''}" data-p="${s.id}" style="${pos(s)}"><img src="${this.pics[PARADA[s.id] ?? 'furgoneta'] ?? ''}" alt=""><b>${s.nom}</b></button>`).join('')}
         <span class="jo" style="${pos(m.jo)}"><img src="${this.pics[m.jo.sis] ?? ''}" alt="Ets aquí"></span></div>
         <aside><header><h2>On anem?</h2><button class="rodo" data-back aria-label="Tanca">${ic('tanca')}</button></header>
         <p>Toca un lloc del mapa o tria un joc.</p>
@@ -853,4 +853,4 @@ export class UI {
     ask();
   }
 }
-const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', garrotxa: 'ermita', barcelona: 'temple', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };
+const PARADA: Record<string, string> = { placa: 'font', ametlla: 'casa', platja: 'poble', pirineu: 'cabana', andorra: 'refugi', illes: 'globus', garrotxa: 'ermita', barcelona: 'temple', parc: 'portalada', kartPlatja: 'far', kartPirineu: 'pineu', kartIlles: 'nuvol' };

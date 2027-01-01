@@ -121,7 +121,8 @@ test('bicis: esperen a l’aparcabicis, corren més que a peu i tornen', () => {
 
 test('golden: ve amb els tiets, els segueix, es deixa acariciar i marxa amb ells', () => {
   const q = L.stops.find((s) => s.id === 'parc') ?? L.stops[0]!;
-  const a = { body: makeBody(0.3, 1.7), yaw: 0, speed: 0 };
+  // towards the lawn: this uncle would go through the van, and the dog cannot
+  const a = { body: makeBody(0.3, 1.7), yaw: -Math.PI / 2, speed: 0 };
   Object.assign(a.body, { x: q.out.x, y: q.out.y, z: q.out.z });
   const p = { aqui: false, a, b: a, estat: 'passeja' };
   const g = new Golden();
