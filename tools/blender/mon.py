@@ -17,6 +17,11 @@ ONLY = [n for n in os.environ.get('ONLY', '').split(',') if n]
 TERRES = os.environ.get('GLB') == 'terres'
 # GLB=girona: Girona, the house of the grandparents, the bottom of the sea (girona.py) and the airfield (aeri.py)
 GIRONA = os.environ.get('GLB') == 'girona'
+# GLB=colla: the camp in the woods (acampada.py) and the school (escola.py)
+COLLA = os.environ.get('GLB') == 'colla'
+if COLLA:
+    import acampada, escola
+    ONLY = ONLY or list(acampada.NAMES) + list(escola.NAMES)
 if GIRONA:
     import girona, aeri
     ONLY = ONLY or list(girona.NAMES) + list(aeri.NAMES)
@@ -1262,6 +1267,9 @@ if TERRES:
 if GIRONA:
     girona.models(asset)
     aeri.models(asset)
+if COLLA:
+    acampada.models(asset)
+    escola.models(asset)
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
@@ -1270,6 +1278,8 @@ if TERRES:
     LOD = {**terres.LOD, **parc.LOD}
 if GIRONA:
     LOD = {**girona.LOD, **aeri.LOD}
+elif COLLA:
+    LOD = {**acampada.LOD, **escola.LOD}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):

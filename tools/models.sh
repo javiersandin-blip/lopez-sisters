@@ -19,5 +19,6 @@ altre() {
 wait $a; wait $b
 altre terres & a=$!
 altre girona & b=$!
-wait $a; wait $b
+altre colla & c=$!
+wait $a; wait $b; wait $c
 node tools/assets.mjs models "$TMP"

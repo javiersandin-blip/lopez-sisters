@@ -879,9 +879,9 @@ def build(sis):
 
 
 reset()
-# ONLY=papis, ONLY=tiets, ONLY=avis or ONLY=nenes builds just that couple, to look at them while they are being modelled
-SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets', 'avis', 'nenes') else None
-import papis, tiets, avis
+# ONLY=papis, ONLY=tiets, ONLY=avis, ONLY=amics or ONLY=nenes builds just those, to look at them while they are being modelled
+SOLS = os.environ.get('ONLY') if os.environ.get('ONLY') in ('papis', 'tiets', 'avis', 'amics', 'nenes') else None
+import papis, tiets, avis, amics
 if SOLS in (None, 'nenes'):
     a = build('mar')
     b = build('mir')
@@ -894,6 +894,9 @@ if SOLS in (None, 'tiets'):
 if SOLS in (None, 'avis'):
     avis.build('avi')
     avis.build('iai')
+if SOLS in (None, 'amics'):
+    for k in amics.AM:
+        amics.build(k)
 export(OUT)
 tri = {}
 for ob in bpy.data.objects:
@@ -902,6 +905,11 @@ for ob in bpy.data.objects:
         tri[k] = tri.get(k, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
 print('TRI', tri)
 if SHOT:
+    if SOLS == 'amics':
+        for i, k in enumerate(amics.AM):
+            bpy.data.objects[k].location.x = (i - 2) * .62
+        render(SHOT + '/amics.png', (0, 0, .72), 7.4, (1600, 900), az=10, el=6, lens=95)
+        render(SHOT + '/amics_back.png', (0, 0, .72), 7.4, (1600, 900), az=165, el=10, lens=95)
     if SOLS in (None, 'papis'):
         papis.shots(SHOT, 'papis', {'pap': -.32, 'mam': .30})
     if SOLS in (None, 'tiets'):
@@ -910,7 +918,7 @@ if SHOT:
         papis.shots(SHOT, 'avis', {'avi': -.32, 'iai': .30})
 if SHOT and SOLS in (None, 'nenes'):
     for ob in bpy.data.objects:  # the grown-ups stand on the same spot
-        if ob.type == 'MESH' and ob.name[:3] in ('pap', 'mam', 'tio', 'tia', 'avi', 'iai'):
+        if ob.type == 'MESH' and ob.name[:3] in ('pap', 'mam', 'tio', 'tia', 'avi', 'iai', *amics.AM):
             ob.hide_render = True
             ob.name = ob.name.replace('__', '_')
     a.location.x = -.34

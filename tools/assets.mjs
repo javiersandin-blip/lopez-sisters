@@ -14,7 +14,7 @@ const root = new URL('../', import.meta.url);
 const models = new URL('public/models/', root);
 const icons = new URL('public/icons/', root);
 /** Kilobytes over the network (gzip) and thousands of triangles. */
-const BUDGET = { 'mon.glb': [1900, 510], 'terres.glb': [950, 240], 'girona.glb': [830, 200], 'personatges.glb': [1700, 420] };
+const BUDGET = { 'mon.glb': [1900, 510], 'terres.glb': [950, 240], 'girona.glb': [830, 200], 'colla.glb': [420, 130], 'personatges.glb': [1700, 450] };
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);

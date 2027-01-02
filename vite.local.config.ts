@@ -18,7 +18,7 @@ function oneFile(): Plugin {
           delete bundle[name];
         }
       const models = Object.fromEntries(
-        ['personatges', 'mon', 'terres', 'girona'].map((m) => [m, readFileSync(join(import.meta.dirname, `public/models/${m}.glb`), 'base64')]),
+        ['personatges', 'mon', 'terres', 'girona', 'colla'].map((m) => [m, readFileSync(join(import.meta.dirname, `public/models/${m}.glb`), 'base64')]),
       );
       models.detalls = readFileSync(join(import.meta.dirname, 'public/textures/detalls.webp'), 'base64');
       const head = `document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));globalThis.LOPEZ_MODELS=${JSON.stringify(models)};\n`;
