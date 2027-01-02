@@ -37,7 +37,7 @@ const pica = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function frase(p: Papis, f: FetPapis): [string, number?] | null {
   const { familia, qui, n } = p;
   const nom = NOM[familia][qui];
-  const casa = { papis: 'Els papis són a casa', tiets: 'Els tiets són aquí', avis: 'Els avis són a casa' }[familia];
+  const casa = { papis: 'Els papis són aquí', tiets: 'Els tiets són aquí', avis: 'Els avis són a casa' }[familia];
   const sol = qui === 'ella' ? 'ella' : 'ell';
   switch (f) {
     case 'arriba': return [qui === 'tots' ? `Mireu, venen ${nom}!` : `Mireu, ve ${nom}!`, 3000];

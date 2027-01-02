@@ -216,7 +216,7 @@ export class Banda {
         this.cop(p, t, q === 'x' ? 1 : 0.5);
       }
     // a little roll to announce the next part
-    if (ultim && k >= s.per - 2 && f.ple > 0 && s.groove !== 'calma') this.cop('caixa', t, 0.5 + (k - s.per + 2) * 0.35);
+    if (ultim && k >= s.per - 2 && f.ple > 0 && s.groove !== 'calma' && s.groove !== 'nit') this.cop('caixa', t, 0.5 + (k - s.per + 2) * 0.35);
     if (this.rapid) this.cop('maraca', t + e / 2, 0.7);
     for (const q of c.notes) {
       if (q.tic !== k) continue;

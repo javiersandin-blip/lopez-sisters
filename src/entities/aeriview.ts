@@ -175,7 +175,6 @@ export class Vols extends Viatge<Of<'aeri'>> {
     this.marxa = false;
     Object.assign(this.ordre, { gir: 0, puja: 0, dx: 0, dz: 0, boto: false });
     Object.assign(this.altra, { ...this.costat(), y: sim.y - 0.2 });
-    g.view.sostre = 40;
     g.canviaRoba();
     if (this.nom !== 'ala')
       SIS.forEach((k) => {
@@ -196,7 +195,6 @@ export class Vols extends Viatge<Of<'aeri'>> {
       g.views[s].mood = 'normal';
       g.movers[s].body.vx = g.movers[s].body.vz = 0;
     }
-    g.view.sostre = 0;
     g.sea.position.set(0, g.sea.position.y, 0);
     g.audio.engine(-1);
     this.zona = this.g.zone;

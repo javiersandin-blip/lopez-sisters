@@ -16,6 +16,22 @@ export const shared = {
   uSacs: { value: [new THREE.Vector4(0, 0, 0, 9), new THREE.Vector4(0, 0, 0, 9)] },
   /** night, from 0 to 1 */
   uNit: { value: 0 },
+  /** a camp fire and a lantern, seen from the camera; w: strength. Real lights would mean other shaders for everything */
+  uFoc: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+};
+/** The same two in the world. Whoever lights them changes k; the game takes them to the camera. */
+export const FOCS = [{ x: 0, y: 0, z: 0, k: 0 }, { x: 0, y: 0, z: 0, k: 0 }];
+/** Warm light around the fire, before the colour is written. */
+const foc = (s: THREE.WebGLProgramParametersWithUniforms) => {
+  s.uniforms.uFoc = shared.uFoc;
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec4 uFoc[2];')
+    .replace('#include <opaque_fragment>', `for (int i = 0; i < 2; i++) if (uFoc[i].w > .001) {
+      vec3 fl = uFoc[i].xyz + vViewPosition; float fd = dot(fl, fl);
+      // half of the colour of things, half of the fire: green grass does not turn lemon
+      outgoingLight += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), .6) * vec3(1.15, .5, .17) * (uFoc[i].w * (max(dot(normal, fl * inversesqrt(fd)), 0.) * .8 + .2) / (1. + fd * .35));
+    }
+    #include <opaque_fragment>`);
 };
 export const CAPA = { herba: 0, fulles: 1, sorra: 2, terra: 3, roca: 4, neu: 5, llambordes: 6, fusta: 7 } as const;
 
@@ -57,6 +73,7 @@ export function toyMaterial(opts: { sway?: number; rim?: number; open?: boolean;
   const sway = opts.sway ?? 0;
   const rim = opts.rim ?? 0.22;
   m.onBeforeCompile = (s) => {
+    foc(s);
     s.uniforms.uTime = shared.uTime;
     s.uniforms.uRim = shared.uRim;
     if (opts.detall) {
@@ -221,6 +238,7 @@ export function detailTexture(size = 256): THREE.DataTexture {
 export function terrainMaterial(detail: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.55 });
   m.onBeforeCompile = (s) => {
+    foc(s);
     s.uniforms.uDetail = { value: detail };
     s.uniforms.uCapes = shared.uCapes;
     s.uniforms.uTime = shared.uTime;

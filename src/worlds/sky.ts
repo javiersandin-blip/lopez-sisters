@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { damp, rng } from '../engine/math.ts';
 import { paint, shared } from '../engine/materials.ts';
 import type { Hora } from './llum.ts';
+import { POL, VIA } from '../entities/acampada.ts';
 import { merge } from '../engine/assets.ts';
 import type { Zone } from './terrain.ts';
 
@@ -48,6 +49,11 @@ export class Sky {
     uSunCol: { value: new THREE.Color('#fff6dc') },
     uNit: shared.uNit,
     uTime: shared.uTime,
+    /** Milky Way, 0..1: only far from the lights of the towns. uGir turns the stars around the pole */
+    uVia: { value: 0 },
+    uViaN: { value: new THREE.Vector3(...VIA) },
+    uPol: { value: new THREE.Vector3(...POL) },
+    uGir: { value: 0 },
   };
 
   private sunK = 3.4;
@@ -60,8 +66,11 @@ export class Sky {
       uniforms: this.u,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `
-        varying vec3 vD; uniform vec3 uTop,uMid,uLow,uSun,uSunCol; uniform float uNit, uTime;
+        varying vec3 vD; uniform vec3 uTop,uMid,uLow,uSun,uSunCol; uniform float uNit, uTime, uVia, uGir; uniform vec3 uViaN, uPol;
         float h1(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+          return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }
         void main(){
           vec3 d = normalize(vD);
           float h = max(d.y, 0.);
@@ -70,12 +79,20 @@ export class Sky {
           float s = max(dot(d, uSun), 0.);
           c += uSunCol * (pow(s, 900.) * 3. + pow(s, 60.) * .28 + pow(s, 8.) * .12) * (1. - uNit);
           if (uNit > .01) {
-            vec3 q = d * 46., i = floor(q);
+            float gc = cos(uGir), gs = sin(uGir);
+            vec3 g0 = d * gc + cross(uPol, d) * gs + uPol * dot(uPol, d) * (1. - gc);
+            vec3 q = g0 * 46., i = floor(q);
             float r = h1(i);
             if (r > .86) {
               vec3 o = vec3(h1(i + 7.), h1(i + 13.), h1(i + 29.)) * .6 + .2;
               float g = length(q - i - o) / (.05 + .10 * pow(h1(i + 3.), 4.));
               c += vec3(1., .96, .88) * smoothstep(1., 0., g) * (.65 + .35 * sin(uTime * (1. + r * 3.) + r * 90.)) * smoothstep(.02, .25, h) * uNit;
+            }
+            if (uVia > .01) {
+              float a = dot(g0, uViaN), w = .16 + .1 * n3(g0 * 3.);
+              float b = smoothstep(w, 0., abs(a)) * (.35 + .9 * n3(g0 * 9.) * n3(g0 * 21. + 4.));
+              b *= 1. - .6 * smoothstep(.06, 0., abs(a + .03 * sin(g0.y * 9.))) * n3(g0 * 13. + 9.);
+              c += vec3(.36, .42, .62) * .78 * b * smoothstep(.03, .3, h) * uVia * uNit;
             }
             // the moon, with its seas
             float m = smoothstep(.99925, .99940, s);

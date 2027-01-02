@@ -5,6 +5,7 @@ import { merge, plain, type Assets } from '../engine/assets.ts';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import type { Body } from '../engine/physics.ts';
 import type { Sis } from './control.ts';
+import { AMIGUES, PETITES, type Amiga } from './pati.ts';
 
 type J = 'hips' | 'torso' | 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'legL' | 'legR' | 'shinL' | 'shinR';
 const JOINTS: J[] = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'];
@@ -20,14 +21,18 @@ export type Outfit = 'a' | 'e' | 'm' | 'n' | 'b';
 export type Mood = 'normal' | 'festa' | 'saluda' | 'empeny' | 'abraca' | 'compta' | 'mira' | 'riu';
 /** What the picture needs to know: a Mover, or one of the parents. */
 export interface Cos { readonly body: Body; readonly yaw: number; readonly speed: number; readonly t: { readonly speed: number }; readonly floating: boolean; readonly pounding: number; readonly hook: unknown; readonly jumps: number }
-export type Persona = Sis | 'pap' | 'mam' | 'tio' | 'tia' | 'avi' | 'iai';
+export type Persona = Sis | 'pap' | 'mam' | 'tio' | 'tia' | 'avi' | 'iai' | Amiga;
 
 export class SisterView {
   readonly root = new THREE.Group();
   /** squash and stretch */
   private readonly body: THREE.Object3D;
   readonly sis: Persona;
+  /** anybody who is not one of the sisters: fewer clothes, no bubble */
   private readonly gran: boolean;
+  /** a child, tall as Mireia or small as Martina */
+  private readonly nen: boolean;
+  private readonly petit: boolean;
   private readonly n = {} as Record<J, THREE.Object3D>;
   private readonly rest = new Map<THREE.Object3D, THREE.Vector3>();
   private readonly eyes: THREE.Object3D[] = [];
@@ -113,6 +118,20 @@ export class SisterView {
   equilibri = false;
   /** Carrying something with both hands. */
   porta = false;
+  /** lying on her back; the eyes close when she sleeps */
+  jeu = false;
+  dorm = false;
+  /** turning a long rope: the angle of the hand */
+  corda: number | null = null;
+  /** hopscotch: 1 on one foot, 2 feet apart */
+  coix = 0;
+  /** holding a stick in front of her */
+  pal = false;
+  /** where her right hand is, in the world */
+  ma(out: THREE.Vector3) {
+    this.n.foreR.updateWorldMatrix(true, false);
+    return out.set(0, this.petit ? -0.13 : -0.185, 0.02).applyMatrix4(this.n.foreR.matrixWorld);
+  }
   /** at the ball with the putter: how far the club is, back (-) or forward (+) */
   golf: { k: number } | null = null;
   /** Throwing a snowball: from 1 to 0. */
@@ -138,6 +157,8 @@ export class SisterView {
   constructor(assets: Assets, sis: Persona, mat: THREE.Material) {
     this.sis = sis;
     this.gran = sis !== 'mar' && sis !== 'mir';
+    this.nen = !this.gran || (AMIGUES as readonly string[]).includes(sis);
+    this.petit = sis === 'mar' || (PETITES as readonly string[]).includes(sis);
     const src = assets.people.getObjectByName(sis)!;
     this.body = src.clone(true);
     this.root.add(this.body);
@@ -306,6 +327,16 @@ export class SisterView {
   private mesh!: THREE.SkinnedMesh;
   private shade!: THREE.SkinnedMesh;
   private isGhost = false;
+  /** Far away: the body of the shadow, with a third of the triangles, and no shadow of her own. */
+  set lluny(on: boolean) {
+    if (on === this.esLluny) return;
+    this.esLluny = on;
+    const s = this.simple[this.worn].drawRange;
+    this.mesh.castShadow = !on;
+    if (on) this.mesh.geometry.setDrawRange(s.start, s.count);
+    else this.mesh.geometry.setDrawRange(0, s.start);
+  }
+  private esLluny = false;
   set ghost(on: boolean) {
     this.isGhost = on;
     this.shade.visible = on && !this.seat;
@@ -442,7 +473,7 @@ export class SisterView {
 
   update(m: Cos, dt: number) {
     const b = m.body;
-    const mar = this.sis === 'mar';
+    const mar = this.petit;
     this.t += dt;
     const t = this.t;
     const root = this.root;
@@ -457,6 +488,9 @@ export class SisterView {
       const k = Math.sin(a) * h;
       root.position.set(b.x - Math.sin(m.yaw) * k, b.y + h * (1 - Math.cos(a)) + Math.sin(t * 1.7) * 0.05, b.z - Math.cos(m.yaw) * k);
       root.rotation.set(a, m.yaw, this.bus.lean, 'YXZ');
+    } else if (this.jeu) {
+      root.position.set(b.x, b.y + 0.13, b.z);
+      root.rotation.set(-Math.PI / 2, m.yaw, 0, 'YXZ');
     } else {
       root.position.set(b.x, b.y, b.z);
       root.rotation.set(0, m.yaw, this.inclina, 'YXZ');
@@ -464,7 +498,7 @@ export class SisterView {
 
     const sp = Math.min(1, m.speed / m.t.speed);
     // short steps when walking, long ones when running
-    const stride = (mar ? 1.53 : this.gran ? 2.5 : 2.25) * (0.6 + 0.4 * sp);
+    const stride = (mar ? 1.53 : this.nen ? 2.25 : 2.5) * (0.6 + 0.4 * sp);
     this.phase += (m.speed * dt * Math.PI * 2) / stride;
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);
@@ -502,6 +536,16 @@ export class SisterView {
         set(p.armR, -1.05 + w * 0.22, 0, 0.1);
         p.foreL[0] = p.foreR[0] = -0.3;
       }
+    } else if (this.jeu) {
+      const br = Math.sin(t * (this.dorm ? 1.5 : 2));
+      p.torso[0] = br * 0.02;
+      set(p.armL, this.dorm ? -0.5 : 0.05, 0, this.dorm ? -0.3 : 0.5);
+      set(p.armR, this.dorm ? -0.5 : 0.05, 0, this.dorm ? 0.3 : -0.5);
+      p.foreL[0] = p.foreR[0] = this.dorm ? -1.1 : -0.1;
+      p.legL[2] = 0.08;
+      p.legR[2] = -0.08;
+      p.head[1] = this.dorm ? 0.3 : Math.sin(t * 0.5) * 0.25;
+      rate = 8;
     } else if (this.rem) {
       const { fase, costat: q } = this.rem;
       const pull = Math.sin(fase);
@@ -635,7 +679,7 @@ export class SisterView {
       p.shinL[0] = 0.8;
       p.shinR[0] = 0.5;
     } else if (!b.grounded || this.carried) {
-      if (this.carried || (m.floating && mar)) {
+      if (this.carried || (m.floating && this.sis === 'mar')) {
         const w = Math.sin(t * 5);
         p.hips[0] = 0.12;
         set(p.armL, -0.5 + w * 0.12, 0, 1.5 + w * 0.14);
@@ -677,7 +721,7 @@ export class SisterView {
       rate = 13;
     } else if (this.mood === 'abraca') {
       const w = Math.sin(t * 3.4) * 0.05;
-      if (this.gran) {
+      if (!this.nen) {
         // down on their knees, at the height of a small one
         p.torso[0] = 0.42;
         p.head[0] = 0.1;
@@ -800,6 +844,34 @@ export class SisterView {
       p.foreL[0] = p.foreR[0] = -0.35;
       p.torso[0] -= 0.06;
     }
+    if (this.coix && b.grounded) {
+      if (this.coix === 1) {
+        p.legR[0] = -0.35;
+        p.shinR[0] = 1.5;
+        p.hips[2] = -0.05;
+      } else {
+        p.legL[2] = 0.42;
+        p.legR[2] = -0.42;
+        lift -= 0.03;
+      }
+      set(p.armL, -0.2, 0, 1.15 + Math.sin(t * 7) * 0.08);
+      set(p.armR, -0.2, 0, -1.15 + Math.sin(t * 7) * 0.08);
+      rate = 18;
+    }
+    if (this.pal) {
+      set(p.armR, -1.15, 0, 0.1);
+      p.foreR[0] = -0.35;
+    }
+    if (this.corda !== null) {
+      // the whole arm draws a circle
+      const [q, r] = [Math.sin(this.corda), Math.cos(this.corda)];
+      set(p.armR, -1.25 + r * 0.55, 0, q * 0.4 - 0.1);
+      p.foreR[0] = -0.3;
+      set(p.armL, 0.1, 0, 0.55);
+      p.foreL[0] = -1.5;
+      p.torso[1] = -q * 0.06;
+      rate = 30;
+    }
     if (this.llanca > 0) {
       // throwing: the right arm comes over the head
       const q = 1 - this.llanca;
@@ -809,7 +881,7 @@ export class SisterView {
       rate = 34;
     }
     for (let i = 0; i < 2; i++) this.pend[i]! += (this.pendent[i]! - this.pend[i]!) * damp(8, dt);
-    const lliure = !this.seat && !this.esqui && !this.rem && !this.golf && !this.penja && !this.bus && !b.swimming && !m.pounding;
+    const lliure = !this.seat && !this.esqui && !this.rem && !this.golf && !this.penja && !this.bus && !this.jeu && !b.swimming && !m.pounding;
     if (lliure && b.grounded && this.cos.ajup > 0.02) {
       // the knees take the landing
       const q = this.cos.ajup;
@@ -901,7 +973,7 @@ export class SisterView {
       const g = this.glide;
       this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
       // with the adventure outfit or the woolly hat, the straw one only comes out of the backpack to glide
-      this.hat.scale.setScalar(this.bus || this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
+      this.hat.scale.setScalar(this.jeu ? 0 : this.bus || this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
     }
     this.gorra?.scale.setScalar(this.roba.cap.o ? 0.001 : this.gorraMida);
@@ -932,7 +1004,7 @@ export class SisterView {
 
     this.blink -= dt;
     if (this.blink < 0) this.blink = 1.8 + Math.random() * 3.4;
-    const shut = this.blink < 0.13 ? 0.1 : this.mood === 'abraca' || this.mood === 'compta' ? 0.12 : this.mood === 'riu' ? 0.3 : this.mood === 'festa' && Math.sin(t * 3) > 0.4 ? 0.3 : 1;
+    const shut = this.dorm ? 0.1 : this.blink < 0.13 ? 0.1 : this.mood === 'abraca' || this.mood === 'compta' ? 0.12 : this.mood === 'riu' ? 0.3 : this.mood === 'festa' && Math.sin(t * 3) > 0.4 ? 0.3 : 1;
     for (const e of this.eyes) e.scale.y += (shut - e.scale.y) * damp(40, dt);
   }
 }

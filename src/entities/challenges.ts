@@ -920,7 +920,7 @@ class Arc extends Challenge<Of<'arc'>> {
   }
 }
 
-export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' | 'aigua' | 'torres' | 'golf' | 'taula' | 'fulles' | 'vol' | 'russa' | 'cavallets' | 'gols' | 'equilibri' | 'melodia' | 'xoc' | 'avio' | 'tirolina' | 'corda' | 'explora' | 'escala' | 'hort' | 'gallines' | 'busseig' | 'aeri' }>): Challenge {
+export function makeChallenge(game: Game, g: Exclude<Goal, { kind: 'kart' | 'baixada' | 'ninot' | 'boles' | 'aigua' | 'torres' | 'golf' | 'taula' | 'fulles' | 'vol' | 'russa' | 'cavallets' | 'gols' | 'equilibri' | 'melodia' | 'xoc' | 'avio' | 'tirolina' | 'corda' | 'explora' | 'escala' | 'hort' | 'gallines' | 'busseig' | 'aeri' | 'foguera' | 'estels' | 'tenda' | 'amagar' | 'comba' | 'xarranca' }>): Challenge {
   switch (g.kind) {
     case 'punt': return new Punt(game, g);
     case 'monedes': return new Monedes(game, g);

@@ -9,7 +9,7 @@ export type Manera = 'pasta' | 'salta' | 'costat' | 'pica' | 'volta' | 'neda' | 
 export interface Ramat { que: Especie; com: Manera; x: number; z: number; r: number; n: number; s: number; y?: number; colors?: readonly string[] }
 export const RAMATS: readonly Ramat[] = [
   // la Garrotxa
-  { que: 'vaca', com: 'pasta', x: -224, z: -76, r: 7, n: 3, s: 1 },
+  { que: 'vaca', com: 'pasta', x: -242, z: -66, r: 6, n: 3, s: 1 },
   { que: 'vaca', com: 'pasta', x: -124, z: -53, r: 3.5, n: 2, s: 1 },
   { que: 'ovella', com: 'pasta', x: -190, z: -60, r: 5, n: 5, s: 1 },
   { que: 'erico', com: 'pasta', x: -174, z: -14, r: 9, n: 3, s: 0.8 },

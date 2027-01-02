@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { angleDelta, clamp, damp, smooth, hyp } from '../engine/math.ts';
 import { PhysicsWorld, type Solid } from '../engine/physics.ts';
 import { Assets, merge, pack } from '../engine/assets.ts';
-import { detailTexture, paint, shared } from '../engine/materials.ts';
+import { FOCS, detailTexture, paint, shared } from '../engine/materials.ts';
 import { FollowCamera } from '../engine/camera.ts';
 import { Fx } from '../engine/fx.ts';
 import type { Input } from '../engine/input.ts';
@@ -12,7 +12,7 @@ import type { Audio } from '../audio/audio.ts';
 import { buildLayout, type Goal, type Layout, type Parada, type Sorpresa, type Stop } from '../worlds/layout.ts';
 import { updateMotions } from '../worlds/motion.ts';
 import { Sky } from '../worlds/sky.ts';
-import { hora, salta } from '../worlds/llum.ts';
+import { hora, moment, NitCamp, salta } from '../worlds/llum.ts';
 import { Terrain, zoneAt, type Zone } from '../worlds/terrain.ts';
 import { makeFalls, makeSea } from '../worlds/water.ts';
 import { WorldView } from '../worlds/build.ts';
@@ -60,6 +60,9 @@ import { Caramels } from './caramels.ts';
 import { VistaCaramels } from './caramelsview.ts';
 import { Busseig } from './busseig.ts';
 import { Vols } from './aeriview.ts';
+import { FetIAmagar, Pati, SaltaCorda, SaltaXarranca } from './patiview.ts';
+import { CelNit, Firmament, Foguera, Tenda } from './acampadaview.ts';
+import { CAMP, ESCOLA } from '../worlds/campescola.ts';
 import type { Mode } from './modes.ts';
 import type { Canco } from '../audio/musica.ts';
 import type { Icona } from '../ui/icones.ts';
@@ -94,7 +97,7 @@ function gift(color: string): THREE.BufferGeometry {
 }
 
 /** Pictures of the newest games in the list beside the map. */
-const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola', xoc: 'auto', avio: 'avio', tirolina: 'tirolina', corda: 'corda', explora: 'lupa', escala: 'nota', hort: 'regadora', gallines: 'gallina', busseig: 'ulleres' };
+const ICONA: Partial<Record<Goal['kind'], Icona>> = { melodia: 'nota', fulles: 'amic', vol: 'globus', russa: 'russa', cavallets: 'cavall', gols: 'pilota', equilibri: 'bola', xoc: 'auto', avio: 'avio', tirolina: 'tirolina', corda: 'corda', explora: 'lupa', escala: 'nota', hort: 'regadora', gallines: 'gallina', busseig: 'ulleres', foguera: 'foc', estels: 'estel', tenda: 'tenda', amagar: 'lupa', comba: 'comba', xarranca: 'xarranca' };
 const NAU: Record<Nau, Icona> = { avioneta: 'avio', helicopter: 'helicopter', ala: 'ala' };
 
 export class Game {
@@ -134,6 +137,8 @@ export class Game {
   /** swings, balls, pianos, the big wheel */
   readonly parc: Parc;
   readonly animals: Animals;
+  /** the friends from school */
+  readonly pati: Pati;
   readonly sorpreses: Sorpreses;
   pushing = false;
   palTarget: Point | null = null;
@@ -343,6 +348,7 @@ export class Game {
     this.mar = new Mar(this);
     this.parc = new Parc(this);
     this.animals = new Animals(this);
+    this.pati = new Pati(this);
     this.sorpreses = new Sorpreses(this);
     this.tirolines = new Tirolines(this);
     this.classic = new Classic(this);
@@ -358,7 +364,7 @@ export class Game {
     this.guarneix();
     this.soap.amount = this.save.data.regals.includes('bombolles') ? 28 : 12;
     this.quality.saving = this.save.data.set.estalvi;
-    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...QUI.flatMap((q) => this.papiViews[q].geometries)], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
+    this.bytes = pack(this.scene, [...this.views.mar.geometries, ...this.views.mir.geometries, ...QUI.flatMap((q) => this.papiViews[q].geometries), ...this.pati.geometries], [...this.assets.map.values()].flatMap((a) => (a.glow ? [a.toy, a.low, a.glow] : [a.toy, a.low])));
     const s = this.layout.spawn;
     this.me.place(s.x + 0.6, s.y, s.z, 0);
     this.pal.place(s.x - 0.6, s.y, s.z, 0);
@@ -804,6 +810,12 @@ export class Game {
       case 'gallines': return new Gallines(this, g);
       case 'busseig': return new Busseig(this, g);
       case 'aeri': return new Vols(this, g);
+      case 'foguera': return new Foguera(this, g);
+      case 'estels': return new CelNit(this, g);
+      case 'tenda': return new Tenda(this, g);
+      case 'amagar': return new FetIAmagar(this, g);
+      case 'comba': return new SaltaCorda(this, g);
+      case 'xarranca': return new SaltaXarranca(this, g);
       default: return makeChallenge(this, g);
     }
   }
@@ -1454,6 +1466,7 @@ export class Game {
     for (const q of this.modes) q.present(dt, t);
     this.secrets.update(dt, t);
     this.animals.update(dt, t);
+    this.pati.update(dt);
     this.sorpreses.update(dt, t);
     this.classic.update(dt, t);
     this.updateBlocs(dt, t);
@@ -1468,8 +1481,9 @@ export class Game {
         this.views.mar.mood = this.views.mir.mood = 'normal';
       }
     } else if (this.playing) {
-      this.views[this.active].mood = this.hug ? 'abraca' : this.pushing ? 'empeny' : 'normal';
-      this.views[this.pal.sis].mood = this.hug ? 'abraca' : 'normal';
+      const gest = this.mode?.gest;
+      this.views[this.active].mood = gest ?? (this.hug ? 'abraca' : this.pushing ? 'empeny' : 'normal');
+      this.views[this.pal.sis].mood = gest ?? (this.hug ? 'abraca' : 'normal');
       // her silhouette behind things is for walking: on a ride it would only get in the way
       for (const k of ['mar', 'mir'] as const) this.views[k].ghost = k === this.active && !this.mode?.volant;
     }
@@ -1567,11 +1581,13 @@ export class Game {
       const q = this.pal.body;
       this.views[this.pal.sis].root.visible = c.cam.position.distanceTo(V.set(q.x, q.y + q.h * 0.7, q.z)) > 1.3;
     }
+    if (this.playing && !this.cine) ara?.camera?.(c, dt);
     this.input.lookX = this.input.lookY = 0;
 
     const p = c.cam.position;
     // on a race and on the title screen it is always day
-    const h = hora(this.time + this.avanc, this.playing ? this.save.data.set.llum : 'dia');
+    this.updateCamp(dt, p);
+    const h = this.camp.on ? hora(this.camp.q) : hora(this.time + this.avanc, this.playing ? this.save.data.set.llum : 'dia');
     this.sky.update(dt, this.playing ? V.set(b.x, b.y, b.z) : V.set(0, 4, 4), p, h);
     this.scene.environmentIntensity = this.sky.entorn;
     if (this.playing) this.mode?.cel?.();
@@ -1584,6 +1600,10 @@ export class Game {
       this.view.clear(p, b.x, y, b.z);
       this.cam.cam.updateMatrixWorld();
       shared.uEye.value.set(b.x, y, b.z).applyMatrix4(this.cam.cam.matrixWorldInverse);
+      FOCS.forEach((f, i) => {
+        V.set(f.x, f.y, f.z).applyMatrix4(this.cam.cam.matrixWorldInverse);
+        shared.uFoc.value[i]!.set(V.x, V.y, V.z, f.k);
+      });
     }
     this.fall.visible = hyp(p.x - 32, p.z + 58) < 110;
     if (this.fall.visible && Math.random() < dt * 22) this.fx.burst(32 + (Math.random() - 0.5) * 6, 10.3, -58.6, { n: 1, color: '#ffffff', speed: 0.8, up: 1.1, size: 1.5, life: 1.1, gravity: 0.6, alpha: 0.3 });
@@ -1598,6 +1618,39 @@ export class Game {
         this.hud();
       }
     }
+  }
+
+  /** the night of those who camp, and the stars that are seen from there */
+  readonly camp = new NitCamp();
+  readonly firmament = new Firmament(this.scene);
+  /** It gets dark at once, and it stays night for as long as they camp. */
+  acampa() {
+    this.camp.comenca(moment(this.time + this.avanc, this.save.data.set.llum));
+  }
+  /** They have slept: it is morning, also on the clock of always. */
+  despertaDeDia() {
+    const s = this.save.data.set;
+    this.camp.para();
+    if (s.llum === 'nit') s.llum = 'dia';
+    else if (s.llum === 'auto') this.avanc += salta(this.time + this.avanc, false);
+    this.save.write();
+  }
+  private updateCamp(dt: number, cam: THREE.Vector3) {
+    const c = this.camp;
+    if (c.step(dt)) this.despertaDeDia();
+    const b = this.me.body;
+    const d = hyp(b.x - CAMP.x, b.z - CAMP.z);
+    if (c.on && !c.matina && !this.ocupada && (d > 42 || !this.playing)) {
+      // they leave: with the usual clock the night goes on, and dawn comes in its own time
+      if (this.save.data.set.llum === 'auto' && c.quieta) this.avanc += salta(this.time + this.avanc, true);
+      c.para();
+    }
+    const u = this.sky.u;
+    const aprop = this.playing && d < 60;
+    u.uVia.value += ((aprop && c.on ? 1 : 0) - u.uVia.value) * damp(0.9, dt);
+    u.uGir.value = this.mode instanceof Tenda ? this.mode.gir : 0;
+    this.view.sostre = this.mode instanceof Vols ? 40 : c.on && aprop ? 90 : 0;
+    this.firmament.update(aprop && c.on ? shared.uNit.value : 0, cam, u.uGir.value, this.renderer.domElement.height / 900);
   }
 
   private entorn!: Entorn;
@@ -1793,6 +1846,7 @@ export class Game {
     const { carrusel: c } = this.layout.fira;
     if (this.mode instanceof Russa || this.mode instanceof Cavallets || this.mode instanceof AutosXoc || this.mode instanceof Avio || (z === 'barcelona' && (hyp(b.x - c.x - 4, b.z - c.z) < 30 || this.alParc(b)))) return 'fira';
     if (this.mode instanceof Vols) return 'vol';
+    if (this.camp.on && hyp(b.x - CAMP.x, b.z - CAMP.z) < 36) return 'acampada';
     if (this.muntades) return 'cavall';
     if (this.sorpreses.musica || this.classic.musica) return 'fira';
     return null;
@@ -1833,7 +1887,7 @@ export class Game {
     this.quadres.update(b.x, b.z);
     const m = this.dins < 0 ? 0 : 0.35;
     this.dins = this.ocupada ? -1 : this.layout.cases.findIndex((c) => b.x > c.x0 - m && b.x < c.x1 + m && b.z > c.z0 - m && b.z < c.z1 + m - 0.15 && b.y > c.y0 && b.y < c.y1);
-    const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : this.alParc(b) ? 'El parc d’atraccions' : hyp(b.x - AVENTURA.x, b.z - AVENTURA.z) < 15 ? 'El parc d’aventures' : hyp(b.x - AERODROM.x, b.z - AERODROM.z) < 24 && !this.ocupada ? 'L’aeròdrom' : '';
+    const nom = this.dins >= 0 ? this.layout.cases[this.dins]!.nom : hyp(b.x + 58, b.z - 11) < 15 ? 'Casa a l’Ametlla' : this.alParc(b) ? 'El parc d’atraccions' : hyp(b.x - AVENTURA.x, b.z - AVENTURA.z) < 15 ? 'El parc d’aventures' : hyp(b.x - AERODROM.x, b.z - AERODROM.z) < 24 && !this.ocupada ? 'L’aeròdrom' : hyp(b.x - CAMP.x, b.z - CAMP.z) < 15 ? 'El campament' : hyp(b.x - ESCOLA.x, b.z - ESCOLA.z - 8) < 13.5 ? 'L’escola' : '';
     if (nom !== this.lloc) {
       this.lloc = nom;
       if (nom && !this.race && !this.ocupada) this.ui.zone(nom);
@@ -1842,7 +1896,7 @@ export class Game {
     this.gelT -= dt;
     if (!this.act && !this.cine && !this.race && !this.ocupada && b.grounded && this.gelT < 0 && hyp(g.x - b.x, g.z - b.z) < 1.9 && Math.abs(g.y - b.y) < 1) this.act = { label: 'Demana un gelat', icon: 'gelat', run: this.gelat };
     // the beds upstairs: to sleep until it is night, or until morning
-    if (!this.act && !this.cine && b.grounded && this.dins >= 0 && this.layout.cases[this.dins]!.model !== 'masia' && b.y > this.layout.cases[this.dins]!.y0 + 2) this.act = { label: this.esNit ? 'Desperta’t de dia' : 'Espera que es faci de nit', icon: 'casa', run: () => this.passaHores() };
+    if (!this.act && !this.cine && b.grounded && this.dins >= 0 && !['masia', 'escola'].includes(this.layout.cases[this.dins]!.model) && b.y > this.layout.cases[this.dins]!.y0 + 2) this.act = { label: this.esNit ? 'Desperta’t de dia' : 'Espera que es faci de nit', icon: 'casa', run: () => this.passaHores() };
     for (const p of this.layout.piscines) if (hyp(b.x - p.x, b.z - p.z) < hyp(b.x - this.bassa.x, b.z - this.bassa.z)) this.bassa = p;
     const p = this.bassa;
     this.moll = b.y < p.y && b.y > p.y - 0.6 && Math.abs(b.x - p.x) < p.hw && Math.abs(b.z - p.z) < p.hd;

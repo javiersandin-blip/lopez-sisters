@@ -2,8 +2,8 @@
 import type { Zone } from '../worlds/terrain.ts';
 
 export type Instrument = 'ukulele' | 'pizzicato' | 'marimba' | 'campanetes' | 'steel' | 'xiulet' | 'flauta' | 'clarinet' | 'acordio' | 'piano' | 'trompeta' | 'baix' | 'tuba';
-export type Groove = 'saltiro' | 'calipso' | 'giga' | 'neu' | 'rumba' | 'vals' | 'motor' | 'calma' | 'polca';
-export type Canco = Zone | 'fira' | 'curses' | 'cavall' | 'taula' | 'vol';
+export type Groove = 'saltiro' | 'calipso' | 'giga' | 'neu' | 'rumba' | 'vals' | 'motor' | 'calma' | 'nit' | 'polca';
+export type Canco = Zone | 'fira' | 'curses' | 'cavall' | 'taula' | 'vol' | 'acampada';
 
 interface Escrita {
   /** quarters in a minute */
@@ -86,6 +86,13 @@ export const CANCONS: Record<Canco, Escrita> = {
     ma: 'a4 . c5 . f5 . e5 f5 | g5 . e5 . c5 - . . | a5 . g5 f5 c5 . f5 . | d5 - f5 - bb5 - . . | a5 . c6 . a5 . f5 . | a5 . f5 . d5 - f5 . | g5 . bb5 . g5 . e5 . | f5 . a5 . f5 - . .',
     b: 'Bb | F | C | Dm | Bb | F | G | C',
     mb: 'd5 f5 bb5 . a5 . f5 . | c5 f5 a5 . g5 . f5 . | e5 . g5 . c6 . g5 . | a5 - f5 - d5 - . . | bb5 . a5 . f5 . d5 . | c5 . f5 . a5 - . . | b5 . g5 . d5 . g5 . | e5 . g5 . c6 - . .',
+  },
+  acampada: {
+    bpm: 96, swing: 0, per: 6, groove: 'nit', lead: ['flauta', 'campanetes'], coixi: 'ukulele', baix: 'baix',
+    a: 'G | Em | C | D | G | Em | Am D | G',
+    ma: 'd5 - - g5 - b5 | b5 - a5 g5 - . | e5 - g5 c6 - g5 | a5 - - f#5 - . | d5 - - g5 - b5 | b5 - a5 g5 - e5 | c5 - e5 d5 - f#5 | g5 - - - . .',
+    b: 'C | G | D | Em | C | G | A | D',
+    mb: 'e5 - g5 c6 - . | d5 - g5 b5 - . | a5 - f#5 d5 - f#5 | g5 - e5 b4 - . | c5 - e5 g5 - e5 | d5 - b4 g5 - . | e5 - c#5 a5 - g5 | f#5 - - d5 - .',
   },
   fira: {
     bpm: 172, swing: 0, per: 6, groove: 'vals', lead: ['acordio', 'campanetes'], coixi: 'acordio', baix: 'tuba',
@@ -196,5 +203,6 @@ export const RITMES: Record<Groove, Ritme> = {
   vals: { baix: [[0, 0, 2]], coixi: [[2, 1], [4, 0.8]], perc: { bombo: 'x.....', caixa: '..o.o.', picarols: 'x.....' } },
   motor: { baix: [[0, 0, 1], [1, 0, 1], [2, 0, 1], [3, 2, 1], [4, 0, 1], [5, 0, 1], [6, 2, 1], [7, 1, 1]], coixi: [[1, 0.8], [3, 1], [6, 1]], perc: { bombo: 'x..xx...', caixa: '..x...x.', maraca: 'xoxoxoxo', pandereta: '..x...x.' } },
   calma: { baix: [[0, 0, 4], [4, 2, 3]], coixi: [[0, 0.6], [2, 0.5], [4, 0.6], [6, 0.5]], arpegi: true, perc: { maraca: '..o...o.' } },
+  nit: { baix: [[0, 0, 4]], coixi: [[0, 0.6], [2, 0.5], [3, 0.35], [4, 0.5]], arpegi: true, perc: { maraca: '..o.o.' } },
   polca: { baix: [[0, 0, 1], [4, 2, 1]], coixi: [[2, 1], [6, 1]], perc: { bombo: 'x...x...', caixa: '..o...o.', fusta: 'o.oxo.ox' } },
 };

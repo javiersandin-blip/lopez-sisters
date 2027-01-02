@@ -19,6 +19,7 @@ import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
 import type { Tram } from './cable.ts';
 import { SALT } from './layoutaeri.ts';
+import { acampada, escola } from './layoutacampada.ts';
 import { boscGirona, llunyPonent } from './layoutgirona.ts';
 import { boscPonent, ponent } from './layoutponent.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
@@ -93,6 +94,14 @@ export type Goal = GoalBase &
     | { kind: 'explora'; llocs: (Point & { nom: string; text: string })[] }
     /** flying: hoops for the plane, parcels for the helicopter, stars and a target for the wing. or and plata: seconds, or stars */
     | { kind: 'aeri'; que: Nau; base: Point; yaw: number; punts: (Point & { nom: string })[]; termiques: { x: number; z: number }[]; fi?: Point; or: number; plata: number }
+    /** camping: wood for the fire and marshmallows, the sky of summer, and a night in the tent */
+    | { kind: 'foguera'; foc: Point; branques: Point[]; seients: [Point, Point] }
+    | { kind: 'estels'; manta: Point }
+    | { kind: 'tenda'; tenda: Point }
+    /** at school with the friends: hide and seek, the long rope and hopscotch. files: its rows, d: half the distance between the two squares of a double one */
+    | { kind: 'amagar'; compta: Point; llocs: Point[]; or: number; plata: number }
+    | { kind: 'comba'; a: Point; b: Point }
+    | { kind: 'xarranca'; files: (Point & { d: number })[] }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -908,6 +917,8 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
   const eines = { L, w, H, P, box, cyl, wall, post, prop, coins, line, mushroom, van, bloc, totem };
   ponent(eines);
   llunyPonent(eines);
+  acampada(eines);
+  escola(eines);
   scatter(L, terrain, w, prop, post);
   boscPonent(L, terrain, w, prop, post);
   boscGirona(L, terrain, w, prop, post);

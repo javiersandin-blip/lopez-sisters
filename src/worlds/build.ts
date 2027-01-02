@@ -19,7 +19,7 @@ const C = (h: string) => new THREE.Color(h);
 interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number; max?: number }
 
 /** Buildings that are looked at from far away: they keep their detail longer. */
-const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma', 'masia', 'onyar', 'pont_ferro', 'catedral', 'hangar', 'muralla', 'torre_muralla', 'piano_cua']);
+const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma', 'masia', 'onyar', 'pont_ferro', 'catedral', 'hangar', 'muralla', 'torre_muralla', 'piano_cua', 'escola', 'tenda']);
 export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();
@@ -509,7 +509,7 @@ export class WorldView {
   private props(list: Prop[]) {
     const groups = new Map<string, Prop[]>();
     for (const p of list) {
-      if (/^(cabana|masia)_(tapa|dins)$/.test(p.a)) continue; // these ones come off: see cases
+      if (/^(cabana|masia|escola)_(tapa|dins)$/.test(p.a)) continue; // these ones come off: see cases
       const k = `${p.a}|${Math.floor(p.x / SECTOR)}|${Math.floor(p.z / SECTOR)}`;
       const g = groups.get(k);
       if (g) g.push(p);

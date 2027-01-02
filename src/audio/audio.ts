@@ -346,6 +346,10 @@ export class Audio {
       case 'glopada': for (let i = 0; i < 4; i++) this.tone(300 + Math.random() * 260, t + i * 0.07 + Math.random() * 0.03, 0.09, 0.035, 'sine', o, 620 + Math.random() * 300); break;
       case 'foto': this.hiss(t, 0.03, 0.2, 3200, 2400, 2); this.hiss(t + 0.09, 0.05, 0.16, 2200, 1500, 2); break;
       case 'caramel': seq([72, 76, 79, 84, 91], 0.055, 'marimba', 0.42); this.tone(520, t + 0.1, 0.4, 0.12, 'sine', o, 1560); break;
+      case 'cruix': this.hiss(t, 0.018 + k * 0.02, 0.12 + k * 0.16, 2400 + Math.random() * 3800, 900, 1.6, 'bandpass', o); if (k > 0.75) this.tone(190 + Math.random() * 90, t, 0.04, 0.07, 'triangle', o, 90); break;
+      case 'bufa': this.hiss(t, 0.45, 0.16, 420, 900, 0.7, 'bandpass', o); this.hiss(t + 0.1, 0.4, 0.07, 1400, 2600, 0.8, 'bandpass', o); break;
+      case 'estel': seq([103, 100, 96, 91, 88, 84], 0.05, 'campana', 0.16, 0.7); this.hiss(t, 0.7, 0.035, 5200, 1500, 2, 'bandpass', o); break;
+      case 'corda': this.hiss(t, 0.16, 0.13, 700, 260, 1.1, 'bandpass', o); this.tone(120, t + 0.03, 0.05, 0.12, 'sine', o, 70); break;
       case 'plana': this.hiss(t, 0.35, 0.12, 500, 1700, 0.7); break;
       case 'esquitx': this.hiss(t, 0.35, 0.3, 1300, 380, 0.6); this.tone(500, t, 0.18, 0.08, 'sine', o, 160); break;
       case 'bolet': this.tone(170, t, 0.35, 0.35, 'sine', o, 760); this.tone(340, t, 0.3, 0.1, 'triangle', o, 1200); break;
@@ -402,6 +406,6 @@ export class Audio {
   }
 }
 export type Sfx =
-  | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'glopada' | 'caramel' | 'foto' | 'plana' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
+  | 'salt' | 'doble' | 'terra' | 'pas' | 'pasFusta' | 'pasSorra' | 'bombolla' | 'glopada' | 'caramel' | 'foto' | 'plana' | 'cruix' | 'bufa' | 'estel' | 'corda' | 'esquitx' | 'bolet' | 'llumeta' | 'estrella' | 'amic' | 'be'
   | 'timbre' | 'derrapa' | 'turbo' | 'caixa' | 'bloc' | 'xoc' | 'claxon' | 'picat' | 'pop' | 'crida' | 'insignia' | 'regal' | 'gairebe' | 'canvi' | 'anella' | 'compte' | 'nota' | 'click' | 'ganxo' | 'llum' | 'empeny' | 'festa' | 'petard' | 'motor' | 'miau' | 'bup' | 'ronc' | 'cava' | 'bota' | 'casc' | 'renill' | 'abraca' | 'riu'
   | 'pedra' | 'campana' | 'fulles' | 'ales' | 'parrupa' | 'piu' | 'gavina' | 'muuu' | 'bee' | 'coc';

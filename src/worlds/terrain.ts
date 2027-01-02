@@ -2,6 +2,7 @@ import { clamp, fbm, lerp, noise, smooth, hyp } from '../engine/math.ts';
 import type { Ground } from '../engine/physics.ts';
 import { andorra } from './pistes.ts';
 import { MIG, PADS_P, PATHS_P, ponent } from './ponent.ts';
+import { PADS_C, PATHS_C } from './campescola.ts';
 import { LLEVANT, PADS_G, PATHS_G, riuAt, TALL } from './riu.ts';
 
 /** Flat clearing: x, z, radius, height, blend width. */
@@ -32,6 +33,7 @@ export const PATHS: Path[] = [
   { pts: [[12, 0, 4], [24, 0, 4], [36, 0, 4]], w: 2.8, b: 6, kind: 'pedra' },
   ...PATHS_P,
   ...PATHS_G,
+  ...PATHS_C,
 ];
 
 export const PADS: Pad[] = [
@@ -56,6 +58,7 @@ export const PADS: Pad[] = [
   { x: -58, z: -20, r: 10, y: 6.5, b: 7 },
   ...PADS_P,
   ...PADS_G,
+  ...PADS_C,
 ];
 
 /** the whole world: corner and size in metres */

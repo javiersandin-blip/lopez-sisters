@@ -1,7 +1,8 @@
 /** What moves the sisters when they do not walk: the snow, the sea, the minigolf. The game asks whichever is on. */
+import type { FollowCamera } from '../engine/camera.ts';
 import type { Zone } from '../worlds/terrain.ts';
 import type { Action } from './challenges.ts';
-import type { Outfit } from './sister.ts';
+import type { Mood, Outfit } from './sister.ts';
 
 export interface Mode {
   readonly ocupada: boolean;
@@ -21,6 +22,10 @@ export interface Mode {
   readonly volant?: boolean;
   /** what they wear while it is on */
   readonly roba?: Outfit;
+  /** the mood of both meanwhile */
+  readonly gest?: Mood;
+  /** places the camera itself, after the usual one */
+  camera?(c: FollowCamera, dt: number): void;
   /** puts its own light after the one of the sky */
   cel?(): void;
   action(): Action | null;

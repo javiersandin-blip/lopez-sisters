@@ -9,6 +9,7 @@ import { desaCopia, diu, obreCopia } from './copies.ts';
 import { vestidor, type VestidorHooks } from './vestidor.ts';
 import { MODELS, type Model, type Opcions } from '../entities/kart.ts';
 import type { Goal, Parada } from '../worlds/layout.ts';
+import { projecta, type Estels } from './estels.ts';
 import { GRUPS, type Grup } from '../worlds/arribada.ts';
 import type { Zone } from '../worlds/terrain.ts';
 import { ICONES, type Icona } from './icones.ts';
@@ -108,6 +109,7 @@ export class UI {
         <div class="crono" hidden></div>
         <div class="poder" hidden>${ic('caramel')}<span></span><b></b></div>
         <div class="aire" role="meter" aria-label="Aire de l’ampolla" aria-valuemin="0" aria-valuemax="100" hidden>${ic('bombolla')}<b></b></div>
+        <div class="figura" aria-hidden="true" hidden></div>
         <svg class="mapa" hidden aria-hidden="true"></svg>
         <div class="dalt">
           <button class="rodo" id="bMapa" aria-label="Mapa del món">${ic('mapa')}</button>
@@ -322,6 +324,17 @@ export class UI {
       el.style.setProperty('--k', `${Math.round(k * 100)}%`);
       el.classList.toggle('poc', k < 0.2);
     }
+  }
+  private figuraId = '';
+  /** The drawing of a constellation, to look for it in the sky. */
+  figura(c: Estels | null) {
+    if ((c?.id ?? '') === this.figuraId) return;
+    this.figuraId = c?.id ?? '';
+    const el = this.root.querySelector('.figura') as HTMLElement;
+    el.hidden = !c;
+    if (!c) return;
+    const p = projecta(c);
+    el.innerHTML = `<svg viewBox="0 0 100 62">${c.tracos.map((t) => `<polyline points="${t.map((i) => `${p[i]!.x.toFixed(1)},${p[i]!.y.toFixed(1)}`).join(' ')}"/>`).join('')}${p.map((q, i) => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${Math.max(1.6, 4.4 - c.estels[i]![2] * 0.6).toFixed(1)}"/>`).join('')}</svg>`;
   }
   private aireK = -1;
   /** Air of the diving bottle, from 0 to 1. */

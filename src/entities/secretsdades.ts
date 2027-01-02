@@ -9,7 +9,7 @@ export const SECRETS: readonly Secret[] = [
   { id: 'ieti', nom: 'El ieti', pic: 'ieti', x: 36, y: 28.7, z: -89, yaw: 0, s: 1 },
   { id: 'balena', nom: 'La balena', pic: 'balena', x: -44, y: -0.25, z: 122, yaw: 1.2, s: 1 },
   { id: 'aneguet', nom: 'L’ànec gegant', pic: 'aneguet', x: 57, y: -0.1, z: 125, yaw: -2.4, s: 11 },
-  { id: 'bolets', nom: 'El ball dels bolets', pic: 'bolet', x: 17, y: 3.7, z: -26, yaw: 0, s: 0.36 },
+  { id: 'bolets', nom: 'El ball dels bolets', pic: 'bolet', x: 9, y: 3.64, z: -25, yaw: 0, s: 0.36 },
   { id: 'campana', nom: 'La campana del volcà', pic: 'campana', x: -188, y: 14.2, z: -61, yaw: 0, s: 1 },
   { id: 'drac', nom: 'El drac de trencadís', pic: 'drac', x: -126.5, y: 4.6, z: 62.6, yaw: Math.PI, s: 1 },
   { id: 'gegants', nom: 'Els gegants', pic: 'gegant', x: -166, y: 3.65, z: 58, yaw: Math.PI, s: 1 },
