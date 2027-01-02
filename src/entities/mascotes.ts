@@ -194,8 +194,8 @@ export class Mascota extends Caminant {
         if (q) {
           this.lost = 0;
           const r = this.go(w, q.x, q.z, dt, 0.05);
-          if (hyp(q.x - b.x, q.y - b.y - 0.35, q.z - b.z) < 0.6) {
-            soap.burst(b.x, b.y + 0.35, b.z, 0.65);
+          if (hyp(q.x - b.x, q.y - b.y - 0.35, q.z - b.z) < 0.8) {
+            soap.burst(b.x, b.y + 0.35, b.z, 0.85);
             this.caught++;
             this.fet('peta');
           } else if (r < 0.8 && b.grounded && q.y - b.y > 0.5) this.jump(Math.min(1.6, q.y - b.y - 0.2));
