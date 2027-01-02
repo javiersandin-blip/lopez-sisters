@@ -233,6 +233,8 @@ Les mesures són d'aquest ordinador, no d'un iPad.
 - **Caramels:** cinc poders d'uns segons, a totes les zones i sempre en llocs on s'arriba a peu. S'acaben en pujar a un kart, en començar una cursa o en entrar en un joc, perquè no alterin cap rècord.
 - **Mapa:** té la forma de Catalunya i cada lloc hi surt a prop d'on és. El món per on es camina manté la seva distribució.
 - **Moviments i superfícies:** inclinació en girar i en frenar, relliscada, pes en aterrar, herba que s'ajup, arbres que es poden sacsejar i textures de fusta, pedra, sorra i herba.
+- **Acampada:** nit, foguera amb llum pròpia (sense llums de motor, que obligarien a recompilar materials), núvols de sucre, set constel·lacions calculades amb les coordenades reals dels estels i una nit a la tenda. Qui marxa del campament de nit continua de nit, i es fa de dia quan toca.
+- **Escola:** edifici amb aula, pati i cinc amics inventats, amb fet i amagar, corda llarga i xarranca, amb nivells diferents per a cada germana.
 - **Cases:** la dels avis i la de l'Ametlla, refetes a partir de com són.
 
 Queda per comprovar en un iPad de debò i amb Safari. La música i els efectes només s'han analitzat, no s'han pogut escoltar.

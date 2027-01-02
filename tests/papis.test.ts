@@ -100,7 +100,7 @@ test('tiets: quieta també acaba bé, i esperen a la platja i a la neu', () => {
   assert.ok(ambTiets({ x: 0, y: 4, z: 11 }, 'ell', 'mar', { quieta: true }).fets.includes('premi'));
   assert.ok(ambTiets({ x: 0, y: 4, z: 11 }, 'ella', 'mar', { quieta: true }).fets.includes('adeu'));
   const { w, L } = MON;
-  assert.equal(L.tiets.length, 2);
+  assert.equal(L.tiets.length, 3);
   for (const [i, q] of L.tiets.entries()) {
     const v = ambTiets({ x: q.x + Math.sin(q.yaw) * 1.7, y: q.y, z: q.z + Math.cos(q.yaw) * 1.7 }, 'ell', 'mir', { llars: L.tiets });
     assert.equal(v.fets[0], 'casa', `lloc ${i}`);
@@ -131,7 +131,7 @@ test('papis: ningú els fa cas i marxen; amb una cursa desapareixen', () => {
 
 test('papis: són a casa, drets i a terra, i donen berenar', () => {
   const { w, L } = mon();
-  assert.equal(L.papis.length, 3);
+  assert.equal(L.papis.length, 4);
   for (const [i, q] of L.papis.entries()) {
     const at = { x: q.x + Math.sin(q.yaw) * 1.7, y: q.y, z: q.z + Math.cos(q.yaw) * 1.7 };
     const v = visita(w, at, 'ell', { llars: L.papis });

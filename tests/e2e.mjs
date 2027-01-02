@@ -189,7 +189,7 @@ await p.evaluate(async () => {
     viatge(c, s, fi, on = c.g.at) {
       begin(c);
       if (!c.running || !g.ocupada) return `no comença: ${g.act?.label}`;
-      if (!until(() => { if (!c.running) return true; if (c.sim) fi(c.sim); return false; }, s)) { c.abort(); return 'no acaba'; }
+      if (!until(() => { if (!c.running) return true; if (c.sim) fi(c.sim); return false; }, s)) { const s = c.sim; const d = JSON.stringify([s?.estat, s?.c, s?.n, c.encesa, g.camp.on, c.prem, c.fi]); c.abort(); return `no acaba ${d}`; }
       settle();
       step(20);
       return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(on, 4)) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
@@ -232,6 +232,82 @@ await p.evaluate(async () => {
     },
     // the star of the merry-go-round is Martina's
     cavallets(c) { if (g.active !== 'mar') g.swap(true); return play.viatge(c, 110, (a) => { if (a.aprop) a.prova(); }); },
+    // ------------------------------------------------ camping: both of them
+    foguera(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        step(10);
+        if (!c.encesa && c.n < c.tenen.length) {
+          begin(c);
+          if (!c.buscant || c.running) return `no busca llenya: ${g.act?.label}`;
+          for (const q of c.g.branques) put(q);
+          if (c.n !== c.tenen.length) return `branques: ${c.n}`;
+        }
+        if (!c.encesa) {
+          // blow on the embers, and leave: the fire stays lit
+          begin(c);
+          let i = 0;
+          if (!until(() => { if (c.brases && i++ % 20 === 0) c.bufa(); return !!c.sim; }, 20)) return `no s’encén: ${c.brases?.k}`;
+          c.abort();
+          step(20);
+        }
+        r.push(play.viatge(c, 120, (t) => c.aguanta(t.estat === 'torra' && t.c < (t.punt.a + t.punt.b) / 2)));
+        c.aguanta(null);
+      }
+      return (r.every((q) => q === true) && c.encesa) || r;
+    },
+    estels(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        step(10);
+        r.push(play.viatge(c, 120, (t) => { const i = t.objectiu(c.dir); if (i < 0) return; const d = t.centreDe(i); c.ull.p = Math.asin(d[1]); c.ull.a = Math.atan2(d[0], d[2]); }));
+      }
+      return (r.every((q) => q === true) && !g.views.mar.jeu && !g.views.mir.jeu) || r;
+    },
+    tenda(c) {
+      g.acampa();
+      until(() => !g.camp.q || g.camp.quieta, 8);
+      const nit = g.view && g.camp.on;
+      const ok = play.viatge(c, 40, () => {});
+      return (ok === true && nit && !g.camp.on && !g.views.mar.jeu) || `${ok} nit ${nit} ${g.camp.on}`;
+    },
+    // ------------------------------------------------ the school yard: both of them
+    amagar(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        put(c.g.at);
+        bot.act = true; step(3);
+        if (!c.running || !g.ocupada) return `no comença: ${g.act?.label}`;
+        if (!until(() => c.sim.estat === 'busca', 12)) return 'no acaba de comptar';
+        for (const l of c.sim.lloc) put(c.g.llocs[l]);
+        if (!until(() => !c.running, 6)) { r.push(`trobats: ${c.sim?.n}`); c.abort(); }
+        settle();
+        r.push(has(c.g.id) && !g.race && !g.ocupada);
+        until(() => false, 11);
+      }
+      return (r.every((q) => q === true) && g.pati.l.every((u) => !u.va && Math.hypot(u.a.body.x - u.casa.x, u.a.body.z - u.casa.z) < 0.6)) || r;
+    },
+    comba(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        step(10);
+        r.push(play.viatge(c, 60, (t) => { if (t.wait <= 0 && t.aire < 0 && (1 - t.a) * t.volta < t.cfg.aire / 2) t.salta(); }));
+      }
+      return r.every((q) => q === true) || r;
+    },
+    xarranca(c) {
+      const r = [];
+      for (const k of ['mar', 'mir']) {
+        if (g.active !== k) g.swap(true);
+        step(10);
+        r.push(play.viatge(c, 60, (t) => { if (t.estat === 'quieta') c.bota(t.fila + t.dir === t.pedra); }));
+      }
+      return r.every((q) => q === true) || r;
+    },
     gols(c) { return play.viatge(c, 200, (s) => { if (s.estat !== 'quieta' || c.cursa >= 0) return; s.aim = s.porter > 0 ? -0.78 : 0.78; if (s.k > 0.5 && Math.abs(s.porter) > 0.8) c.pica(0.6); }); },
     equilibri(c) {
       const r = [];
