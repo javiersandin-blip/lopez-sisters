@@ -15,6 +15,8 @@ export const CATEDRAL = { x: -256, z: -57, y: 9 } as const;
 export const ESCALA = { z: -28.4, n: 16, pas: 0.95, puja: 0.336, hw: 4.6 } as const;
 /** top of the old wall and its corners */
 export const MURALLA = { y: 9, a: [-240, -26], b: [-240, -70], c: [-276, -70] } as const;
+/** middle of the runway, which goes from north to south */
+export const AERODROM = { x: -318, z: -88, y: 5.25 } as const;
 export const MASIA = { x: -290, z: 54, y: 4.2 } as const;
 /** where the bank is gentle and one can walk out of the water */
 const RAMPES: readonly (readonly [number, number])[] = [[-283, -68], [-283, 6], [-298, 8], [-300, 20], [-318, 32]];
@@ -50,6 +52,8 @@ export const PATHS_G: Path[] = [
   // west bank
   { pts: [[-299.5, -8, 3.6], [-306, -8, 3.6]], w: 2.6, b: 4, kind: 'pedra' },
   { pts: [[-305, -19, 3.6], [-305.5, -32, 3.6], [-305.5, -48, 3.8], [-305, -60, 4]], w: 2.2, b: 4, kind: 'pedra' },
+  // west bank -> airfield
+  { pts: [[-305, -58, 4], [-308, -66, 5], [-312, -75, 5.25]], w: 2, b: 4, kind: 'terra' },
   // old town -> Bigues i Riells
   { pts: [[-262, -8, 3.6], [-261, 6, 3.7], [-262, 20, 4], [-266, 34, 4.2], [-274, 46, 4.2], [-282, 58, 4.2]], w: 2.2, b: 6, kind: 'terra' },
 ];
@@ -61,6 +65,9 @@ export const PADS_G: Pad[] = [
   // the stairs climb over this slope, and the platform of the cathedral
   ...Array.from({ length: 6 }, (_, i) => ({ x: -256, z: -31.5 - i * 2.5, r: 4.6, y: 2.6 + i * 0.9, b: 2.4 })),
   { x: CATEDRAL.x, z: -54, r: 10.5, y: CATEDRAL.y, b: 2.4 },
+  ...[-13, 0, 13].map((d) => ({ x: AERODROM.x, z: AERODROM.z + d, r: 8, y: AERODROM.y, b: 4 })),
+  { x: AERODROM.x - 11.4, z: AERODROM.z + 7, r: 5.5, y: AERODROM.y, b: 3 },
+  { x: AERODROM.x + 11, z: AERODROM.z - 5, r: 5.5, y: AERODROM.y, b: 4 },
   { x: MASIA.x + 6, z: 60, r: 18, y: MASIA.y, b: 8 },
   { x: MASIA.x - 9, z: MASIA.z - 4, r: 7, y: MASIA.y, b: 5 },
 ];

@@ -3,7 +3,7 @@ import type { Zone } from '../worlds/terrain.ts';
 
 export type Instrument = 'ukulele' | 'pizzicato' | 'marimba' | 'campanetes' | 'steel' | 'xiulet' | 'flauta' | 'clarinet' | 'acordio' | 'piano' | 'trompeta' | 'baix' | 'tuba';
 export type Groove = 'saltiro' | 'calipso' | 'giga' | 'neu' | 'rumba' | 'vals' | 'motor' | 'calma' | 'polca';
-export type Canco = Zone | 'fira' | 'curses' | 'cavall' | 'taula';
+export type Canco = Zone | 'fira' | 'curses' | 'cavall' | 'taula' | 'vol';
 
 interface Escrita {
   /** quarters in a minute */
@@ -107,6 +107,13 @@ export const CANCONS: Record<Canco, Escrita> = {
     ma: 'd5 . d5 g5 . g5 b5 . | a5 . g5 f#5 . e5 d5 . | a4 . d5 f#5 . f#5 a5 . | g5 - . d5 b4 - . . | d5 . d5 g5 . g5 b5 . | c6 . b5 g5 . g5 e5 . | d5 . e5 f#5 . a5 f#5 . | g5 . g5 g5 g5 - . .',
     b: 'Em | Bm | C | G | Am | G | A | D',
     mb: 'e5 - g5 - b5 - g5 . | d5 - f#5 - b5 - . . | c5 - e5 - g5 - e5 . | b4 - d5 - g5 - . . | a5 . g5 . e5 . c5 . | b5 . a5 . g5 . d5 . | c#5 . e5 . a5 . g5 . | f#5 . e5 . d5 - . .',
+  },
+  vol: {
+    bpm: 132, swing: 0, per: 6, groove: 'giga', lead: ['flauta', 'campanetes'], coixi: 'ukulele', baix: 'baix',
+    a: 'D | A | G | D | Bm | G | A | D',
+    ma: 'a5 - - f#5 - a5 | c#6 - - a5 - - | b5 - a5 g5 - b5 | a5 - - - . . | b5 - - f#5 - b5 | d6 - - b5 - g5 | e5 - a5 c#6 - b5 | d6 - - - . .',
+    b: 'G | D | Em | A | G | F#m | E | A',
+    mb: 'g5 - b5 d6 - - | a5 - f#5 d5 - - | e5 - g5 b5 - g5 | a5 - - e5 - . | b5 - d6 b5 - g5 | a5 - c#6 a5 - f#5 | g#5 - b5 e6 - b5 | c#6 - - a5 - .',
   },
   taula: {
     bpm: 88, swing: 0.16, per: 8, groove: 'calma', lead: ['piano', 'campanetes'], coixi: 'piano', baix: 'baix',

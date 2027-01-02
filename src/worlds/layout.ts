@@ -10,6 +10,7 @@ import { PISTES, Road, type PistaDef } from './roads.ts';
 import type { Estil } from '../entities/esqui.ts';
 import { andorra, ESQUI, PISTES_NEU, TRINEU, type Pista } from './pistes.ts';
 import type { Regata } from '../entities/aigua.ts';
+import type { Nau } from '../entities/aeri.ts';
 import type { Dolc } from '../entities/caramels.ts';
 import type { Prova } from '../entities/fons.ts';
 import { dolcos } from './dolcos.ts';
@@ -17,6 +18,7 @@ import type { Amarra } from '../entities/mar.ts';
 import { COBERTA, FORATS, type Forat } from '../entities/golf.ts';
 import { SECRETS } from '../entities/secretsdades.ts';
 import type { Tram } from './cable.ts';
+import { SALT } from './layoutaeri.ts';
 import { boscGirona, llunyPonent } from './layoutgirona.ts';
 import { boscPonent, ponent } from './layoutponent.ts';
 import { nearestPath, zoneAt, type Terrain, type Zone } from './terrain.ts';
@@ -89,6 +91,8 @@ export type Goal = GoalBase &
     | { kind: 'corda'; a: Point; b: Point }
     /** signs with something to look at closely */
     | { kind: 'explora'; llocs: (Point & { nom: string; text: string })[] }
+    /** flying: hoops for the plane, parcels for the helicopter, stars and a target for the wing. or and plata: seconds, or stars */
+    | { kind: 'aeri'; que: Nau; base: Point; yaw: number; punts: (Point & { nom: string })[]; termiques: { x: number; z: number }[]; fi?: Point; or: number; plata: number }
     | { kind: 'kart'; road: Road; def: PistaDef }
   );
 export interface Friend { id: string; nom: string; x: number; y: number; z: number; yaw: number; zone: Zone; route: Point[] }
@@ -886,7 +890,7 @@ export function buildLayout(terrain: Terrain, w: PhysicsWorld): Layout {
       wall(109 + x, -61, 11, 13.1, 1.6, 0.3);
     }
     L.karts.push({ x: 75, y: H(75, -48.4), z: -48.4, yaw: -1.4 });
-    L.clar.push({ x: 109, z: -58, r: 8 }, { x: 98.5, z: -46, r: 5 }, { x: 92, z: -52, r: 9 }, { x: 83, z: -112.5, r: 6.5 }, a, b);
+    L.clar.push({ x: 109, z: -58, r: 8 }, { x: 98.5, z: -46, r: 5 }, { x: 92, z: -52, r: 9 }, { x: 83, z: -112.5, r: 6.5 }, { ...SALT, r: 9 }, a, b);
     // forest along both runs, so that the way down can be seen from far
     const r = rng(77);
     for (const [k, p] of PISTES_NEU.entries())

@@ -19,7 +19,7 @@ const C = (h: string) => new THREE.Color(h);
 interface Lod { near: THREE.Object3D; far: THREE.Object3D; c: THREE.Vector3; d: number; max?: number }
 
 /** Buildings that are looked at from far away: they keep their detail longer. */
-const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma', 'masia', 'onyar', 'pont_ferro', 'catedral', 'muralla', 'torre_muralla', 'piano_cua']);
+const GRANS = new Set(['cabana', 'casa', 'poble', 'torre', 'casarbre', 'far', 'furgoneta', 'castellfollit', 'temple', 'casabcn1', 'casabcn2', 'pont', 'ermita', 'roda', 'portalada', 'pista_xoc', 'torre_avio', 'plataforma', 'masia', 'onyar', 'pont_ferro', 'catedral', 'hangar', 'muralla', 'torre_muralla', 'piano_cua']);
 export class WorldView {
   readonly group = new THREE.Group();
   readonly toy = toyMaterial();
@@ -48,6 +48,8 @@ export class WorldView {
   private readonly decor: THREE.Object3D[] = [];
   private readonly balloons: { m: THREE.Object3D; x: number; y: number; z: number; p: number }[] = [];
   private readonly clouds: THREE.InstancedMesh;
+  /** how much higher the clouds go: out of the way of who flies */
+  sostre = 0;
   /** houses that open: roof and front, what is inside, and the door */
   private readonly cases: { tapa: THREE.Group; lluny: THREE.Group; dins: THREE.Group; porta: THREE.Group; at: THREE.Vector3; k: number }[] = [];
 
@@ -776,5 +778,6 @@ export class WorldView {
       b.m.rotation.y = t * 0.05 + b.p;
     }
     this.clouds.rotation.y = t * 0.0016;
+    this.clouds.position.y += (this.sostre - this.clouds.position.y) * damp(0.8, dt);
   }
 }

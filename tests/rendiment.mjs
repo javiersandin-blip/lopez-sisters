@@ -43,6 +43,31 @@ const out = await p.evaluate(async () => {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     res[n] = { crides: Math.round(calls / 40), 'crides màx': mc, 'milers triangles': Math.round(tris / 40000), 'triangles màx': Math.round(mt / 1000), 'CPU ms': +(cpu / 40).toFixed(2), 'total ms': +((performance.now() - t) / 40).toFixed(2) };
   }
+  // the whole tour of the plane, from the air
+  {
+    const { pilota } = await import('/src/entities/aeri.ts');
+    const v = g.challenges.find((c) => c.g.id === 'avioneta');
+    v.start(false);
+    v.control = () => (Object.assign(v.ordre, pilota(v.sim)), true);
+    let n = 0, calls = 0, tris = 0, mc = 0, mt = 0, cpu = 0;
+    const t0 = performance.now();
+    for (let i = 0; v.running && !v.sim.done && i < 6000; i++) {
+      const see = i % 15 === 0;
+      const q = r.render;
+      if (!see) r.render = () => {};
+      const t = performance.now();
+      g.frame(1 / 60);
+      r.render = q;
+      if (!see) continue;
+      cpu += performance.now() - t; n++;
+      const c = r.info.render;
+      calls += c.calls; tris += c.triangles; mc = Math.max(mc, c.calls); mt = Math.max(mt, c.triangles);
+    }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    res['volant'] = { crides: Math.round(calls / n), 'crides màx': mc, 'milers triangles': Math.round(tris / n / 1000), 'triangles màx': Math.round(mt / 1000), 'CPU ms': +(cpu / n).toFixed(2), 'total ms': +((performance.now() - t0) / n).toFixed(2) };
+    delete v.control;
+    v.abort();
+  }
   // garbage made by the game logic, without drawing
   g.me.place(0, 4, 8.5); g.pal.place(1, 4, 8.5);
   const draw = r.render; r.render = () => {};

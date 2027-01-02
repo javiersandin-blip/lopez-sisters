@@ -24,6 +24,7 @@ await p.evaluate(async () => {
   const { guia } = await import('/src/entities/esqui.ts');
   const { tret } = await import('/src/entities/golf.ts');
   const { rumb, ANELL } = await import('/src/entities/aigua.ts');
+  const { pilota } = await import('/src/entities/aeri.ts');
   const g = joc;
   const DT = 1 / 60;
   const draw = g.renderer.render;
@@ -192,6 +193,22 @@ await p.evaluate(async () => {
       settle();
       step(20);
       return (has(c.g.id) && !g.race && !g.ocupada && g.me.body.grounded && near(on, 4)) || `${has(c.g.id)} ${g.me.body.grounded} ${g.me.body.x.toFixed(1)},${g.me.body.y.toFixed(1)},${g.me.body.z.toFixed(1)}`;
+    },
+    async aeri(c) {
+      const on = c.g.que === 'ala' ? c.g.fi : c.g.at;
+      const ok = play.viatge(c, 200, (v) => { const o = pilota(v); Object.assign(c.ordre, o); if (o.deixa) c.deixa(); }, on);
+      if (ok !== true) return ok;
+      const net = g.cam.cam.far === 620 && g.sea.position.x === 0 && g.view.sostre === 0 && !g.views.mar.bus && !c.marques.visible;
+      if (!net) return 'deixa coses pel cel';
+      // and a free flight, which ends on a meadow somewhere else
+      c.start(true);
+      until(() => c.sim.fase === 'vola', 12);
+      const d = { x: c.g.que === 'ala' ? 21 : -280, z: c.g.que === 'ala' ? 41 : 55 };
+      until(() => { const s = c.sim; const a = Math.atan2(d.x - s.x, d.z - s.z); const e = Math.atan2(Math.sin(a - s.yaw), Math.cos(a - s.yaw)); Object.assign(c.ordre, { gir: Math.max(-1, Math.min(1, -e * 2)), puja: -1, dx: Math.sin(a), dz: Math.cos(a), boto: false }); return Math.hypot(d.x - s.x, d.z - s.z) < 14; }, 60);
+      c.surt();
+      await new Promise((r) => setTimeout(r, 900));
+      step(30);
+      return (!c.running && g.me.body.grounded && near(d, 36) && !g.ocupada) || `no aterra: ${g.me.body.x.toFixed(0)},${g.me.body.z.toFixed(0)}`;
     },
     vol(c) { return play.viatge(c, 220, (v) => { const q = v.propera; if (q) { c.dx = q.x - v.x - v.vx * 0.6; c.dz = q.z - v.z - v.vz * 0.6; c.foc = v.y + v.vy * 0.6 < q.y; } }); },
     russa(c) { return play.viatge(c, 110, (u) => { const e = u.propera; const ara = e && e.s - u.s < 4; c.cmdX = ara ? e.lloc : 0; c.cmdUp = !!ara && e.lloc === 0; }); },
@@ -689,6 +706,8 @@ if (runs('mon')) {
     const val = (n, q, o) => { robot.put(q); robot.step(120); r[n] = g.outfit.mar === o && g.outfit.mir === o || g.outfit.mar; };
     const s = (id) => g.layout.stops.find((q) => q.id === id).out;
     val('andorra', s('andorra'), 'n');
+    // the woolly hat keeps the size it has in the file
+    r.gorra = ['mar', 'mir'].every((k) => { const q = g.views[k].gorra.scale.x; return q > 0.05 && q < 0.5; });
     val('pirineu', s('pirineu'), 'm');
     val('platja', s('platja'), 'e');
     val('placa', s('placa'), 'a');

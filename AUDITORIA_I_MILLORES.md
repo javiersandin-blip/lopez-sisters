@@ -228,6 +228,7 @@ Les mesures són d'aquest ordinador, no d'un iPad.
 - **Fitxes de colors:** revisada tota la dinàmica de la partida i corregida. Les regles tenen proves pròpies.
 - **Dues zones més:** Girona i Bigues i Riells, amb la casa dels avis, l'hort, les gallines, el telescopi i el quadre.
 - **Música amb les mans i els peus:** un piano de cua amb set cançons, una taula de ritmes i les escales de la catedral.
+- **A volar:** aeròdrom a Girona, volta a Catalunya amb avioneta, paquets amb helicòpter, ala delta des d’Andorra i vol lliure amb tots tres. De passada s’ha corregit la gorra de neu, que sortia gegant perquè es perdia la mida que porta del fitxer, i el gatet, que de vegades no arribava a petar cap bombolla.
 - **Busseig:** una badia apart, amb fons, superfície vista des de sota, llum de les onades, bancs de peixos i un vaixell enfonsat. Tres jocs: perles, fotos i el peix daurat.
 - **Caramels:** cinc poders d'uns segons, a totes les zones i sempre en llocs on s'arriba a peu. S'acaben en pujar a un kart, en començar una cursa o en entrar en un joc, perquè no alterin cap rècord.
 - **Mapa:** té la forma de Catalunya i cada lloc hi surt a prop d'on és. El món per on es camina manté la seva distribució.

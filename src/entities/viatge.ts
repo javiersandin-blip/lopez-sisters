@@ -31,7 +31,7 @@ export function aterra(g: Game, p: Point, mira: { x: number; z: number }) {
 }
 
 export abstract class Viatge<G extends Goal> extends Challenge<G> implements Mode {
-  readonly zona: Zone;
+  zona: Zone;
   readonly asseguda: boolean = true;
   readonly segueix: number = 0;
   readonly volant: boolean = true;

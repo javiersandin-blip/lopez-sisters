@@ -2,6 +2,7 @@
 import { hyp, rng } from '../engine/math.ts';
 import { makeSolid, type PhysicsWorld, type Solid } from '../engine/physics.ts';
 import { ocupat, teulada, type Layout } from './layout.ts';
+import { aeri } from './layoutaeri.ts';
 import type { Eines } from './layoutponent.ts';
 import { CARRER, CATEDRAL, ESCALA, LLEVANT, MASIA, MURALLA, PLACA_GIRONA, PONT_FERRO } from './riu.ts';
 import { nearestPath, zoneAt, type Terrain } from './terrain.ts';
@@ -9,6 +10,7 @@ import { nearestPath, zoneAt, type Terrain } from './terrain.ts';
 export function llunyPonent(e: Eines) {
   girona(e);
   bigues(e);
+  aeri(e);
 }
 
 function girona({ L, w, H, P, box, cyl, wall, post, prop, coins, line, van, bloc, totem }: Eines) {

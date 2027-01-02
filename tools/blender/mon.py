@@ -15,11 +15,11 @@ FAR = {}
 ONLY = [n for n in os.environ.get('ONLY', '').split(',') if n]
 # GLB=terres builds the other file: la Garrotxa and Barcelona (terres.py)
 TERRES = os.environ.get('GLB') == 'terres'
-# GLB=girona: Girona, the house of the grandparents and the bottom of the sea (girona.py)
+# GLB=girona: Girona, the house of the grandparents, the bottom of the sea (girona.py) and the airfield (aeri.py)
 GIRONA = os.environ.get('GLB') == 'girona'
 if GIRONA:
-    import girona
-    ONLY = ONLY or list(girona.NAMES)
+    import girona, aeri
+    ONLY = ONLY or list(girona.NAMES) + list(aeri.NAMES)
 if TERRES:
     import terres, parc
     ONLY = ONLY or list(terres.NAMES) + list(parc.NAMES) + ['golden']
@@ -1261,6 +1261,7 @@ if TERRES:
 
 if GIRONA:
     girona.models(asset)
+    aeri.models(asset)
 
 # ------------------------------------------------------------------- EXPORT
 LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'palmera': .3, 'roca1': .4, 'roca2': .35, 'nuvol': .15,
@@ -1268,7 +1269,7 @@ LOD = {'casarbre': .14, 'pi': .16, 'pineu': .16, 'arbre': .16, 'arbust': .2, 'pa
 if TERRES:
     LOD = {**terres.LOD, **parc.LOD}
 if GIRONA:
-    LOD = girona.LOD
+    LOD = {**girona.LOD, **aeri.LOD}
 reset()
 tri = {}
 for i, (name, (m, e, ang)) in enumerate(A.items()):

@@ -28,7 +28,7 @@ estrelles que tenen entre les dues. Les llumetes es gasten al **vestidor**: toca
 | Canviar de germana o baixar del kart | Botó amb la cara | Q o tabulador | Botó superior |
 
 El joc detecta com s’està jugant. A *Ajustos* es pot fixar un mode de control.
-Hi ha 78 estrelles, onze amics, dotze secrets i tres circuits de karts, que també s’obren des del menú de pausa.
+Hi ha 81 estrelles, onze amics, dotze secrets i tres circuits de karts, que també s’obren des del menú de pausa.
 
 A l’altra banda del riu, pel pont vell, hi ha **la Garrotxa** (un volcà amb una ermita a dins i cinc cartells d’exploradores, vol en globus, la fageda amb eriçons, el poble dalt del cingle, pedres que canten) i **Barcelona** (la plaça de la font que balla, el temple, el parc del drac, la platja i un parc d’atraccions clàssic dalt del turó, amb muntanya russa, sínia, cavallets, autos de xoc, un avió vermell, miralls, teatrets, globus, penals i la bola tramposa, un joc d’equilibri amb tres taulers per a cada germana). Per tot el món hi ha animals que es poden acariciar o fer volar, gronxadors, pilotes grans, pianos de terra i munts de fulles.
 
@@ -37,6 +37,8 @@ La Garrotxa es recorre a peu, en bici o a cavall: hi ha tres aparcaments de bici
 Més enllà hi ha **Girona** (les cases del riu, el pont vermell, la muralla, les escales de la catedral que sonen quan s’hi puja, un piano de cua i una taula de ritmes) i **Bigues i Riells**, amb la casa dels avis: l’hort que es rega amb l’aigua del pou, les gallines que s’escapen, el telescopi i un quadre per pintar que després queda penjat a la sala.
 
 A la platja de Calonge hi ha una **escola de busseig**: ulleres, ampolla i aletes, i cap a una badia amb un vaixell enfonsat. S’hi busquen perles, es fotografien sis animals i se segueix un peix daurat per dins de cercles de bombolles. L’aire torna a les columnes de bombolles i a la superfície; no s’hi pot perdre.
+
+Al costat de Girona hi ha un **aeròdrom**, i des de l’aire es veu tot el territori. Amb l’avioneta es fa la volta a Catalunya per quinze anelles, amb l’helicòpter es reparteixen set paquets amb paracaigudes i amb l’ala delta se salta del cingle d’Andorra fins a la platja, aprofitant les columnes d’aire calent. També s’hi pot volar sense cap repte i aterrar en qualsevol prat. No s’hi pot xocar: tots tres passen sempre per damunt de les coses.
 
 Per totes les zones hi ha **caramels** que donen un poder uns quants segons: supersalt, supervelocitat, geganta, diminuta o imant de llumetes. Al cap d’una estona tornen a sortir.
 

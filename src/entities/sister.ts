@@ -35,6 +35,8 @@ export class SisterView {
   private readonly hat: THREE.Object3D | null;
   /** woolly hat of the snow suit */
   private readonly gorra: THREE.Object3D | null;
+  /** the size it comes with from the file, which is not 1 */
+  private readonly gorraMida: number;
   /** clothes of the dressing room: what is on, and its model */
   private readonly roba: Record<'cap' | 'cara' | 'esquena', { k: string; o: THREE.Object3D | null }> = { cap: { k: '', o: null }, cara: { k: '', o: null }, esquena: { k: '', o: null } };
   private vol = 0;
@@ -88,7 +90,7 @@ export class SisterView {
   /** On skis: leaning, knees bent, the poles in her hands. */
   esqui: { pitch: number; lean: number; air: boolean; gir: number; v: number } | null = null;
   /** Diving: how flat she swims, how she leans into the turns, and how fast. The body turns around its middle. */
-  bus: { pitch: number; lean: number; v: number } | null = null;
+  bus: { pitch: number; lean: number; v: number; /** hanging from the wing, hands on its bar */ barra?: boolean } | null = null;
   private fins: THREE.Object3D[] = [];
   /** A fin on each foot, or none. */
   aletes(make: (() => THREE.Object3D) | null) {
@@ -146,6 +148,7 @@ export class SisterView {
     this.hat = sis === 'mir' ? get('hat') : null;
     if (this.hat) this.hatPos.copy(this.hat.position);
     this.gorra = this.body.getObjectByName(`${sis}_gorra__n`) ?? null;
+    this.gorraMida = this.gorra?.scale.x ?? 1;
 
     for (const j of JOINTS) this.rest.set(this.n[j], this.n[j].position.clone());
     for (const s of sis === 'mar' ? ['tailL', 'tailR', 'melena'] : sis === 'mir' ? ['hairB', 'cua'] : sis === 'mam' ? ['melena'] : []) this.soft.push({ o: get(s), side: s === 'tailL' ? 1 : s === 'tailR' ? -1 : 0, x: 0, z: 0, vx: 0, vz: 0 });
@@ -584,6 +587,15 @@ export class SisterView {
       p.shinL[0] = p.shinR[0] = 1.7;
       p.torso[0] = 0.3;
       rate = 30;
+    } else if (this.bus?.barra) {
+      const q = Math.sin(t * 1.6) * 0.06;
+      p.legL[0] = 0.06 + q;
+      p.legR[0] = 0.06 - q;
+      p.shinL[0] = p.shinR[0] = 0.22;
+      p.head[0] = -0.95;
+      set(p.armL, this.cheer ? -2.9 + q * 4 : -1.75, 0, 0.16);
+      set(p.armR, this.cheer ? -2.9 - q * 4 : -1.75, 0, -0.16);
+      p.foreL[0] = p.foreR[0] = this.cheer ? 0 : -0.35;
     } else if (this.bus) {
       // the legs beat from the hips, slowly; the arms help when she is not in a hurry
       const k = Math.min(1, this.bus.v / 4);
@@ -884,7 +896,7 @@ export class SisterView {
     });
 
     // the straw hat becomes a glider
-    this.glide += ((gliding ? 1 : 0) - this.glide) * damp(11, dt);
+    this.glide += ((gliding && !this.bus?.barra ? 1 : 0) - this.glide) * damp(11, dt);
     if (this.hat) {
       const g = this.glide;
       this.hat.position.set(this.hatPos.x, this.hatPos.y + g * 0.42, this.hatPos.z + g * 0.05);
@@ -892,7 +904,7 @@ export class SisterView {
       this.hat.scale.setScalar(this.bus || this.worn === 'a' || this.worn === 'n' || this.roba.cap.o ? (g > 0.03 ? g * 2.05 : 0) : 1 + g * 1.05);
       this.hat.rotation.set(-0.157 * (1 - g) + g * 0.12, g * Math.sin(t * 2) * 0.12, g * Math.sin(t * 2.6) * 0.09);
     }
-    this.gorra?.scale.setScalar(this.roba.cap.o ? 0.001 : 1);
+    this.gorra?.scale.setScalar(this.roba.cap.o ? 0.001 : this.gorraMida);
     const darrere = this.roba.esquena;
     if (darrere.o) {
       const air = b.grounded ? 0 : 1;
